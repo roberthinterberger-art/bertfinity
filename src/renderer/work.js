@@ -122,10 +122,11 @@ function openTaskForm(cfg, task) {
       <label>Uhrzeit<input type="time" name="time" required></label>
       <div class="field"><span class="lbl">Tage</span><div class="days" role="group" aria-label="Wochentage"></div></div>
     </div>
-    <label>Projektordner<div class="dir-row"><input name="cwd" spellcheck="false" placeholder="/Pfad/zum/Projekt"><button type="button" class="small" data-act="cur">Aktuelles Projekt</button></div></label>
+    <label>Projektordner<div class="dir-row"><input name="cwd" spellcheck="false" placeholder="/Pfad/zum/Projekt"><button type="button" class="small" data-act="pick">Ordner wählen …</button><button type="button" class="small" data-act="cur">Aktuelles Projekt</button></div></label>
     <label class="check"><input type="checkbox" name="enabled"> Aktiv</label>
-    <label class="check warn"><input type="checkbox" name="allowWrite"> Darf Dateien ändern und Befehle ausführen <small>sonst nur lesen und im Web suchen</small></label>
-    <p class="hint">Läuft auch, wenn Bertfinity geschlossen ist. Schläft der Mac zur Uhrzeit, holt macOS die Aufgabe beim Aufwachen nach. Jeder Lauf verbraucht Claude-Kontingent.</p>
+    <label class="check warn"><input type="checkbox" name="allowWrite"> Darf Dateien ändern und Befehle ausführen</label>
+    <p class="hint warn-text" hidden>Achtung: Der Agent läuft unbeaufsichtigt und liest dabei Webseiten. Eine präparierte Seite könnte ihn zu Befehlen verleiten. Nur für vertrauenswürdige Projekte einschalten.</p>
+    <p class="hint">Ohne Häkchen darf der Agent nur im Projektordner lesen und im Web suchen. Läuft auch, wenn Bertfinity geschlossen ist. Schläft der Mac zur Uhrzeit, holt macOS die Aufgabe beim Aufwachen nach. Jeder Lauf verbraucht Claude-Kontingent.</p>
     <p class="error" hidden></p>
     <div class="actions">
       ${task ? '<button type="button" class="danger" data-act="del">Löschen</button>' : ''}
@@ -148,10 +149,21 @@ function openTaskForm(cfg, task) {
     b.onclick = () => { if (sel.has(n)) sel.delete(n); else sel.add(n); b.classList.toggle('on'); };
     daysBox.append(b);
   }
-  box.querySelector('[data-act=cur]').onclick = () => { if (currentProject) box.cwd.value = currentProject; };
+  const curBtn = box.querySelector('[data-act=cur]');
+  curBtn.disabled = !currentProject;
+  curBtn.title = currentProject ? currentProject : 'Im aktuellen Tab ist kein Projekt geöffnet';
+  curBtn.onclick = () => { if (currentProject) box.cwd.value = currentProject; };
+  box.querySelector('[data-act=pick]').onclick = async () => {
+    const dir = await bf.pickDir(box.cwd.value || currentProject);
+    if (dir) box.cwd.value = dir;
+  };
+  const warn = box.querySelector('.warn-text');
+  const syncWarn = () => { warn.hidden = !box.allowWrite.checked; };
+  box.allowWrite.onchange = syncWarn;
+  syncWarn();
   box.querySelector('[data-act=cancel]').onclick = closeModal;
   const del = box.querySelector('[data-act=del]');
-  if (del) del.onclick = async () => { await bf.tasks.remove(t.id); closeModal(); loadWork(); };
+  if (del) del.onclick = () => confirmBox('Diese tägliche Aufgabe wirklich löschen?', 'Löschen', async () => { await bf.tasks.remove(t.id); loadWork(); });
 
   const err = box.querySelector('.error');
   const fail = (msg) => { err.textContent = msg; err.hidden = false; };
@@ -187,16 +199,19 @@ async function openReport(meta, cfg) {
   const head = el('div', 'report-meta', `${cfg.label} · ${new Date(meta.created).toLocaleString('de-DE')} · ${meta.seconds} s${cost}`);
   const body = el('div', 'report-body');
   body.innerHTML = markdown(text);
-  for (const a of body.querySelectorAll('a')) a.onclick = (e) => { e.preventDefault(); window.open(a.href); };
+  for (const a of body.querySelectorAll('a')) {
+    a.title = a.href; // echtes Ziel zeigen, auch wenn der Linktext etwas anderes sagt
+    a.onclick = (e) => { e.preventDefault(); window.open(a.href); };
+  }
 
   const del = el('button', 'danger', 'Löschen');
-  del.onclick = async () => { await bf.inbox.remove(meta.file); closeModal(); loadWork(); };
+  del.onclick = () => confirmBox('Diesen Bericht löschen?', 'Löschen', async () => { await bf.inbox.remove(meta.file); loadWork(); });
   const close = el('button', '', 'Schließen');
   close.onclick = closeModal;
   const cont = el('button', 'primary', 'Im Terminal weitermachen');
   cont.onclick = () => {
     closeModal();
-    paste(`Hier ist der Bericht vom ${cfg.label}-Agenten: @${meta.file} – lass uns daran weiterarbeiten. `);
+    pasteToClaude(`Hier ist der Bericht vom ${cfg.label}-Agenten: ${pathRef(meta.file)} – lass uns daran weiterarbeiten. `);
   };
   const actions = el('div', 'actions');
   actions.append(del, el('span', 'spacer'), close, cont);

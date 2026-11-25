@@ -17,7 +17,7 @@ window.BF_AGENTS = [
   { id: 'code', label: 'Code', match: [/^bertfinity:code$/] },
   { id: 'seo', label: 'SEO', match: [/^bertfinity:seo$/, /^claude-seo:/], team: [{ type: 'bertfinity:seo', label: 'SEO-Lead' }] },
   { id: 'redaktion', label: 'Redaktion', match: [/^bertfinity:redaktion$/] },
-  { id: 'research', label: 'Research', match: [/^bertfinity:research$/, /^Explore$/, /^web-fetch$/] },
+  { id: 'research', label: 'Research', match: [/^bertfinity:research$/, /^Explore$/] },
   { id: 'qa', label: 'QA', match: [/^bertfinity:qa$/] },
 ];
 

@@ -1,17 +1,22 @@
 // Bertfinity – Hauptprozess: Fenster, Terminal-Prozesse (PTY), IPC.
-const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, dialog } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 const net = require('node:net');
 const pty = require('node-pty');
 
+// Entwicklungsversion bekommt eigene Daten und eigene Zeitpläne, damit sie der
+// installierten App nicht in die Quere kommt.
+if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'Bertfinity Dev'));
+
 // Bertfinity-Plugin (Agenten, Rat, Statusmeldungen). Nur in Bertfinity geladen.
 const PLUGIN_DIR = app.isPackaged
   ? path.join(process.resourcesPath, 'bertfinity-plugin')
   : path.join(__dirname, '..', '..', 'resources', 'bertfinity-plugin');
-// Kurzer Pfad: macOS erlaubt für Unix-Sockets nur ~104 Zeichen.
-const SOCK = `/tmp/bertfinity-${process.getuid()}-${process.pid}.sock`;
+// Im privaten Temp-Ordner des Nutzers (nicht im gemeinsamen /tmp).
+// Kurzer Name: macOS erlaubt für Unix-Sockets nur ~104 Zeichen.
+const SOCK = path.join(os.tmpdir(), `bertfinity-${process.pid}.sock`);
 const shq = (p) => `'${p.replace(/'/g, `'\\''`)}'`;
 const CLAUDE_CMD = `claude --plugin-dir ${shq(PLUGIN_DIR)}`;
 
@@ -34,7 +39,7 @@ function createWindow() {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
@@ -53,10 +58,30 @@ function createWindow() {
 
   // Links aus dem Terminal im Standardbrowser öffnen, nie im App-Fenster.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) shell.openExternal(url);
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+
+  // Schließen/Beenden: erst fragen, falls in einem Tab noch gearbeitet wird.
+  win.on('close', (e) => {
+    if (allowQuit) return;
+    e.preventDefault();
+    send('menu', 'request-quit');
+  });
 }
+
+let allowQuit = !!process.env.BF_SNAPSHOT;
+ipcMain.on('app:quit', () => { allowQuit = true; app.quit(); });
+
+ipcMain.handle('dialog:openDir', async (_e, defaultPath) => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Projektordner wählen',
+    defaultPath: defaultPath || os.homedir(),
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  return r.canceled ? null : r.filePaths[0];
+});
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
@@ -124,7 +149,8 @@ function startHookServer() {
     });
     c.on('error', () => {});
   });
-  server.listen(SOCK, () => fs.chmodSync(SOCK, 0o600));
+  server.on('error', (err) => console.error('Bertfinity: Statusmeldungen nicht verfügbar:', err.message));
+  server.listen(SOCK, () => { try { fs.chmodSync(SOCK, 0o600); } catch { /* egal */ } });
   app.on('will-quit', () => { server.close(); try { fs.unlinkSync(SOCK); } catch {} });
 }
 
@@ -136,6 +162,7 @@ ipcMain.handle('fs:isDir', (_e, p) => {
 });
 
 ipcMain.handle('fs:list', (_e, dir) => {
+  if (typeof dir !== 'string' || !path.isAbsolute(dir)) return [];
   try {
     return fs.readdirSync(dir, { withFileTypes: true })
       .filter((d) => !d.name.startsWith('.') && d.name !== 'node_modules')
@@ -183,10 +210,16 @@ function skillsIn(dir, source, prefix = '') {
 
 ipcMain.handle('skills:list', (_e, projectDir) => {
   const home = os.homedir();
-  const list = [...skillsIn(path.join(home, '.claude', 'skills'), 'Eigene')];
+  const list = [
+    ...skillsIn(path.join(PLUGIN_DIR, 'skills'), 'Bertfinity', 'bertfinity'),
+    ...skillsIn(path.join(home, '.claude', 'skills'), 'Eigene'),
+  ];
+  let enabled = {};
+  try { enabled = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8')).enabledPlugins || {}; } catch { /* keine */ }
   try {
     const reg = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), 'utf8'));
     for (const [key, installs] of Object.entries(reg.plugins || {})) {
+      if (enabled[key] === false) continue; // abgeschaltete Plugins nicht anzeigen
       const plugin = key.split('@')[0];
       for (const inst of installs) list.push(...skillsIn(path.join(inst.installPath, 'skills'), plugin, plugin));
     }
@@ -202,6 +235,7 @@ require('./tasks')({
   pluginDir: PLUGIN_DIR,
   runnerPath: path.join(RES_DIR, 'runner', 'run-task.mjs'),
   send,
+  labelPrefix: app.isPackaged ? 'com.bertfinity.task.' : 'com.bertfinity.dev.task.',
 });
 
 // Menü: Standard-Bearbeiten (Kopieren/Einfügen im Terminal) plus Tabs.

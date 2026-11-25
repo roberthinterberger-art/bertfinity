@@ -17,10 +17,14 @@ if (!task.enabled && !process.env.BF_FORCE) process.exit(0);
 const inbox = path.join(dataDir, 'inbox');
 fs.mkdirSync(inbox, { recursive: true });
 
-// Nur lesen und im Web suchen – außer die Aufgabe erlaubt ausdrücklich mehr.
-const READ_ONLY = ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Skill', 'Agent'];
-const allowed = task.allowWrite ? [...READ_ONLY, 'Write', 'Edit', 'Bash'] : READ_ONLY;
-const denied = task.allowWrite ? [] : ['Write', 'Edit', 'Bash', 'NotebookEdit'];
+// Rechte: Standard ist nur lesen (im Projektordner) und im Web suchen.
+// Mit dontAsk wird alles abgelehnt, was nicht ausdrücklich erlaubt ist – also auch
+// Lesen außerhalb des Projektordners. Geheimnisse sind zusätzlich gesperrt.
+const SECRETS = ['~/.ssh/**', '~/.aws/**', '~/.gnupg/**', '~/.config/gh/**', '~/.netrc', '~/.npmrc',
+  '~/.claude/.credentials.json', '~/Library/Keychains/**', '**/.env', '**/.env.*'].map((p) => `Read(${p})`);
+const READ_ONLY = ['WebSearch', 'WebFetch', 'Skill', 'Agent']; // Read/Glob/Grep laufen im Projektordner ohnehin
+const allowed = task.allowWrite ? [...READ_ONLY, 'Edit(./**)', 'Bash'] : READ_ONLY;
+const denied = [...SECRETS, ...(task.allowWrite ? [] : ['Write', 'Edit', 'Bash', 'NotebookEdit'])];
 
 const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const prompt = [
@@ -43,6 +47,10 @@ const args = [
   ...(task.model ? ['--model', task.model] : []),
   '--output-format', 'json',
   '--no-session-persistence',
+  // Fremde Projekte dürfen nichts mitbringen: keine Projekt-Einstellungen, Hooks oder MCP-Server.
+  '--setting-sources', 'user',
+  '--strict-mcp-config',
+  '--permission-mode', 'dontAsk',
   '--allowedTools', allowed.join(','),
   ...(denied.length ? ['--disallowedTools', denied.join(',')] : []),
   '--', prompt,
@@ -62,8 +70,15 @@ child.stdout.on('data', (d) => { out += d; });
 child.stderr.on('data', (d) => { err += d; });
 const killer = setTimeout(() => child.kill('SIGTERM'), (task.timeoutMin || 15) * 60_000);
 
-child.on('close', (code) => {
+let finished = false;
+child.on('error', (e) => finish(127, `claude konnte nicht gestartet werden (${e.code || e.message}). Pfad: ${cfg.claudePath || 'claude'}`));
+child.on('close', (code) => finish(code));
+
+function finish(code, startError) {
+  if (finished) return;
+  finished = true;
   clearTimeout(killer);
+  if (startError) err = startError;
   let text = '';
   let ok = code === 0;
   let cost;
@@ -89,6 +104,9 @@ child.on('close', (code) => {
 
   // macOS-Mitteilung
   const label = task.agentLabel || task.agent;
-  const msg = (ok ? title : 'Aufgabe fehlgeschlagen').replace(/["\\]/g, '');
-  execFile('/usr/bin/osascript', ['-e', `display notification "${msg}" with title "Bertfinity · ${label}"`], () => process.exit(ok ? 0 : 1));
-});
+  const msg = ok ? title : 'Aufgabe fehlgeschlagen';
+  execFile('/usr/bin/osascript', [
+    '-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title (item 2 of argv)', '-e', 'end run',
+    msg, `Bertfinity · ${label}`,
+  ], () => process.exit(ok ? 0 : 1));
+}

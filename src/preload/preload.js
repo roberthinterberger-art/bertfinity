@@ -31,5 +31,7 @@ contextBridge.exposeInMainWorld('bf', {
     onChanged: (cb) => ipcRenderer.on('inbox:changed', () => cb()),
   },
   skills: { list: (projectDir) => ipcRenderer.invoke('skills:list', projectDir) },
+  pickDir: (defaultPath) => ipcRenderer.invoke('dialog:openDir', defaultPath),
+  quit: () => ipcRenderer.send('app:quit'),
   pathForFile: (file) => webUtils.getPathForFile(file),
 });

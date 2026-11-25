@@ -31,12 +31,18 @@ let currentProject = null;  // Projekt des aktiven Tabs (auch für work.js)
 let tabCounter = 0;
 
 const ptyToTab = new Map();
-bf.pty.onData(({ id, data }) => ptyToTab.get(id)?.term.write(data));
+bf.pty.onData(({ id, data }) => {
+  const tab = ptyToTab.get(id);
+  if (!tab) return;
+  tab.lastOutput = Date.now();
+  tab.term.write(data);
+});
 bf.pty.onExit(({ id }) => {
   const tab = ptyToTab.get(id);
   ptyToTab.delete(id);
-  if (!tab || tab.ptyId !== id) return;
+  if (!tab || tab.ptyId !== id || tab.closed) return;
   tab.ptyId = null;
+  tab.claudeRunning = false;
   resetAgents(tab);
   tab.term.write('\r\n\x1b[2m[Shell beendet – Taste drücken für neue Shell]\x1b[0m\r\n');
   const once = tab.term.onKey(() => { once.dispose(); startShell(tab, tab.project); });
@@ -59,6 +65,7 @@ function createTab(project) {
   const tab = {
     key, term, fit, host, project: null, ptyId: null,
     running: new Map(), seenTypes: new Map(), claudeState: 'off',
+    claudeRunning: false, lastOutput: 0, lastHook: 0,
   };
   term.onData((d) => tab.ptyId && bf.pty.write(tab.ptyId, d));
   tabs.set(key, tab);
@@ -115,7 +122,8 @@ function closeTab(tab, force) {
     confirmBox(`In „${tabLabel(tab)}“ arbeitet Claude gerade. Tab trotzdem schließen?`, 'Schließen', () => closeTab(tab, true));
     return;
   }
-  if (tab.ptyId) bf.pty.kill(tab.ptyId);
+  tab.closed = true;
+  if (tab.ptyId) { ptyToTab.delete(tab.ptyId); bf.pty.kill(tab.ptyId); }
   tab.term.dispose();
   tab.host.remove();
   tab.btn.remove();
@@ -137,11 +145,24 @@ bf.onMenu((cmd) => {
   if (cmd === 'close-tab') closeTab(active);
   if (cmd === 'next-tab') cycleTab(1);
   if (cmd === 'prev-tab') cycleTab(-1);
+  if (cmd === 'request-quit') requestQuit();
   if (cmd.startsWith('tab-')) { const t = [...tabs.values()][Number(cmd.slice(4)) - 1]; if (t) activateTab(t); }
 });
 
+function requestQuit() {
+  const busy = [...tabs.values()].filter((t) => t.claudeState !== 'off' || t.running.size > 0);
+  if (!busy.length) { bf.quit(); return; }
+  confirmBox(`Claude arbeitet noch in ${busy.length === 1 ? `„${tabLabel(busy[0])}“` : `${busy.length} Tabs`}. Bertfinity trotzdem beenden?`, 'Beenden', () => bf.quit());
+}
+
 async function startShell(tab, cwd, command) {
-  if (tab.ptyId) bf.pty.kill(tab.ptyId);
+  if (tab.ptyId) {
+    // Alte Shell sofort abkoppeln, damit ihre letzte Ausgabe nicht im neuen Terminal landet.
+    ptyToTab.delete(tab.ptyId);
+    bf.pty.kill(tab.ptyId);
+    tab.ptyId = null;
+  }
+  tab.claudeRunning = false;
   resetAgents(tab);
   tab.term.reset();
   tab.fit.fit();
@@ -157,11 +178,35 @@ new ResizeObserver(() => {
   if (active.ptyId) bf.pty.resize(active.ptyId, active.term.cols, active.term.rows);
 }).observe($('#terminal'));
 
-// Text so ins Terminal geben, als hätte man ihn eingefügt (sicher bei Mehrzeiligem).
+// Text so ins Terminal geben, als hätte man ihn eingefügt. Steuerzeichen (z. B. aus
+// präparierten Dateinamen) werden entfernt; xterm setzt Einfüge-Klammern nur, wenn
+// das Programm sie versteht (Claude ja, bash 3.2 nicht).
 function paste(text) {
   if (!active?.ptyId) return;
-  bf.pty.write(active.ptyId, `\x1b[200~${text}\x1b[201~`);
+  active.term.paste(String(text).replace(/[\x00-\x1f\x7f-\x9f]/g, ' '));
   active.term.focus();
+}
+
+// Pfad für Claude: @pfad, bei Leerzeichen in Anführungszeichen.
+function pathRef(p) {
+  return /\s/.test(p) ? `@"${p.replace(/"/g, '')}"` : `@${p}`;
+}
+
+// Sorgt dafür, dass im aktiven Tab Claude läuft, und fügt dann Text ein.
+async function pasteToClaude(text) {
+  const tab = active;
+  if (!tab) return;
+  if (!tab.claudeRunning) {
+    if (!tab.ptyId) await startShell(tab, tab.project);
+    bf.pty.write(tab.ptyId, (await bf.claudeCmd()) + '\r');
+    await new Promise((resolve) => {
+      const t0 = Date.now();
+      const iv = setInterval(() => {
+        if (tab.claudeRunning || Date.now() - t0 > 15000) { clearInterval(iv); setTimeout(resolve, 600); }
+      }, 150);
+    });
+  }
+  if (tab === active) paste(text);
 }
 function focusTerminal() { active?.term.focus(); }
 
@@ -234,10 +279,18 @@ function refreshLights() {
 bf.onHook((ev) => {
   const tab = tabs.get(ev.tab);
   if (!tab) return;
+  tab.lastHook = Date.now();
   switch (ev.event) {
     case 'SessionStart':
+      tab.claudeRunning = true; // Claude ist bereit, arbeitet aber noch nicht
+      tab.claudeState = 'off';
+      break;
     case 'UserPromptSubmit':
+      tab.claudeRunning = true;
       tab.claudeState = 'active';
+      break;
+    case 'PermissionRequest':
+      tab.claudeState = 'waiting';
       break;
     case 'PreToolUse':
     case 'PostToolUse':
@@ -252,6 +305,7 @@ bf.onHook((ev) => {
       tab.claudeState = 'off';
       break;
     case 'SessionEnd':
+      tab.claudeRunning = false;
       tab.claudeState = 'off';
       tab.running.clear();
       break;
@@ -271,6 +325,19 @@ bf.onHook((ev) => {
   if (tab === active) refreshLights();
   renderTabs();
 });
+
+// Rückfall-Regel: Nach Esc schickt Claude kein Stop-Ereignis. Kommt länger weder
+// Terminal-Ausgabe (der Arbeits-Spinner zeichnet ständig) noch ein Ereignis, ist Ruhe.
+setInterval(() => {
+  const now = Date.now();
+  for (const tab of tabs.values()) {
+    const quiet = now - Math.max(tab.lastOutput, tab.lastHook);
+    let changed = false;
+    if (tab.claudeState === 'active' && quiet > 20000) { tab.claudeState = 'off'; changed = true; }
+    if (tab.running.size && quiet > 120000) { tab.running.clear(); changed = true; }
+    if (changed) { if (tab === active) refreshLights(); renderTabs(); }
+  }
+}, 5000);
 
 function resetAgents(tab) {
   tab.running.clear();
@@ -377,7 +444,9 @@ $('#projectClose').onclick = () => {
 };
 
 async function renderTree(ul, dir, depth) {
+  const token = (ul.dataset.token = String(Math.random()));
   const items = await bf.fs.list(dir);
+  if (ul.dataset.token !== token) return; // inzwischen neu angefordert
   ul.innerHTML = '';
   for (const item of items) {
     const li = document.createElement('li');
@@ -385,6 +454,9 @@ async function renderTree(ul, dir, depth) {
     li.style.setProperty('--depth', depth);
     li.textContent = item.name;
     li.title = item.path;
+    li.tabIndex = 0;
+    li.setAttribute('role', 'treeitem');
+    li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); li.click(); } };
     ul.append(li);
     if (item.dir && depth < 4) {
       const sub = document.createElement('ul');
@@ -397,7 +469,7 @@ async function renderTree(ul, dir, depth) {
       };
     } else if (!item.dir) {
       // Klick fügt @Pfad ins Terminal ein – so kann man Claude Dateien zeigen.
-      li.onclick = () => paste(`@${item.path.replace(currentProject + '/', '')} `);
+      li.onclick = () => paste(`${pathRef(item.path.replace(currentProject + '/', ''))} `);
     }
   }
 }
@@ -418,8 +490,12 @@ window.addEventListener('drop', async (e) => {
 
 // ---------- Skills ----------
 let skills = [];
+let skillsToken = 0;
 async function loadSkills() {
-  skills = await bf.skills.list(currentProject);
+  const token = ++skillsToken;
+  const list = await bf.skills.list(currentProject);
+  if (token !== skillsToken) return; // ein neuerer Tab-Wechsel war schneller
+  skills = list;
   renderSkills();
 }
 function renderSkills() {
@@ -456,7 +532,7 @@ for (const b of document.querySelectorAll('.council-mode button')) {
   };
 }
 $('#councilBtn').onclick = () => {
-  paste(councilMode === 'allgemein' ? '/bertfinity:rat-allgemein ' : '/bertfinity:rat ');
+  pasteToClaude(councilMode === 'allgemein' ? '/bertfinity:rat-allgemein ' : '/bertfinity:rat ');
 };
 
 // ---------- Start ----------

@@ -2,49 +2,71 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { execFile, execFileSync, spawn } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 
-const LABEL_PREFIX = 'com.bertfinity.task.';
 const AGENTS_DIR = path.join(os.homedir(), 'Library', 'LaunchAgents');
 const uid = process.getuid();
+const AGENT_IDS = ['design', 'code', 'seo', 'redaktion', 'research', 'qa'];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = setupTasks;
-function setupTasks({ ipcMain, dataDir, pluginDir, runnerPath, send }) {
+function setupTasks({ ipcMain, dataDir, pluginDir, runnerPath, send, labelPrefix = 'com.bertfinity.task.' }) {
   const tasksFile = path.join(dataDir, 'tasks.json');
   const inbox = path.join(dataDir, 'inbox');
   const logDir = path.join(dataDir, 'logs');
   fs.mkdirSync(inbox, { recursive: true });
   fs.mkdirSync(logDir, { recursive: true });
 
-  // Pfade von node und claude aus der Login-Shell holen – launchd kennt kein PATH.
-  let shellEnv = { node: 'node', claude: 'claude', path: process.env.PATH };
-  try {
-    const out = execFileSync(process.env.SHELL || '/bin/bash',
-      ['-lc', 'command -v node; command -v claude; echo "$PATH"'],
-      { encoding: 'utf8', timeout: 10000, env: { ...process.env, BASH_SILENCE_DEPRECATION_WARNING: '1' } })
-      .trim().split('\n').slice(-3);
-    shellEnv = { node: out[0], claude: out[1], path: out[2] };
-  } catch { /* Fallback auf Standardwerte */ }
-
   function load() {
-    try { return JSON.parse(fs.readFileSync(tasksFile, 'utf8')); } catch { return { tasks: [] }; }
+    try {
+      const cfg = JSON.parse(fs.readFileSync(tasksFile, 'utf8'));
+      cfg.tasks = (cfg.tasks || []).filter(validTask);
+      return cfg;
+    } catch { return { tasks: [] }; }
   }
   function save(cfg) {
     cfg.pluginDir = pluginDir;
-    cfg.claudePath = shellEnv.claude;
-    cfg.path = shellEnv.path;
+    if (shellEnv.ok) Object.assign(cfg, { nodePath: shellEnv.node, claudePath: shellEnv.claude, path: shellEnv.path });
     fs.writeFileSync(tasksFile, JSON.stringify(cfg, null, 2));
   }
 
-  const plistPath = (id) => path.join(AGENTS_DIR, `${LABEL_PREFIX}${id}.plist`);
+  // Pfade von node und claude aus der Login-Shell holen – launchd kennt kein PATH.
+  // Nur gültige Werte übernehmen; sonst bleiben die zuletzt gespeicherten.
+  const saved = load();
+  let shellEnv = { ok: false, node: saved.nodePath, claude: saved.claudePath, path: saved.path || process.env.PATH };
+  const shellReady = new Promise((resolve) => {
+    const script = 'echo "@@NODE=$(command -v node)"; echo "@@CLAUDE=$(command -v claude)"; echo "@@PATH=$PATH"';
+    execFile(process.env.SHELL || '/bin/bash', ['-ilc', script],
+      { encoding: 'utf8', timeout: 15000, env: { ...process.env, BASH_SILENCE_DEPRECATION_WARNING: '1' } },
+      (_err, stdout = '') => {
+        const get = (k) => stdout.match(new RegExp(`^@@${k}=(.*)$`, 'm'))?.[1]?.trim();
+        const node = get('NODE');
+        const claude = get('CLAUDE');
+        const p = get('PATH');
+        if (node && claude && fs.existsSync(node) && fs.existsSync(claude)) {
+          shellEnv = { ok: true, node, claude, path: p || shellEnv.path };
+        }
+        resolve();
+      });
+  });
+
+  // ---------- Prüfen, was aus der Oberfläche kommt ----------
+  function validTask(t) {
+    return t && typeof t.id === 'string' && /^[a-z]+-[a-z0-9]+$/.test(t.id)
+      && AGENT_IDS.includes(t.agent)
+      && /^([01]?\d|2[0-3]):[0-5]\d$/.test(t.time || '')
+      && Array.isArray(t.days) && t.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  }
+
+  const plistPath = (id) => path.join(AGENTS_DIR, `${labelPrefix}${id}.plist`);
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   function buildPlist(task) {
     const [hour, minute] = task.time.split(':').map(Number);
     // launchd: Weekday 0 = Sonntag … 6 = Samstag. Keine Tage = täglich.
-    const days = task.days?.length ? task.days : [null];
+    const days = task.days.length ? task.days : [null];
     const intervals = days.map((d) => `      <dict>
-        ${d === null ? '' : `<key>Weekday</key><integer>${d}</integer>`}
+        ${d === null ? '' : `<key>Weekday</key><integer>${Number(d)}</integer>`}
         <key>Hour</key><integer>${hour}</integer>
         <key>Minute</key><integer>${minute}</integer>
       </dict>`).join('\n');
@@ -52,10 +74,10 @@ function setupTasks({ ipcMain, dataDir, pluginDir, runnerPath, send }) {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>${LABEL_PREFIX}${esc(task.id)}</string>
+  <key>Label</key><string>${labelPrefix}${esc(task.id)}</string>
   <key>ProgramArguments</key>
   <array>
-    <string>${esc(shellEnv.node)}</string>
+    <string>${esc(shellEnv.node || '/opt/homebrew/bin/node')}</string>
     <string>${esc(runnerPath)}</string>
     <string>${esc(dataDir)}</string>
     <string>${esc(task.id)}</string>
@@ -71,34 +93,49 @@ ${intervals}
 </plist>
 `;
   }
-  function writePlist(task) {
-    fs.mkdirSync(AGENTS_DIR, { recursive: true });
-    fs.writeFileSync(plistPath(task.id), buildPlist(task));
-  }
+  setupTasks.buildPlist = buildPlist; // für Tests
 
   const launchctl = (...args) => new Promise((res) => execFile('/bin/launchctl', args, (err) => res(!err)));
 
   async function unschedule(id) {
-    await launchctl('bootout', `gui/${uid}/${LABEL_PREFIX}${id}`);
+    await launchctl('bootout', `gui/${uid}/${labelPrefix}${id}`);
     try { fs.unlinkSync(plistPath(id)); } catch { /* war nicht geplant */ }
   }
   async function schedule(task) {
     await unschedule(task.id);
     if (!task.enabled) return true;
-    writePlist(task);
-    return launchctl('bootstrap', `gui/${uid}`, plistPath(task.id));
+    fs.mkdirSync(AGENTS_DIR, { recursive: true });
+    fs.writeFileSync(plistPath(task.id), buildPlist(task));
+    // launchd entfernt den alten Eintrag asynchron – kurz nachfassen.
+    for (let i = 0; i < 6; i++) {
+      if (await launchctl('bootstrap', `gui/${uid}`, plistPath(task.id))) return true;
+      await sleep(300);
+    }
+    return false;
   }
-
-  setupTasks.buildPlist = buildPlist; // für Tests
 
   ipcMain.handle('tasks:list', () => load().tasks);
 
-  ipcMain.handle('tasks:save', async (_e, task) => {
-    if (!/^\d{1,2}:\d{2}$/.test(task.time || '')) throw new Error('Uhrzeit fehlt');
-    if (!task.prompt?.trim()) throw new Error('Aufgabe fehlt');
+  ipcMain.handle('tasks:save', async (_e, input) => {
+    await shellReady;
+    if (!shellEnv.node) throw new Error('node wurde nicht gefunden – ist es in der Login-Shell im PATH?');
+    const cwd = String(input.cwd || '');
+    if (!path.isAbsolute(cwd) || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) throw new Error('Bitte einen existierenden Projektordner angeben.');
+    if (!String(input.prompt || '').trim()) throw new Error('Bitte beschreiben, was der Agent tun soll.');
+    const task = {
+      id: input.id || `${input.agent}-${Date.now().toString(36)}`,
+      agent: input.agent,
+      agentLabel: String(input.agentLabel || input.agent).slice(0, 40),
+      prompt: String(input.prompt).trim().slice(0, 4000),
+      time: String(input.time || ''),
+      days: [...new Set((input.days || []).map(Number))],
+      cwd,
+      enabled: input.enabled !== false,
+      allowWrite: input.allowWrite === true,
+      ...(input.model ? { model: String(input.model) } : {}),
+    };
+    if (!validTask(task)) throw new Error('Ungültige Angaben (Uhrzeit oder Tage prüfen).');
     const cfg = load();
-    task.id ||= `${task.agent}-${Date.now().toString(36)}`;
-    task.enabled ??= true;
     const i = cfg.tasks.findIndex((t) => t.id === task.id);
     if (i >= 0) cfg.tasks[i] = task; else cfg.tasks.push(task);
     save(cfg);
@@ -107,6 +144,7 @@ ${intervals}
   });
 
   ipcMain.handle('tasks:delete', async (_e, id) => {
+    if (!/^[a-z]+-[a-z0-9]+$/.test(String(id))) return false;
     const cfg = load();
     cfg.tasks = cfg.tasks.filter((t) => t.id !== id);
     save(cfg);
@@ -115,17 +153,20 @@ ${intervals}
   });
 
   const runningNow = new Set();
-  ipcMain.handle('tasks:runNow', (_e, id) => {
-    if (runningNow.has(id)) return false;
+  const doneRunning = (id) => { runningNow.delete(id); send('tasks:running', [...runningNow]); };
+  ipcMain.handle('tasks:runNow', async (_e, id) => {
+    if (runningNow.has(id) || !load().tasks.some((t) => t.id === id)) return false;
+    await shellReady;
     save(load()); // Pfade aktuell halten
     runningNow.add(id);
     send('tasks:running', [...runningNow]);
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^CLAUDE/.test(k)));
-    const child = spawn(shellEnv.node, [runnerPath, dataDir, id], {
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|BERTFINITY|BF_)/.test(k)));
+    const child = spawn(shellEnv.node || 'node', [runnerPath, dataDir, id], {
       env: { ...env, PATH: shellEnv.path, BF_FORCE: '1' },
       stdio: 'ignore',
     });
-    child.on('close', () => { runningNow.delete(id); send('tasks:running', [...runningNow]); });
+    child.on('error', () => doneRunning(id));
+    child.on('close', () => doneRunning(id));
     return true;
   });
 
@@ -137,40 +178,54 @@ ${intervals}
       try {
         const meta = JSON.parse(fs.readFileSync(path.join(inbox, f), 'utf8'));
         meta.file = path.join(inbox, f.replace(/\.json$/, '.md'));
+        meta.created = String(meta.created || '');
+        meta.title = String(meta.title || 'Bericht');
         items.push(meta);
       } catch { /* halb geschrieben, beim nächsten Mal */ }
     }
     return items.sort((a, b) => b.created.localeCompare(a.created));
   }
+  const inInbox = (file) => typeof file === 'string' && path.dirname(path.resolve(file)) === inbox && file.endsWith('.md');
   ipcMain.handle('inbox:list', listInbox);
   ipcMain.handle('inbox:read', (_e, file) => {
-    if (path.dirname(file) !== inbox) return '';
+    if (!inInbox(file)) return '';
     const metaFile = file.replace(/\.md$/, '.json');
     try {
       const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
       if (!meta.read) { meta.read = true; fs.writeFileSync(metaFile, JSON.stringify(meta, null, 2)); }
     } catch { /* egal */ }
-    return fs.readFileSync(file, 'utf8');
+    try { return fs.readFileSync(file, 'utf8'); } catch { return ''; }
   });
   ipcMain.handle('inbox:delete', (_e, file) => {
-    if (path.dirname(file) !== inbox) return false;
+    if (!inInbox(file)) return false;
     for (const f of [file, file.replace(/\.md$/, '.json')]) try { fs.unlinkSync(f); } catch { /* weg */ }
     return true;
   });
 
   // Beim Start: Zeitpläne auf den aktuellen Ort der App umziehen (z. B. nach dem
-  // Verschieben nach /Programme oder vom Entwicklungsordner in die fertige App).
+  // Verschieben nach /Programme) und Reste pausierter oder gelöschter Aufgaben entfernen.
   (async () => {
+    await shellReady;
     const cfg = load();
-    if (!cfg.tasks.length) return;
-    save(cfg);
+    if (shellEnv.ok) save(cfg);
+    const known = new Set(cfg.tasks.filter((t) => t.enabled).map((t) => t.id));
     for (const task of cfg.tasks.filter((x) => x.enabled)) {
       let current = '';
       try { current = fs.readFileSync(plistPath(task.id), 'utf8'); } catch { /* fehlt */ }
-      if (current !== buildPlist(task)) await schedule(task);
+      if (shellEnv.node && current !== buildPlist(task)) await schedule(task);
+    }
+    // Verwaiste plists nur aus dieser Variante (Label-Präfix) und nur mit unserem Datenordner.
+    let files = [];
+    try { files = fs.readdirSync(AGENTS_DIR); } catch { /* keiner */ }
+    for (const f of files) {
+      if (!f.startsWith(labelPrefix) || !f.endsWith('.plist')) continue;
+      const id = f.slice(labelPrefix.length, -'.plist'.length);
+      if (known.has(id)) continue;
+      try { if (!fs.readFileSync(path.join(AGENTS_DIR, f), 'utf8').includes(`<string>${esc(dataDir)}</string>`)) continue; } catch { continue; }
+      await unschedule(id);
     }
   })();
 
   let t;
   fs.watch(inbox, () => { clearTimeout(t); t = setTimeout(() => send('inbox:changed'), 300); });
-};
+}

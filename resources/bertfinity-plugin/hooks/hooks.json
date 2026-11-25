@@ -165,6 +165,21 @@
           }
         ]
       }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/emit.mjs"
+            ],
+            "async": true,
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }
