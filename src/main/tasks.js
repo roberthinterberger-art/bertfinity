@@ -6,11 +6,12 @@ const { execFile, spawn } = require('node:child_process');
 
 const AGENTS_DIR = path.join(os.homedir(), 'Library', 'LaunchAgents');
 const uid = process.getuid();
-const AGENT_IDS = ['claude', 'design', 'code', 'seo', 'redaktion', 'research', 'qa'];
+// Aufgaben-IDs: <agent>-<zeitstempel>; Agenten-Kurznamen dürfen Bindestriche enthalten.
+const TASK_ID_RE = /^[a-z][a-z0-9-]*-[a-z0-9]+$/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = setupTasks;
-function setupTasks({ ipcMain, dataDir, pluginDir, runnerPath, send, labelPrefix = 'com.bertfinity.task.' }) {
+function setupTasks({ ipcMain, dataDir, pluginDir, team, runnerPath, send, labelPrefix = 'com.bertfinity.task.' }) {
   const tasksFile = path.join(dataDir, 'tasks.json');
   const inbox = path.join(dataDir, 'inbox');
   const logDir = path.join(dataDir, 'logs');
@@ -26,6 +27,9 @@ function setupTasks({ ipcMain, dataDir, pluginDir, runnerPath, send, labelPrefix
   }
   function save(cfg) {
     cfg.pluginDir = pluginDir;
+    cfg.teamPluginDir = team.teamDir;
+    // Für den Läufer: welche Agenten es gibt (Leitung verteilt nur an sichtbare).
+    cfg.agents = team.active().map(({ id, type, label, description }) => ({ id, type, label, description }));
     if (shellEnv.ok) Object.assign(cfg, { nodePath: shellEnv.node, claudePath: shellEnv.claude, path: shellEnv.path });
     fs.writeFileSync(tasksFile, JSON.stringify(cfg, null, 2));
   }
@@ -52,8 +56,8 @@ function setupTasks({ ipcMain, dataDir, pluginDir, runnerPath, send, labelPrefix
 
   // ---------- Prüfen, was aus der Oberfläche kommt ----------
   function validTask(t) {
-    return t && typeof t.id === 'string' && /^[a-z]+-[a-z0-9]+$/.test(t.id)
-      && AGENT_IDS.includes(t.agent)
+    return t && typeof t.id === 'string' && TASK_ID_RE.test(t.id)
+      && typeof t.agent === 'string' && TASK_ID_RE.test(`${t.agent}-x`)
       && /^([01]?\d|2[0-3]):[0-5]\d$/.test(t.time || '')
       && Array.isArray(t.days) && t.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6);
   }
@@ -122,6 +126,7 @@ ${intervals}
     const cwd = String(input.cwd || '');
     if (!path.isAbsolute(cwd) || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) throw new Error('Bitte einen existierenden Projektordner angeben.');
     if (!String(input.prompt || '').trim()) throw new Error('Bitte beschreiben, was der Agent tun soll.');
+    if (input.agent !== 'claude' && !team.active().some((a) => a.id === input.agent)) throw new Error('Diesen Agenten gibt es nicht (mehr) oder er ist ausgeblendet.');
     const task = {
       id: input.id || `${input.agent}-${Date.now().toString(36)}`,
       agent: input.agent,
@@ -144,7 +149,7 @@ ${intervals}
   });
 
   ipcMain.handle('tasks:delete', async (_e, id) => {
-    if (!/^[a-z]+-[a-z0-9]+$/.test(String(id))) return false;
+    if (!TASK_ID_RE.test(String(id))) return false;
     const cfg = load();
     cfg.tasks = cfg.tasks.filter((t) => t.id !== id);
     save(cfg);
@@ -168,6 +173,24 @@ ${intervals}
     child.on('error', () => doneRunning(id));
     child.on('close', () => doneRunning(id));
     return true;
+  });
+
+  // Agenten geändert: Aufgaben gelöschter Agenten entfernen, die ausgeblendeter pausieren.
+  team.onChange(async () => {
+    await shellReady;
+    const cfg = load();
+    const all = new Set(['claude', ...team.all().map((a) => a.id)]);
+    const visible = new Set(['claude', ...team.active().map((a) => a.id)]);
+    const drop = [];
+    const pause = [];
+    cfg.tasks = cfg.tasks.filter((t) => {
+      if (!all.has(t.agent)) { drop.push(t); return false; }
+      if (!visible.has(t.agent) && t.enabled) { t.enabled = false; pause.push(t); }
+      return true;
+    });
+    save(cfg); // auch ohne Treffer: Agentenliste für den Läufer aktualisieren
+    for (const t of [...drop, ...pause]) await unschedule(t.id);
+    if (drop.length || pause.length) send('tasks:changed');
   });
 
   // ---------- Postfach ----------

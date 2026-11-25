@@ -237,9 +237,34 @@ function renderAgents() {
   box.innerHTML = '';
   ensureChip('claude', 'Claude').classList.add('main');
   box.append(Object.assign(document.createElement('span'), { className: 'divider' }));
-  for (const a of window.BF_AGENTS) ensureChip(a.id, a.label);
+  for (const a of window.BF_AGENTS) {
+    const chip = ensureChip(a.id, a.label);
+    if (a.custom) chip.classList.add('custom');
+    if (a.color) chip.style.setProperty('--agent-color', `var(--c-${a.color})`);
+  }
 }
 renderAgents();
+
+// Agentenliste vom Hauptprozess holen (ausgeblendete weg, eigene dazu) und neu zeichnen.
+async function loadAgents() {
+  window.applyAgentState(await bf.agents.list());
+  // Bisher dynamisch einsortierte Typen dem neuen Schild zuordnen (z. B. frisch angelegter Agent).
+  for (const tab of tabs.values()) {
+    const next = new Map();
+    for (const types of tab.seenTypes.values()) {
+      for (const t of types) {
+        const id = chipFor(t);
+        if (!next.has(id)) next.set(id, new Set());
+        next.get(id).add(t);
+      }
+    }
+    tab.seenTypes = next;
+  }
+  closePopover();
+  renderAgents();
+  rebuildDynamicChips();
+  refreshLights();
+}
 
 // Dynamische Schilder gehören zum Tab und wechseln mit ihm.
 function rebuildDynamicChips() {
@@ -376,7 +401,7 @@ function renderPopover(chip) {
   pop.innerHTML = '';
   const head = document.createElement('div');
   head.className = 'pop-head';
-  head.textContent = id === 'claude' ? `Claude · ${tabLabel(active)}` : (cfg ? `${cfg.label}-Team` : chip.querySelector('.name').textContent);
+  head.textContent = id === 'claude' ? `Claude · ${tabLabel(active)}` : (cfg ? (cfg.team ? `${cfg.label}-Team` : cfg.label) : chip.querySelector('.name').textContent);
   pop.append(head);
   if (id === 'claude') {
     const p = document.createElement('div');
@@ -402,6 +427,13 @@ function renderPopover(chip) {
     pop.append(row);
   }
   if (cfg && typeof renderAgentWork === 'function') renderAgentWork(cfg);
+  if (cfg?.custom && typeof openAgentForm === 'function') {
+    const edit = document.createElement('button');
+    edit.className = 'pop-add';
+    edit.textContent = 'Agent bearbeiten …';
+    edit.onclick = () => openAgentForm(cfg.id);
+    pop.append(edit);
+  }
 }
 
 // ---------- Projekt / Drop-Zone ----------
@@ -533,7 +565,7 @@ for (const b of document.querySelectorAll('.council-mode button')) {
   };
 }
 $('#councilBtn').onclick = () => {
-  pasteToClaude(councilMode === 'allgemein' ? '/bertfinity:rat-allgemein ' : '/bertfinity:rat ');
+  pasteToClaude(councilMode === 'allgemein' ? '/bertfinity:rat-allgemein ' : '/mein-team:rat ');
 };
 
 // ---------- Memory ----------
@@ -547,3 +579,4 @@ $('#memoryBtn').onclick = async () => {
 
 // ---------- Start ----------
 createTab();
+loadAgents();

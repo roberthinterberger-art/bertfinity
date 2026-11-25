@@ -23,6 +23,15 @@ contextBridge.exposeInMainWorld('bf', {
     remove: (id) => ipcRenderer.invoke('tasks:delete', id),
     runNow: (id) => ipcRenderer.invoke('tasks:runNow', id),
     onRunning: (cb) => ipcRenderer.on('tasks:running', (_e, ids) => cb(ids)),
+    onChanged: (cb) => ipcRenderer.on('tasks:changed', () => cb()),
+  },
+  agents: {
+    list: () => ipcRenderer.invoke('agents:list'),
+    save: (agent) => ipcRenderer.invoke('agents:save', agent),
+    remove: (id) => ipcRenderer.invoke('agents:delete', id),
+    setHidden: (id, hidden) => ipcRenderer.invoke('agents:setHidden', { id, hidden }),
+    importFiles: () => ipcRenderer.invoke('agents:import'),
+    reveal: (id) => ipcRenderer.invoke('agents:reveal', id),
   },
   inbox: {
     list: () => ipcRenderer.invoke('inbox:list'),

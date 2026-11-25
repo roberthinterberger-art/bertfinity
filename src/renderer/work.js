@@ -32,6 +32,7 @@ async function loadWork() {
   if (openPopover) renderPopover(openPopover);
 }
 bf.inbox.onChanged(loadWork);
+bf.tasks.onChanged(loadWork);
 bf.tasks.onRunning((ids) => { tasksRunning = ids; if (openPopover) renderPopover(openPopover); });
 
 function refreshMailBadges() {

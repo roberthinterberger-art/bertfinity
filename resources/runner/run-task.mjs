@@ -26,6 +26,11 @@ const READ_ONLY = ['WebSearch', 'WebFetch', 'Skill', 'Agent']; // Read/Glob/Grep
 const allowed = task.allowWrite ? [...READ_ONLY, 'Edit(./**)', 'Bash'] : READ_ONLY;
 const denied = [...SECRETS, ...(task.allowWrite ? [] : ['Write', 'Edit', 'Bash', 'NotebookEdit'])];
 
+// Agentenliste stammt aus Bertfinity (tasks.json); ältere Dateien haben noch keine.
+const team = Array.isArray(cfg.agents) && cfg.agents.length ? cfg.agents
+  : ['design', 'code', 'seo', 'redaktion', 'research', 'qa'].map((id) => ({ id, type: `bertfinity:${id}`, label: id }));
+const agentType = team.find((a) => a.id === task.agent)?.type || `bertfinity:${task.agent}`;
+
 const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const prompt = [
   `Heute ist ${today}. Dies ist eine geplante, unbeaufsichtigte Aufgabe aus Bertfinity – niemand kann Rückfragen beantworten.`,
@@ -33,8 +38,8 @@ const prompt = [
   '',
   ...(task.agent === 'claude' ? [
     'Du bist die Leitung des Bertfinity-Teams. Verteile die Arbeit mit dem Agent-Werkzeug an die passenden Agenten',
-    '(bertfinity:design, bertfinity:code, bertfinity:seo, bertfinity:redaktion, bertfinity:research, bertfinity:qa)',
-    'und fasse ihre Ergebnisse zusammen. Setz nur die Agenten ein, die die Aufgabe wirklich braucht.',
+    'und fasse ihre Ergebnisse zusammen. Setz nur die Agenten ein, die die Aufgabe wirklich braucht. Dein Team:',
+    ...team.map((a) => `- ${a.type} – ${a.label}${a.description ? `: ${a.description}` : ''}`),
     '',
   ] : []),
   `Aufgabe: ${task.prompt}`,
@@ -49,8 +54,9 @@ const prompt = [
 const args = [
   '-p',
   '--plugin-dir', cfg.pluginDir,
+  ...(cfg.teamPluginDir && fs.existsSync(cfg.teamPluginDir) ? ['--plugin-dir', cfg.teamPluginDir] : []),
   // Claude (Leitung) läuft ohne festen Agenten und setzt die anderen selbst ein.
-  ...(task.agent === 'claude' ? [] : ['--agent', `bertfinity:${task.agent}`]),
+  ...(task.agent === 'claude' ? [] : ['--agent', agentType]),
   ...(task.model ? ['--model', task.model] : []),
   '--output-format', 'json',
   '--no-session-persistence',

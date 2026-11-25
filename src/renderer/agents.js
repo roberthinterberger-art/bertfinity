@@ -1,8 +1,9 @@
-// Die festen Standard-Agenten. `match` ordnet Subagent-Typen aus Claude Code
+// Die eingebauten Agenten (Aussehen und Teams). Welche davon sichtbar sind und welche
+// eigenen dazukommen, liefert der Hauptprozess – siehe applyAgentState unten. `match` ordnet Subagent-Typen aus Claude Code
 // (z. B. "claude-seo:seo-technical") dem passenden Schild zu, damit ganze Teams
 // gebündelt unter einem Lämpchen erscheinen statt die Leiste zu fluten.
 // `team` sind feste Mitglieder, die im aufgeklappten Schild immer angezeigt werden.
-window.BF_AGENTS = [
+window.BF_BUILTIN = [
   {
     id: 'design', label: 'Design',
     match: [/^bertfinity:design/],
@@ -47,6 +48,24 @@ window.BF_AGENTS = [
   { id: 'research', label: 'Research', match: [/^bertfinity:research$/, /^Explore$/] },
   { id: 'qa', label: 'QA', match: [/^bertfinity:qa$/] },
 ];
+
+window.BF_AGENTS = window.BF_BUILTIN;
+
+// Aus dem Zustand des Hauptprozesses die Schild-Liste bauen: eingebaute ohne die
+// ausgeblendeten (SEO-Spezialisten nur, wenn claude-seo installiert ist), dann die eigenen.
+window.applyAgentState = (st) => {
+  const hidden = new Set(st.builtin.filter((a) => a.hidden).map((a) => a.id));
+  const builtin = window.BF_BUILTIN.filter((a) => !hidden.has(a.id)).map((a) => ({
+    ...a,
+    team: a.team?.filter((m) => st.seoInstalled || !m.type.startsWith('claude-seo:')),
+    match: a.match.filter((re) => st.seoInstalled || re.source !== '^claude-seo:'),
+  }));
+  const custom = st.custom.map((a) => ({
+    id: a.id, label: a.label, custom: true, color: a.color,
+    match: [new RegExp(`^mein-team:${a.id}$`)],
+  }));
+  window.BF_AGENTS = [...builtin, ...custom];
+};
 
 // Lesbare Namen für Agenten, die dynamisch auftauchen.
 window.BF_LABELS = {

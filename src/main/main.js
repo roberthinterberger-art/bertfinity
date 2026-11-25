@@ -18,10 +18,13 @@ const PLUGIN_DIR = app.isPackaged
 // Kurzer Name: macOS erlaubt für Unix-Sockets nur ~104 Zeichen.
 const SOCK = path.join(os.tmpdir(), `bertfinity-${process.pid}.sock`);
 const shq = (p) => `'${p.replace(/'/g, `'\\''`)}'`;
-const CLAUDE_CMD = `claude --plugin-dir ${shq(PLUGIN_DIR)}`;
+const DATA_DIR = process.env.BF_DATA_DIR || app.getPath('userData');
+
+let win;
+// Eigene Agenten und Rat „Mein Team“: zweites Plugin im Datenordner.
+const team = require('./agents')({ ipcMain, dialog, shell, getWin: () => win, dataDir: DATA_DIR });
 
 const sessions = new Map(); // id -> { proc }
-let win;
 let nextId = 1;
 
 function createWindow() {
@@ -115,8 +118,9 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd, tab }) => {
       BERTFINITY_SOCK: SOCK,
       BERTFINITY_TAB: tab || '',
       BERTFINITY_PLUGIN: PLUGIN_DIR,
-      // bash: `claude` lädt in Bertfinity automatisch das Plugin.
-      'BASH_FUNC_claude%%': '() {  command claude --plugin-dir "$BERTFINITY_PLUGIN" "$@"; }',
+      BERTFINITY_TEAM: team.teamDir,
+      // bash: `claude` lädt in Bertfinity automatisch beide Plugins.
+      'BASH_FUNC_claude%%': '() {  command claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" "$@"; }',
     },
   });
   proc.onData((data) => send('pty:data', { id, data }));
@@ -155,7 +159,7 @@ function startHookServer() {
 }
 
 const isBash = /bash$/.test(process.env.SHELL || '');
-ipcMain.handle('app:claudeCmd', () => (isBash ? 'claude' : CLAUDE_CMD));
+ipcMain.handle('app:claudeCmd', () => (isBash ? 'claude' : `claude --plugin-dir ${shq(PLUGIN_DIR)} --plugin-dir ${shq(team.teamDir)}`));
 
 ipcMain.handle('fs:isDir', (_e, p) => {
   try { return fs.statSync(p).isDirectory(); } catch { return false; }
@@ -212,6 +216,7 @@ ipcMain.handle('skills:list', (_e, projectDir) => {
   const home = os.homedir();
   const list = [
     ...skillsIn(path.join(PLUGIN_DIR, 'skills'), 'Bertfinity', 'bertfinity'),
+    ...skillsIn(path.join(team.teamDir, 'skills'), 'Bertfinity', 'mein-team'),
     ...skillsIn(path.join(home, '.claude', 'skills'), 'Eigene'),
   ];
   let enabled = {};
@@ -231,8 +236,9 @@ ipcMain.handle('skills:list', (_e, projectDir) => {
 const RES_DIR = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', '..', 'resources');
 require('./tasks')({
   ipcMain,
-  dataDir: process.env.BF_DATA_DIR || app.getPath('userData'),
+  dataDir: DATA_DIR,
   pluginDir: PLUGIN_DIR,
+  team,
   runnerPath: path.join(RES_DIR, 'runner', 'run-task.mjs'),
   send,
   labelPrefix: app.isPackaged ? 'com.bertfinity.task.' : 'com.bertfinity.dev.task.',
