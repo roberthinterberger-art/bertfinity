@@ -230,7 +230,12 @@ function buildMenu() {
   ]));
 }
 
-app.whenReady().then(() => { buildMenu(); startHookServer(); createWindow(); });
+app.whenReady().then(() => {
+  if (!app.isPackaged) app.dock?.setIcon(path.join(__dirname, '..', '..', 'build', 'icon.png'));
+  buildMenu();
+  startHookServer();
+  createWindow();
+});
 app.on('window-all-closed', () => {
   for (const { proc } of sessions.values()) proc.kill();
   app.quit();

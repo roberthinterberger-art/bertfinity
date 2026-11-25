@@ -158,6 +158,19 @@ ${intervals}
     return true;
   });
 
+  // Beim Start: Zeitpläne auf den aktuellen Ort der App umziehen (z. B. nach dem
+  // Verschieben nach /Programme oder vom Entwicklungsordner in die fertige App).
+  (async () => {
+    const cfg = load();
+    if (!cfg.tasks.length) return;
+    save(cfg);
+    for (const task of cfg.tasks.filter((x) => x.enabled)) {
+      let current = '';
+      try { current = fs.readFileSync(plistPath(task.id), 'utf8'); } catch { /* fehlt */ }
+      if (current !== buildPlist(task)) await schedule(task);
+    }
+  })();
+
   let t;
   fs.watch(inbox, () => { clearTimeout(t); t = setTimeout(() => send('inbox:changed'), 300); });
 };
