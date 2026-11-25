@@ -114,7 +114,7 @@
       ${g('av-fx fa', 3, ['.....................c..', '........................', '......................y.'])}
       ${g('av-fx fb', 2, ['....................p...', '........................', '.......................c'])}`),
 
-    // Code: Kapuzenpulli, Nerdbrille, Kaffeetasse; bei der Arbeit Laptop und Bildschirmleuchten in der Brille.
+    // Code: Kapuzenpulli (ohne Kordeln: die lasen sich wie Zähne), Nerdbrille, Kaffeetasse; bei der Arbeit Laptop und Bildschirmleuchten in der Brille.
     code: () => wrap('code', 'var(--c-blue)', `
       ${g('av-hood', 7, [
         '........ssssssss........',
@@ -126,9 +126,7 @@
         '....s..............s....',
         '....s..............s....',
         '....s..............s....',
-        '....s....w....w....s....',
-        '.........w....w.........',
-        '.........w....w.........',
+        '....s..............s....',
       ])}
       ${lensFace(
         ['........wk....wk........', '........kk....kk........'],
@@ -173,8 +171,8 @@
       ${g('av-fx fa', 6, ['........', '........', '..y.....', 'y.y.....'])}
       ${g('av-fx fb', 4, ['...a....', '..aaa...', '....y...', '..y.y...', 'y.y.y...', 'y.y.y...'])}`),
 
-    // Redaktion: Dutt mit Bleistift, halbe Lesebrille auf der Nase, Notizblock und Stift.
-    redaktion: () => wrap('redaktion', 'var(--c-yellow)', `
+    // Redaktion (rosa, damit sie sich klar von der orangen Leitung abhebt): Dutt mit Bleistift, halbe Lesebrille auf der Nase, Notizblock und Stift.
+    redaktion: () => wrap('redaktion', 'var(--c-pink)', `
       ${face()}
       ${g('av-hat', 1, [
         '................p.......',
@@ -215,10 +213,10 @@
         ['........wk....wk........', '........ww....ww........'],
       )}
       ${g('av-glasses', 11, [
-        '........kk....kk........',
-        '.......k..kkkk..k.......',
-        '.......k..k..k..k.......',
-        '........kk....kk........',
+        '........ww....ww........',
+        '.......w..wwww..w.......',
+        '.......w..w..w..w.......',
+        '........ww....ww........',
       ])}
       ${g('av-hat', 3, [
         '....m...m....m....m.....',

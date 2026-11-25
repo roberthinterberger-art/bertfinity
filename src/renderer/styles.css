@@ -314,7 +314,8 @@ button.agent:hover { border-color: #3a3c42; }
 .agent[data-id=design] { --av-tint: #c792ea; }
 .agent[data-id=code] { --av-tint: #6aa6ff; }
 .agent[data-id=seo] { --av-tint: #3ddc84; }
-.agent[data-id=redaktion] { --av-tint: #ffd166; }
+.agent[data-id=redaktion] { --av-tint: #ff7eb6; }
+.av-redaktion .r { fill: color-mix(in srgb, var(--c-red) 70%, var(--av-c)); } /* Bäckchen auf rosa Körper */
 .agent[data-id=research] { --av-tint: #5fd7d7; }
 .agent[data-id=qa] { --av-tint: #ff6b6b; }
 .agent.custom { --av-tint: var(--agent-color, var(--on)); }
