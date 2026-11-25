@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Bertfinity</title>
+  <link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Bert<span>finity</span></div>
+    <div class="agents" id="agents" aria-label="Agenten"></div>
+    <div class="council">
+      <div class="council-mode" role="group" aria-label="Rat-Modus">
+        <button data-mode="allgemein" class="on">Allgemein</button>
+        <button data-mode="team">Mein Team</button>
+      </div>
+      <button class="council-btn" id="councilBtn">Rat fragen</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar left">
+      <div class="dropzone" id="dropzone">
+        <div class="dz-icon">⌘</div>
+        <div class="dz-title">Projekt hierher ziehen</div>
+        <div class="dz-sub">Ordner ablegen → <code>claude</code> startet dort</div>
+      </div>
+      <div class="project" id="project" hidden>
+        <div class="project-head">
+          <span class="project-name" id="projectName"></span>
+          <button class="ghost" id="projectClose" title="Projekt schließen">✕</button>
+        </div>
+        <ul class="tree" id="tree"></ul>
+      </div>
+    </aside>
+
+    <section class="terminal-wrap">
+      <div id="terminal"></div>
+    </section>
+
+    <aside class="sidebar right">
+      <div class="panel-head">Skills <span class="count" id="skillCount"></span></div>
+      <input class="filter" id="skillFilter" placeholder="Filtern …" spellcheck="false">
+      <div class="skills" id="skills"></div>
+    </aside>
+  </main>
+
+  <script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="../../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
+  <script src="../../node_modules/@xterm/addon-unicode11/lib/addon-unicode11.js"></script>
+  <script src="agents.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
