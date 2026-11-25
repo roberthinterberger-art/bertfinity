@@ -10,6 +10,12 @@
   --off: #e5484d;
   --ui: -apple-system, "SF Pro Text", system-ui, sans-serif;
   --mono: "SF Mono", Menlo, monospace;
+  /* Gemeinsames Raster: Topbar und Arbeitsbereich teilen dieselben Spalten. */
+  --side-l: 230px;   /* linke Leiste */
+  --side-r: 260px;   /* rechte Leiste */
+  --tab-in: 8px;     /* Einzug der Tab-Leiste = Start der Agenten-Reihe */
+  --edge: 12px;      /* Innenabstand der Leisten = rechter Rand der Topbar */
+  --topbar-h: 89px;  /* 88 Inhalt + 1 Linie: 76er-Kacheln sitzen 6/6 */
 }
 
 * { box-sizing: border-box; }
@@ -19,18 +25,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- Topbar ---------- */
 .topbar {
-  height: 52px;
-  display: flex; align-items: center; gap: 18px;
-  padding: 0 14px 0 88px; /* Platz für die Ampel-Knöpfe */
+  height: var(--topbar-h);
+  display: grid; align-items: center;
+  /* Spalte 1 = linke Leiste + Tab-Einzug, damit Claude bündig über dem ersten Tab steht. */
+  grid-template-columns: calc(var(--side-l) + var(--tab-in)) minmax(0, max-content) auto 1fr;
+  padding: 0 var(--edge) 0 0;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
   -webkit-app-region: drag;
 }
 .topbar button, .topbar .agent { -webkit-app-region: no-drag; }
-.brand { font: 600 15px/1 var(--mono); letter-spacing: -0.02em; white-space: nowrap; }
+.brand { padding-left: 88px; /* Platz für die Ampel-Knöpfe */ font: 600 15px/1 var(--mono); letter-spacing: -0.02em; white-space: nowrap; }
 .brand span { color: var(--accent); }
 
-.agents { display: flex; align-items: center; gap: 6px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+.agents { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .agent {
   display: flex; align-items: center; gap: 7px;
   height: 28px; padding: 0 11px;
@@ -53,7 +61,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes pulse { 50% { box-shadow: 0 0 2px var(--on); } }
 .divider { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
 
-.council { display: flex; align-items: center; gap: 8px; }
+.council { display: flex; align-items: center; gap: 8px; justify-self: end; margin-left: 18px; white-space: nowrap; }
 .council-mode { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .council-mode button { background: none; border: 0; padding: 6px 10px; color: var(--muted); }
 .council-mode button.on { background: var(--panel-2); color: var(--text); }
@@ -72,7 +80,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .memory-btn:hover { border-color: var(--accent); color: var(--accent); }
 
 /* ---------- Layout ---------- */
-.layout { display: grid; grid-template-columns: 230px 1fr 260px; height: calc(100% - 52px); }
+.layout { display: grid; grid-template-columns: var(--side-l) 1fr var(--side-r); height: calc(100% - var(--topbar-h)); }
 .sidebar { background: var(--panel); overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .sidebar.left { border-right: 1px solid var(--line); }
 .sidebar.right { border-left: 1px solid var(--line); }
@@ -232,7 +240,7 @@ button.agent:hover { border-color: #3a3c42; }
 
 /* ---------- Tabs ---------- */
 .terminal-wrap { display: flex; flex-direction: column; padding-top: 0; }
-.tabs { display: flex; align-items: flex-end; gap: 2px; height: 34px; flex: none; margin: 0 0 8px -12px; padding-left: 8px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tabs { display: flex; align-items: flex-end; gap: 2px; height: 34px; flex: none; margin: 0 0 8px -12px; padding-left: var(--tab-in); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .tab {
   display: flex; align-items: center; gap: 7px; max-width: 220px; height: 28px;
   padding: 0 6px 0 11px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0;
@@ -267,7 +275,7 @@ button.agent:hover { border-color: #3a3c42; }
   --c-purple: #c792ea; --c-orange: #ff9f43; --c-pink: #ff7eb6; --c-cyan: #5fd7d7;
 }
 .agents-manage {
-  flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-left: -10px;
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-left: 8px; /* = Kachelabstand */
   border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); color: var(--muted);
 }
 .agents-manage:hover { color: var(--accent); border-color: var(--accent); }
@@ -288,3 +296,111 @@ button.agent:hover { border-color: #3a3c42; }
 .mr-name { font-size: 13px; font-weight: 500; }
 .mr-desc { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mr-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+
+/* ---------- Figuren auf den Agenten-Schildern ----------
+   Knuffige Pixel-Wesen (24er-Raster, 2 px pro Pixel) mit Bäckchen und Berufs-Klischee.
+   Flach, ohne Verläufe und Konturen. Bewegung immer in ganzen Pixeln (steps). */
+.agent {
+  position: relative; flex-direction: column; justify-content: flex-end; gap: 3px;
+  height: 76px; min-width: 72px; padding: 6px 10px 7px; border-radius: 12px;
+  overflow: visible;
+}
+.agent.active {
+  border-color: color-mix(in srgb, var(--av-tint, var(--on)) 50%, var(--line));
+  background: color-mix(in srgb, var(--av-tint, var(--on)) 9%, var(--panel-2));
+}
+.agent.waiting { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--panel-2)); }
+.agent[data-id=claude] { --av-tint: #ffb347; }
+.agent[data-id=design] { --av-tint: #c792ea; }
+.agent[data-id=code] { --av-tint: #6aa6ff; }
+.agent[data-id=seo] { --av-tint: #3ddc84; }
+.agent[data-id=redaktion] { --av-tint: #ffd166; }
+.agent[data-id=research] { --av-tint: #5fd7d7; }
+.agent[data-id=qa] { --av-tint: #ff6b6b; }
+.agent.custom { --av-tint: var(--agent-color, var(--on)); }
+.agent.dynamic { --av-tint: var(--muted); }
+.agent-label { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; line-height: 14px; }
+.agent .light { width: 6px; height: 6px; }
+.agent .badge { position: absolute; top: 5px; left: 7px; }
+.agent .mail { position: absolute; top: 5px; right: 6px; }
+.agents { align-self: stretch; gap: 8px; }
+.divider { height: 48px; }
+.agents-manage { align-self: center; }
+
+.av { width: 48px; height: 48px; flex: none; overflow: visible; transition: filter .3s, opacity .3s; }
+
+/* Palette: Agentenfarbe + Schatten + Licht, Tinte = App-Hintergrund, Rest aus den App-Tokens. */
+.av .b { fill: var(--av-c); }
+.av .s { fill: color-mix(in srgb, var(--av-c) 58%, #000); }
+.av .l { fill: color-mix(in srgb, var(--av-c) 45%, #fff); }
+.av .r { fill: color-mix(in srgb, var(--c-pink) 55%, var(--av-c)); }
+.av .e { fill: var(--c-red); }
+.av .k { fill: var(--bg); }
+.av .w { fill: var(--text); }
+.av .m { fill: var(--muted); }
+.av .y { fill: var(--c-yellow); }
+.av .p { fill: var(--c-pink); }
+.av .o { fill: var(--c-orange); }
+.av .g { fill: var(--c-green); }
+.av .c { fill: var(--c-cyan); }
+.av .a { fill: var(--accent); }
+.av-shadow { fill: #000; opacity: .4; }
+
+/* Zustandsteile: standardmäßig aus */
+.av-work, .av-wait, .av-fx, .av .fb, .av-tick, .av-bubble, .av-laptop { opacity: 0; }
+
+/* Ruhig: gedämpft, blinzelt, schaut sich um */
+.agent:not(.active):not(.waiting) .av { opacity: .72; }
+.agent:hover .av { opacity: 1 !important; }
+.av-eyes { transform-origin: 0 13px; animation: av-blink 5s steps(1) infinite var(--av-delay, 0s), av-look 11s steps(1) infinite var(--av-delay, 0s); }
+.av-eyes.av-still { animation: av-blink 5s steps(1) infinite var(--av-delay, 0s); }
+@keyframes av-blink { 0% { scale: 1 1; } 94% { scale: 1 .5; } 97% { scale: 1 1; } }
+@keyframes av-look { 0% { translate: 0; } 30% { translate: -1px 0; } 45% { translate: 0; } 70% { translate: 1px 0; } 82% { translate: 0; } }
+.av-dynamic .av-body { opacity: .85; }
+.av-dynamic .av-bob { animation: av-float 3s steps(1) infinite var(--av-delay, 0s); }
+@keyframes av-float { 50% { translate: 0 -1px; } }
+.agent.dynamic:not(.active):not(.waiting) .av { opacity: .6; }
+
+/* Arbeitet: ^^-Gesicht, hüpft, Requisit läuft in zwei Frames, Leuchten in der Agentenfarbe */
+.agent.active .av { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--av-tint) 45%, transparent)); }
+.agent.active .av-idle { opacity: 0; }
+.agent.active .av-work { opacity: 1; }
+.agent.active .av-bob { animation: av-hop .6s steps(1) infinite var(--av-delay, 0s); }
+@keyframes av-hop { 50% { translate: 0 -1px; } }
+.agent.active .fa, .agent.active .fb { animation: av-frame .6s steps(1) infinite var(--av-delay, 0s); }
+.agent.active .fb { animation-name: av-frame-b; }
+@keyframes av-frame { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes av-frame-b { 0% { opacity: 0; } 50% { opacity: 1; } }
+.av .av-arm.fa { opacity: 1; }
+.agent.active .av:not(.av-wave) .av-arm { animation: none; opacity: 0; }
+.agent.active .av:not(.av-wave) .av-arm.fa { opacity: 1; }
+
+.agent.active .av-laptop { opacity: 1; }
+.agent.active .av-lens { animation: av-search 2.4s steps(1) infinite; }
+@keyframes av-search { 0% { translate: 0; } 25% { translate: -6px 1px; } 50% { translate: -12px 1px; } 75% { translate: -6px 0; } }
+.av-bug { animation: av-crawl 6s steps(1) infinite var(--av-delay, 0s); }
+@keyframes av-crawl { 0% { translate: 0; } 20% { translate: -1px 0; } 40% { translate: -2px 0; } 60% { translate: -1px 0; } 80% { translate: 0; } }
+.agent.active .av-bug { animation: av-scurry .4s steps(1) infinite; }
+@keyframes av-scurry { 0% { translate: 0; } 50% { translate: 1px -1px; } }
+.agent.active .av-bulb .m { fill: var(--c-yellow); }
+.agent.active .av-bulb .w { fill: var(--muted); }
+.agent.active .av-lines, .agent.active .av-tick { animation: av-draw 2.4s steps(1) infinite; }
+.agent.active .av-lines.l2, .agent.active .av-tick.t2 { animation-delay: .3s; }
+.agent.active .av-tick.t3 { animation-delay: .6s; }
+.agent.active .av-tick.t4 { animation-delay: .9s; }
+@keyframes av-draw { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 0; } }
+
+/* Wartet auf Freigabe: große Augen, offener Mund, zappelt, „!“ */
+.agent.waiting .av { filter: none; }
+.agent.waiting .av-idle { opacity: 0; }
+.agent.waiting .av-wait { opacity: 1; }
+.agent.waiting .av-bob { animation: av-fidget .5s steps(1) infinite; }
+@keyframes av-fidget { 0% { translate: 0; } 25% { translate: -1px 0; } 50% { translate: 0; } 75% { translate: 1px 0; } }
+.agent.waiting .av-bubble { opacity: 1; animation: av-alert 1s steps(1) infinite; }
+@keyframes av-alert { 50% { translate: 0 -1px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .av, .av * { animation: none !important; transition: none !important; }
+  .agent.active .fb, .agent.active .av-fx.fb { opacity: 0; }
+  .agent.active .av-fx.fa, .agent.active .av-tick, .agent.active .av-lines { opacity: 1; }
+}

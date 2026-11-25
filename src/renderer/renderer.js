@@ -219,14 +219,17 @@ function chipFor(type) {
   return fixed ? fixed.id : `dyn:${type}`;
 }
 
-function ensureChip(id, label, dynamic) {
+function ensureChip(id, label, dynamic, agent) {
   let chip = document.querySelector(`.agent[data-id="${CSS.escape(id)}"]`);
   if (chip) return chip;
   chip = document.createElement('button');
   chip.className = 'agent' + (dynamic ? ' dynamic' : '');
   chip.dataset.id = id;
-  chip.innerHTML = '<span class="light"></span><span class="name"></span><span class="badge" hidden></span>';
+  chip.innerHTML = window.avatarFor(id, agent)
+    + '<span class="agent-label"><span class="light"></span><span class="name"></span></span><span class="badge" hidden></span>';
   chip.querySelector('.name').textContent = label;
+  // Versatz, damit nicht alle Figuren im Gleichtakt atmen und blinzeln.
+  chip.style.setProperty('--av-delay', `${-(Math.random() * 4).toFixed(2)}s`);
   chip.onclick = (e) => { e.stopPropagation(); togglePopover(chip); };
   $('#agents').append(chip);
   return chip;
@@ -238,7 +241,7 @@ function renderAgents() {
   ensureChip('claude', 'Claude').classList.add('main');
   box.append(Object.assign(document.createElement('span'), { className: 'divider' }));
   for (const a of window.BF_AGENTS) {
-    const chip = ensureChip(a.id, a.label);
+    const chip = ensureChip(a.id, a.label, false, a);
     if (a.custom) chip.classList.add('custom');
     if (a.color) chip.style.setProperty('--agent-color', `var(--c-${a.color})`);
   }

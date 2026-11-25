@@ -36,7 +36,7 @@ function createWindow() {
     title: 'Bertfinity',
     backgroundColor: '#0d0e10',
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 14, y: 16 },
+    trafficLightPosition: { x: 14, y: 37 },
     show: !process.env.BF_SNAPSHOT, // Testläufe ohne Fokus-Klau
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),

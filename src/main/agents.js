@@ -11,7 +11,7 @@ const TEAM_PLUGIN = 'mein-team';
 const BUILTIN = [
   { id: 'design', label: 'Design', description: 'Gestaltung: UI, Layout, Farben, Typografie, Logos' },
   { id: 'code', label: 'Code', description: 'Programmieren, Fehler beheben, Architektur' },
-  { id: 'seo', label: 'SEO', description: 'Suchmaschinen-Optimierung mit den claude-seo-Skills' },
+  { id: 'seo', label: 'SEO/GEO', description: 'Suchmaschinen-Optimierung mit den claude-seo-Skills' },
   { id: 'redaktion', label: 'Redaktion', description: 'Texte, Blog, Social Media, Tonalität' },
   { id: 'research', label: 'Research', description: 'Recherche im Web und im Projekt' },
   { id: 'qa', label: 'QA', description: 'Tests, Review, kaputte Links, Qualität' },

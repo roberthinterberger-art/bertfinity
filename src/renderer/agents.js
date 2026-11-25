@@ -17,7 +17,7 @@ window.BF_BUILTIN = [
   },
   { id: 'code', label: 'Code', match: [/^bertfinity:code$/] },
   {
-    id: 'seo', label: 'SEO',
+    id: 'seo', label: 'SEO/GEO',
     match: [/^bertfinity:seo$/, /^claude-seo:/],
     // Die Spezialisten stammen aus dem separat installierten Plugin "claude-seo".
     team: [
