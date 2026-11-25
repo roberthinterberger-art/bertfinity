@@ -182,12 +182,13 @@ function togglePopover(chip) {
   openPopover = chip;
   renderPopover(chip);
   const r = chip.getBoundingClientRect();
-  pop.style.left = `${Math.min(r.left, window.innerWidth - 260)}px`;
+  pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 348))}px`;
   pop.style.top = `${r.bottom + 6}px`;
   pop.hidden = false;
 }
 function closePopover() { openPopover = null; pop.hidden = true; }
-document.addEventListener('click', (e) => { if (!pop.contains(e.target)) closePopover(); });
+pop.addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => closePopover());
 
 function renderPopover(chip) {
   const id = chip.dataset.id;
@@ -222,6 +223,7 @@ function renderPopover(chip) {
     row.querySelector('.pop-type').textContent = type;
     pop.append(row);
   }
+  if (cfg) renderAgentWork(cfg);
 }
 
 // ---------- Projekt / Drop-Zone ----------

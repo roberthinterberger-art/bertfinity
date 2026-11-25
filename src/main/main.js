@@ -184,6 +184,15 @@ ipcMain.handle('skills:list', (_e, projectDir) => {
   return list;
 });
 
+const RES_DIR = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', '..', 'resources');
+require('./tasks')({
+  ipcMain,
+  dataDir: process.env.BF_DATA_DIR || app.getPath('userData'),
+  pluginDir: PLUGIN_DIR,
+  runnerPath: path.join(RES_DIR, 'runner', 'run-task.mjs'),
+  send,
+});
+
 app.whenReady().then(() => { startHookServer(); createWindow(); });
 app.on('window-all-closed', () => {
   for (const { proc } of sessions.values()) proc.kill();

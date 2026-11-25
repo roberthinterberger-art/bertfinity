@@ -16,6 +16,19 @@ contextBridge.exposeInMainWorld('bf', {
   },
   onHook: (cb) => ipcRenderer.on('hook:event', (_e, m) => cb(m)),
   claudeCmd: () => ipcRenderer.invoke('app:claudeCmd'),
+  tasks: {
+    list: () => ipcRenderer.invoke('tasks:list'),
+    save: (task) => ipcRenderer.invoke('tasks:save', task),
+    remove: (id) => ipcRenderer.invoke('tasks:delete', id),
+    runNow: (id) => ipcRenderer.invoke('tasks:runNow', id),
+    onRunning: (cb) => ipcRenderer.on('tasks:running', (_e, ids) => cb(ids)),
+  },
+  inbox: {
+    list: () => ipcRenderer.invoke('inbox:list'),
+    read: (file) => ipcRenderer.invoke('inbox:read', file),
+    remove: (file) => ipcRenderer.invoke('inbox:delete', file),
+    onChanged: (cb) => ipcRenderer.on('inbox:changed', () => cb()),
+  },
   skills: { list: (projectDir) => ipcRenderer.invoke('skills:list', projectDir) },
   pathForFile: (file) => webUtils.getPathForFile(file),
 });

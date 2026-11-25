@@ -1,0 +1,215 @@
+// Bertfinity – tägliche Aufgaben der Agenten und ihr Postfach.
+// Nutzt aus renderer.js: pop, openPopover, renderPopover, closePopover, paste, term, currentProject.
+let tasks = [];
+let inbox = [];
+let tasksRunning = [];
+const DAYS = [['Mo', 1], ['Di', 2], ['Mi', 3], ['Do', 4], ['Fr', 5], ['Sa', 6], ['So', 0]];
+const SUGGESTIONS = {
+  design: 'Schau, ob es neue Design-Trends, Schriften oder Tools gibt, die für dieses Projekt interessant sind.',
+  code: 'Prüfe, ob es für die Abhängigkeiten dieses Projekts wichtige Updates oder Sicherheitswarnungen gibt.',
+  seo: 'Prüfe die wichtigsten Seiten der Projekt-Website mit den claude-seo-Skills auf SEO-Probleme.',
+  redaktion: 'Schlag drei aktuelle Themen für Blog oder Social Media vor, die zu diesem Projekt passen.',
+  research: 'Such nach Neuigkeiten zu den Tools und Bibliotheken, die dieses Projekt verwendet.',
+  qa: 'Prüfe, ob die Website des Projekts erreichbar ist und ob es kaputte Links gibt.',
+};
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+const daysText = (d) => (!d?.length || d.length === 7 ? 'täglich' : DAYS.filter(([, n]) => d.includes(n)).map(([l]) => l).join(', '));
+const shortPath = (p) => (p || '').replace(/^\/Users\/[^/]+/, '~');
+const fmtDate = (iso) => new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+async function loadWork() {
+  [tasks, inbox] = await Promise.all([bf.tasks.list(), bf.inbox.list()]);
+  refreshMailBadges();
+  if (openPopover) renderPopover(openPopover);
+}
+bf.inbox.onChanged(loadWork);
+bf.tasks.onRunning((ids) => { tasksRunning = ids; if (openPopover) renderPopover(openPopover); });
+
+function refreshMailBadges() {
+  for (const a of window.BF_AGENTS) {
+    const chip = document.querySelector(`.agent[data-id="${a.id}"]`);
+    if (!chip) continue;
+    let mail = chip.querySelector('.mail');
+    if (!mail) { mail = el('span', 'mail'); chip.append(mail); }
+    const unread = inbox.filter((m) => m.agent === a.id && !m.read).length;
+    mail.hidden = !unread;
+    mail.textContent = unread;
+    mail.title = `${unread} ungelesene${unread === 1 ? 'r' : ''} Bericht${unread === 1 ? '' : 'e'}`;
+  }
+}
+
+// Wird von renderPopover für die festen Agenten aufgerufen.
+function renderAgentWork(cfg) {
+  const mails = inbox.filter((m) => m.agent === cfg.id).slice(0, 6);
+  pop.append(el('div', 'pop-section', 'Postfach'));
+  if (!mails.length) pop.append(el('div', 'pop-empty', 'Noch keine Berichte'));
+  for (const m of mails) {
+    const row = el('button', 'pop-mail' + (m.read ? '' : ' unread') + (m.ok ? '' : ' failed'));
+    row.append(el('span', 'pm-title', m.title), el('span', 'pm-date', fmtDate(m.created)));
+    row.onclick = () => openReport(m, cfg);
+    pop.append(row);
+  }
+
+  pop.append(el('div', 'pop-section', 'Tägliche Aufgaben'));
+  const mine = tasks.filter((t) => t.agent === cfg.id);
+  if (!mine.length) pop.append(el('div', 'pop-empty', 'Keine geplant'));
+  for (const t of mine) {
+    const row = el('div', 'pop-task' + (t.enabled ? '' : ' disabled'));
+    const info = el('button', 'pt-info');
+    info.title = 'Bearbeiten';
+    info.append(
+      el('span', 'pt-when', `${t.time} · ${daysText(t.days)}${t.enabled ? '' : ' · pausiert'}`),
+      el('span', 'pt-prompt', t.prompt),
+      el('span', 'pt-dir', shortPath(t.cwd)),
+    );
+    info.onclick = () => openTaskForm(cfg, t);
+    const busy = tasksRunning.includes(t.id);
+    const run = el('button', 'pt-btn' + (busy ? ' busy' : ''), busy ? '' : '▶');
+    run.title = busy ? 'Läuft gerade …' : 'Jetzt ausführen';
+    run.disabled = busy;
+    run.onclick = () => bf.tasks.runNow(t.id);
+    row.append(info, run);
+    pop.append(row);
+  }
+  const add = el('button', 'pop-add', '+ Aufgabe hinzufügen');
+  add.onclick = () => openTaskForm(cfg);
+  pop.append(add);
+}
+
+// ---------- Modal ----------
+const modal = el('div', 'modal-back');
+modal.hidden = true;
+document.body.append(modal);
+modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
+
+function showModal(content) {
+  closePopover();
+  modal.innerHTML = '';
+  modal.append(content);
+  modal.hidden = false;
+}
+function closeModal() { modal.hidden = true; modal.innerHTML = ''; term.focus(); }
+
+function openTaskForm(cfg, task) {
+  const t = task || { agent: cfg.id, time: '09:00', days: [], prompt: SUGGESTIONS[cfg.id] || '', cwd: currentProject || '', enabled: true, allowWrite: false };
+  const box = el('form', 'modal');
+  box.innerHTML = `
+    <h2></h2>
+    <label>Aufgabe<textarea name="prompt" rows="4" required></textarea></label>
+    <div class="row">
+      <label>Uhrzeit<input type="time" name="time" required></label>
+      <div class="field"><span class="lbl">Tage</span><div class="days" role="group" aria-label="Wochentage"></div></div>
+    </div>
+    <label>Projektordner<div class="dir-row"><input name="cwd" spellcheck="false" placeholder="/Pfad/zum/Projekt"><button type="button" class="small" data-act="cur">Aktuelles Projekt</button></div></label>
+    <label class="check"><input type="checkbox" name="enabled"> Aktiv</label>
+    <label class="check warn"><input type="checkbox" name="allowWrite"> Darf Dateien ändern und Befehle ausführen <small>sonst nur lesen und im Web suchen</small></label>
+    <p class="hint">Läuft auch, wenn Bertfinity geschlossen ist. Schläft der Mac zur Uhrzeit, holt macOS die Aufgabe beim Aufwachen nach. Jeder Lauf verbraucht Claude-Kontingent.</p>
+    <p class="error" hidden></p>
+    <div class="actions">
+      ${task ? '<button type="button" class="danger" data-act="del">Löschen</button>' : ''}
+      <span class="spacer"></span>
+      <button type="button" data-act="cancel">Abbrechen</button>
+      <button type="submit" class="primary">Speichern</button>
+    </div>`;
+  box.querySelector('h2').textContent = `${cfg.label} · ${task ? 'Aufgabe bearbeiten' : 'Neue tägliche Aufgabe'}`;
+  box.prompt.value = t.prompt;
+  box.time.value = t.time;
+  box.cwd.value = t.cwd;
+  box.enabled.checked = t.enabled;
+  box.allowWrite.checked = !!t.allowWrite;
+
+  const sel = new Set(t.days?.length ? t.days : DAYS.map(([, n]) => n));
+  const daysBox = box.querySelector('.days');
+  for (const [label, n] of DAYS) {
+    const b = el('button', 'day' + (sel.has(n) ? ' on' : ''), label);
+    b.type = 'button';
+    b.onclick = () => { if (sel.has(n)) sel.delete(n); else sel.add(n); b.classList.toggle('on'); };
+    daysBox.append(b);
+  }
+  box.querySelector('[data-act=cur]').onclick = () => { if (currentProject) box.cwd.value = currentProject; };
+  box.querySelector('[data-act=cancel]').onclick = closeModal;
+  const del = box.querySelector('[data-act=del]');
+  if (del) del.onclick = async () => { await bf.tasks.remove(t.id); closeModal(); loadWork(); };
+
+  const err = box.querySelector('.error');
+  const fail = (msg) => { err.textContent = msg; err.hidden = false; };
+  box.onsubmit = async (e) => {
+    e.preventDefault();
+    const cwd = box.cwd.value.trim();
+    if (!sel.size) return fail('Mindestens einen Tag wählen.');
+    if (!cwd || !(await bf.fs.isDir(cwd))) return fail('Bitte einen existierenden Projektordner angeben.');
+    try {
+      const res = await bf.tasks.save({
+        ...t,
+        agentLabel: cfg.label,
+        prompt: box.prompt.value.trim(),
+        time: box.time.value,
+        days: sel.size === 7 ? [] : [...sel],
+        cwd,
+        enabled: box.enabled.checked,
+        allowWrite: box.allowWrite.checked,
+      });
+      await loadWork();
+      if (res.task.enabled && !res.scheduled) return fail('Gespeichert, aber macOS hat den Zeitplan nicht angenommen.');
+      closeModal();
+    } catch (ex) { fail(String(ex.message || ex).replace(/^.*Error: /, '')); }
+  };
+  showModal(box);
+  box.prompt.focus();
+}
+
+async function openReport(meta, cfg) {
+  const text = await bf.inbox.read(meta.file);
+  const box = el('div', 'modal report');
+  const cost = meta.cost != null ? ` · ca. $${meta.cost.toFixed(2)}` : '';
+  const head = el('div', 'report-meta', `${cfg.label} · ${new Date(meta.created).toLocaleString('de-DE')} · ${meta.seconds} s${cost}`);
+  const body = el('div', 'report-body');
+  body.innerHTML = markdown(text);
+  for (const a of body.querySelectorAll('a')) a.onclick = (e) => { e.preventDefault(); window.open(a.href); };
+
+  const del = el('button', 'danger', 'Löschen');
+  del.onclick = async () => { await bf.inbox.remove(meta.file); closeModal(); loadWork(); };
+  const close = el('button', '', 'Schließen');
+  close.onclick = closeModal;
+  const cont = el('button', 'primary', 'Im Terminal weitermachen');
+  cont.onclick = () => {
+    closeModal();
+    paste(`Hier ist der Bericht vom ${cfg.label}-Agenten: @${meta.file} – lass uns daran weiterarbeiten. `);
+  };
+  const actions = el('div', 'actions');
+  actions.append(del, el('span', 'spacer'), close, cont);
+  box.append(head, body, actions);
+  showModal(box);
+  loadWork(); // als gelesen markiert
+}
+
+// Kleiner, sicherer Markdown-Renderer: Überschriften, Listen, fett, kursiv, Code, Links.
+function markdown(src) {
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const inline = (s) => esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s)<]+)/g, '$1<a href="$2">$2</a>');
+  const out = [];
+  let list = null;
+  for (const line of src.split('\n')) {
+    const h = line.match(/^(#{1,4})\s+(.*)/);
+    const li = line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)/);
+    if (li) { (list ||= []).push(`<li>${inline(li[1])}</li>`); continue; }
+    if (list) { out.push(`<ul>${list.join('')}</ul>`); list = null; }
+    if (h) out.push(`<h${h[1].length + 1}>${inline(h[2])}</h${h[1].length + 1}>`);
+    else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push(`<ul>${list.join('')}</ul>`);
+  return out.join('\n');
+}
+
+loadWork();
