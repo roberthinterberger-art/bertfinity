@@ -3,7 +3,17 @@ const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
+const net = require('node:net');
 const pty = require('node-pty');
+
+// Bertfinity-Plugin (Agenten, Rat, Statusmeldungen). Nur in Bertfinity geladen.
+const PLUGIN_DIR = app.isPackaged
+  ? path.join(process.resourcesPath, 'bertfinity-plugin')
+  : path.join(__dirname, '..', '..', 'resources', 'bertfinity-plugin');
+// Kurzer Pfad: macOS erlaubt für Unix-Sockets nur ~104 Zeichen.
+const SOCK = `/tmp/bertfinity-${process.getuid()}-${process.pid}.sock`;
+const shq = (p) => `'${p.replace(/'/g, `'\\''`)}'`;
+const CLAUDE_CMD = `claude --plugin-dir ${shq(PLUGIN_DIR)}`;
 
 const sessions = new Map(); // id -> { proc }
 let win;
@@ -33,6 +43,8 @@ function createWindow() {
   if (process.env.BF_SNAPSHOT) {
     win.showInactive();
     win.webContents.once('did-finish-load', () => setTimeout(async () => {
+      if (process.env.BF_SNAPSHOT_JS) await win.webContents.executeJavaScript(process.env.BF_SNAPSHOT_JS);
+      await new Promise((r) => setTimeout(r, 300));
       const img = await win.webContents.capturePage();
       fs.writeFileSync(process.env.BF_SNAPSHOT, img.toPNG());
       app.quit();
@@ -65,6 +77,10 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd }) => {
       TERM_PROGRAM: 'Bertfinity',
       BERTFINITY: '1',
       BASH_SILENCE_DEPRECATION_WARNING: '1',
+      BERTFINITY_SOCK: SOCK,
+      BERTFINITY_PLUGIN: PLUGIN_DIR,
+      // bash: `claude` lädt in Bertfinity automatisch das Plugin.
+      'BASH_FUNC_claude%%': '() {  command claude --plugin-dir "$BERTFINITY_PLUGIN" "$@"; }',
     },
   });
   proc.onData((data) => send('pty:data', { id, data }));
@@ -76,11 +92,33 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd }) => {
   return id;
 });
 
-ipcMain.on('pty:write', (_e, { id, data }) => { if (process.env.BF_DEBUG) console.log('WRITE', JSON.stringify(data)); sessions.get(id)?.proc.write(data); });
+ipcMain.on('pty:write', (_e, { id, data }) => sessions.get(id)?.proc.write(data));
 ipcMain.on('pty:resize', (_e, { id, cols, rows }) => {
   try { sessions.get(id)?.proc.resize(cols, rows); } catch { /* Prozess schon beendet */ }
 });
 ipcMain.on('pty:kill', (_e, { id }) => sessions.get(id)?.proc.kill());
+
+// ---------- Statusmeldungen von Claude Code (Hooks) ----------
+function startHookServer() {
+  try { fs.unlinkSync(SOCK); } catch { /* gab es nicht */ }
+  const server = net.createServer((c) => {
+    let buf = '';
+    c.setEncoding('utf8');
+    c.on('data', (d) => { buf += d; });
+    c.on('end', () => {
+      for (const line of buf.split('\n')) {
+        if (!line.trim()) continue;
+        try { send('hook:event', JSON.parse(line)); } catch { /* kaputte Zeile ignorieren */ }
+      }
+    });
+    c.on('error', () => {});
+  });
+  server.listen(SOCK, () => fs.chmodSync(SOCK, 0o600));
+  app.on('will-quit', () => { server.close(); try { fs.unlinkSync(SOCK); } catch {} });
+}
+
+const isBash = /bash$/.test(process.env.SHELL || '');
+ipcMain.handle('app:claudeCmd', () => (isBash ? 'claude' : CLAUDE_CMD));
 
 ipcMain.handle('fs:isDir', (_e, p) => {
   try { return fs.statSync(p).isDirectory(); } catch { return false; }
@@ -146,7 +184,7 @@ ipcMain.handle('skills:list', (_e, projectDir) => {
   return list;
 });
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => { startHookServer(); createWindow(); });
 app.on('window-all-closed', () => {
   for (const { proc } of sessions.values()) proc.kill();
   app.quit();

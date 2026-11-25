@@ -1,0 +1,7 @@
+{
+  "name": "bertfinity",
+  "version": "0.1.0",
+  "description": "Agenten-Team, Rat und Statusmeldungen für die Bertfinity-App. Nur in Bertfinity geladen.",
+  "author": { "name": "Bertfinity" },
+  "license": "MIT"
+}

@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('bf', {
     isDir: (p) => ipcRenderer.invoke('fs:isDir', p),
     list: (dir) => ipcRenderer.invoke('fs:list', dir),
   },
+  onHook: (cb) => ipcRenderer.on('hook:event', (_e, m) => cb(m)),
+  claudeCmd: () => ipcRenderer.invoke('app:claudeCmd'),
   skills: { list: (projectDir) => ipcRenderer.invoke('skills:list', projectDir) },
   pathForFile: (file) => webUtils.getPathForFile(file),
 });

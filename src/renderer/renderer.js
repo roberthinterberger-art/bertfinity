@@ -37,12 +37,14 @@ bf.pty.onData(({ id, data }) => { if (id === ptyId) term.write(data); });
 bf.pty.onExit(({ id }) => {
   if (id !== ptyId) return;
   ptyId = null;
+  resetAgents();
   term.write('\r\n\x1b[2m[Shell beendet – Enter für neue Shell]\x1b[0m\r\n');
   const once = term.onKey(() => { once.dispose(); startShell(currentProject); });
 });
 
 async function startShell(cwd, command) {
   if (ptyId) bf.pty.kill(ptyId);
+  resetAgents();
   term.reset();
   ptyId = await bf.pty.create({ cols: term.cols, rows: term.rows, cwd });
   if (command) bf.pty.write(ptyId, command + '\r');
@@ -62,24 +64,165 @@ function paste(text) {
 }
 
 // ---------- Agenten-Leiste ----------
+// Zustand: welche Subagenten laufen gerade (agent_id -> agent_type)?
+const running = new Map();
+const seenTypes = new Map(); // Schild-ID -> Set der je gesehenen Typen (fürs Aufklappen)
+let claudeState = 'off';      // off | active | waiting
+
+const prettify = (type) => window.BF_LABELS[type]
+  || type.replace(/^bertfinity:/, '').replace(/^[\w-]+:/, '').replace(/^seo-/, '').replace(/^\w/, (c) => c.toUpperCase());
+
+function chipFor(type) {
+  const fixed = window.BF_AGENTS.find((a) => a.match.some((re) => re.test(type)));
+  return fixed ? fixed.id : `dyn:${type}`;
+}
+
+function ensureChip(id, label, dynamic) {
+  let el = document.querySelector(`.agent[data-id="${CSS.escape(id)}"]`);
+  if (el) return el;
+  el = document.createElement('button');
+  el.className = 'agent' + (dynamic ? ' dynamic' : '');
+  el.dataset.id = id;
+  el.innerHTML = '<span class="light"></span><span class="name"></span><span class="badge" hidden></span>';
+  el.querySelector('.name').textContent = label;
+  el.onclick = (e) => { e.stopPropagation(); togglePopover(el); };
+  $('#agents').append(el);
+  return el;
+}
+
 function renderAgents() {
   const box = $('#agents');
   box.innerHTML = '';
-  const main = document.createElement('div');
-  main.className = 'agent main';
-  main.dataset.id = 'claude';
-  main.innerHTML = '<span class="light"></span><span class="name">Claude</span>';
-  box.append(main, Object.assign(document.createElement('span'), { className: 'divider' }));
-  for (const a of window.BF_AGENTS) {
-    const el = document.createElement('div');
-    el.className = 'agent';
-    el.dataset.id = a.id;
-    el.title = a.team ? `${a.label}-Team: ${a.team.join(', ')}` : a.label;
-    el.innerHTML = `<span class="light"></span><span class="name">${a.label}</span><span class="badge" hidden></span>`;
-    box.append(el);
-  }
+  ensureChip('claude', 'Claude').classList.add('main');
+  box.append(Object.assign(document.createElement('span'), { className: 'divider' }));
+  for (const a of window.BF_AGENTS) ensureChip(a.id, a.label);
 }
 renderAgents();
+
+function refreshLights() {
+  const counts = new Map();
+  for (const type of running.values()) {
+    const id = chipFor(type);
+    counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  for (const el of document.querySelectorAll('.agent')) {
+    const id = el.dataset.id;
+    if (id === 'claude') {
+      el.classList.toggle('active', claudeState === 'active');
+      el.classList.toggle('waiting', claudeState === 'waiting');
+      el.title = { off: 'Claude wartet auf dich', active: 'Claude arbeitet', waiting: 'Claude braucht deine Freigabe' }[claudeState];
+      continue;
+    }
+    const n = counts.get(id) || 0;
+    el.classList.toggle('active', n > 0);
+    const badge = el.querySelector('.badge');
+    badge.hidden = n < 2;
+    badge.textContent = `×${n}`;
+  }
+  if (openPopover) renderPopover(openPopover);
+}
+
+bf.onHook((ev) => {
+  switch (ev.event) {
+    case 'SessionStart':
+    case 'UserPromptSubmit':
+      claudeState = 'active';
+      if (ev.prompt) lastPrompt = ev.prompt;
+      break;
+    case 'PreToolUse':
+    case 'PostToolUse':
+      if (claudeState !== 'off' || ev.event === 'PreToolUse') claudeState = 'active';
+      break;
+    case 'Notification':
+      if (ev.notification_type === 'permission_prompt') claudeState = 'waiting';
+      if (ev.notification_type === 'idle_prompt') claudeState = 'off';
+      break;
+    case 'Stop':
+    case 'StopFailure':
+      claudeState = 'off';
+      break;
+    case 'SessionEnd':
+      claudeState = 'off';
+      running.clear();
+      break;
+    case 'SubagentStart': {
+      if (!ev.agent_id || !ev.agent_type) break;
+      running.set(ev.agent_id, ev.agent_type);
+      const id = chipFor(ev.agent_type);
+      if (!seenTypes.has(id)) seenTypes.set(id, new Set());
+      seenTypes.get(id).add(ev.agent_type);
+      if (id.startsWith('dyn:')) ensureChip(id, prettify(ev.agent_type), true);
+      break;
+    }
+    case 'SubagentStop':
+      running.delete(ev.agent_id);
+      break;
+  }
+  refreshLights();
+});
+
+function resetAgents() {
+  running.clear();
+  claudeState = 'off';
+  // Dynamische Schilder verschwinden mit der Sitzung.
+  document.querySelectorAll('.agent.dynamic').forEach((el) => el.remove());
+  for (const k of [...seenTypes.keys()]) if (k.startsWith('dyn:')) seenTypes.delete(k);
+  refreshLights();
+}
+
+// Aufklappbare Team-Liste unter einem Schild
+let openPopover = null;
+const pop = document.createElement('div');
+pop.className = 'popover';
+pop.hidden = true;
+document.body.append(pop);
+
+function togglePopover(chip) {
+  if (openPopover === chip) { closePopover(); return; }
+  openPopover = chip;
+  renderPopover(chip);
+  const r = chip.getBoundingClientRect();
+  pop.style.left = `${Math.min(r.left, window.innerWidth - 260)}px`;
+  pop.style.top = `${r.bottom + 6}px`;
+  pop.hidden = false;
+}
+function closePopover() { openPopover = null; pop.hidden = true; }
+document.addEventListener('click', (e) => { if (!pop.contains(e.target)) closePopover(); });
+
+function renderPopover(chip) {
+  const id = chip.dataset.id;
+  const cfg = window.BF_AGENTS.find((a) => a.id === id);
+  const active = [...running.values()].filter((t) => chipFor(t) === id);
+  const members = new Map((cfg?.team || []).map((m) => [m.type, m.label]));
+  for (const t of seenTypes.get(id) || []) if (!members.has(t)) members.set(t, prettify(t));
+  pop.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = 'pop-head';
+  head.textContent = id === 'claude' ? 'Claude (Hauptsitzung)' : (cfg ? `${cfg.label}-Team` : chip.querySelector('.name').textContent);
+  pop.append(head);
+  if (id === 'claude') {
+    const p = document.createElement('div');
+    p.className = 'pop-empty';
+    p.textContent = chip.title;
+    pop.append(p);
+    return;
+  }
+  if (!members.size) {
+    const p = document.createElement('div');
+    p.className = 'pop-empty';
+    p.textContent = active.length ? `${active.length} aktiv` : 'Gerade nicht im Einsatz';
+    pop.append(p);
+  }
+  for (const [type, label] of members) {
+    const n = active.filter((t) => t === type).length;
+    const row = document.createElement('div');
+    row.className = 'pop-row' + (n ? ' active' : '');
+    row.innerHTML = '<span class="light"></span><span class="pop-name"></span><span class="pop-type"></span>';
+    row.querySelector('.pop-name').textContent = label + (n > 1 ? ` ×${n}` : '');
+    row.querySelector('.pop-type').textContent = type;
+    pop.append(row);
+  }
+}
 
 // ---------- Projekt / Drop-Zone ----------
 let currentProject = null;
@@ -92,7 +235,7 @@ async function openProject(dir) {
   $('#projectName').title = dir;
   await renderTree($('#tree'), dir, 0);
   loadSkills();
-  await startShell(dir, 'claude');
+  await startShell(dir, await bf.claudeCmd());
 }
 
 $('#projectClose').onclick = () => {
@@ -185,8 +328,9 @@ for (const b of document.querySelectorAll('.council-mode button')) {
     document.querySelectorAll('.council-mode button').forEach((x) => x.classList.toggle('on', x === b));
   };
 }
+let lastPrompt = '';
 $('#councilBtn').onclick = () => {
-  paste(councilMode === 'allgemein' ? '/council ' : '/bertfinity:rat ');
+  paste(councilMode === 'allgemein' ? '/bertfinity:rat-allgemein ' : '/bertfinity:rat ');
 };
 
 // ---------- Start ----------
