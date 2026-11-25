@@ -31,6 +31,12 @@ const prompt = [
   `Heute ist ${today}. Dies ist eine geplante, unbeaufsichtigte Aufgabe aus Bertfinity – niemand kann Rückfragen beantworten.`,
   `Projektordner: ${task.cwd}`,
   '',
+  ...(task.agent === 'claude' ? [
+    'Du bist die Leitung des Bertfinity-Teams. Verteile die Arbeit mit dem Agent-Werkzeug an die passenden Agenten',
+    '(bertfinity:design, bertfinity:code, bertfinity:seo, bertfinity:redaktion, bertfinity:research, bertfinity:qa)',
+    'und fasse ihre Ergebnisse zusammen. Setz nur die Agenten ein, die die Aufgabe wirklich braucht.',
+    '',
+  ] : []),
   `Aufgabe: ${task.prompt}`,
   '',
   'Schreib als Ergebnis einen kurzen Bericht auf Deutsch in Markdown:',
@@ -43,7 +49,8 @@ const prompt = [
 const args = [
   '-p',
   '--plugin-dir', cfg.pluginDir,
-  '--agent', `bertfinity:${task.agent}`,
+  // Claude (Leitung) läuft ohne festen Agenten und setzt die anderen selbst ein.
+  ...(task.agent === 'claude' ? [] : ['--agent', `bertfinity:${task.agent}`]),
   ...(task.model ? ['--model', task.model] : []),
   '--output-format', 'json',
   '--no-session-persistence',
@@ -68,7 +75,7 @@ let out = '';
 let err = '';
 child.stdout.on('data', (d) => { out += d; });
 child.stderr.on('data', (d) => { err += d; });
-const killer = setTimeout(() => child.kill('SIGTERM'), (task.timeoutMin || 15) * 60_000);
+const killer = setTimeout(() => child.kill('SIGTERM'), (task.timeoutMin || (task.agent === 'claude' ? 30 : 15)) * 60_000);
 
 let finished = false;
 child.on('error', (e) => finish(127, `claude konnte nicht gestartet werden (${e.code || e.message}). Pfad: ${cfg.claudePath || 'claude'}`));

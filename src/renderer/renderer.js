@@ -383,6 +383,7 @@ function renderPopover(chip) {
     p.className = 'pop-empty';
     p.textContent = chip.title;
     pop.append(p);
+    if (typeof renderAgentWork === 'function') renderAgentWork(CLAUDE_CFG);
     return;
   }
   if (!members.size) {

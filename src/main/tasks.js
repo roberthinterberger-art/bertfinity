@@ -6,7 +6,7 @@ const { execFile, spawn } = require('node:child_process');
 
 const AGENTS_DIR = path.join(os.homedir(), 'Library', 'LaunchAgents');
 const uid = process.getuid();
-const AGENT_IDS = ['design', 'code', 'seo', 'redaktion', 'research', 'qa'];
+const AGENT_IDS = ['claude', 'design', 'code', 'seo', 'redaktion', 'research', 'qa'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = setupTasks;

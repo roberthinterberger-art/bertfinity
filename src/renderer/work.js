@@ -4,7 +4,10 @@ let tasks = [];
 let inbox = [];
 let tasksRunning = [];
 const DAYS = [['Mo', 1], ['Di', 2], ['Mi', 3], ['Do', 4], ['Fr', 5], ['Sa', 6], ['So', 0]];
+// Claude selbst ist die Leitung: Aufgaben laufen ohne festen Agenten, Claude verteilt sie.
+const CLAUDE_CFG = { id: 'claude', label: 'Claude' };
 const SUGGESTIONS = {
+  claude: 'Lass Research nach Neuigkeiten zu diesem Projekt suchen und SEO die wichtigsten Seiten prüfen. Fass beides zu einem Bericht mit den drei wichtigsten Prioritäten für diese Woche zusammen.',
   design: 'Schau, ob es neue Design-Trends, Schriften oder Tools gibt, die für dieses Projekt interessant sind.',
   code: 'Prüfe, ob es für die Abhängigkeiten dieses Projekts wichtige Updates oder Sicherheitswarnungen gibt.',
   seo: 'Prüfe die wichtigsten Seiten der Projekt-Website mit den claude-seo-Skills auf SEO-Probleme.',
@@ -32,7 +35,7 @@ bf.inbox.onChanged(loadWork);
 bf.tasks.onRunning((ids) => { tasksRunning = ids; if (openPopover) renderPopover(openPopover); });
 
 function refreshMailBadges() {
-  for (const a of window.BF_AGENTS) {
+  for (const a of [CLAUDE_CFG, ...window.BF_AGENTS]) {
     const chip = document.querySelector(`.agent[data-id="${a.id}"]`);
     if (!chip) continue;
     let mail = chip.querySelector('.mail');
