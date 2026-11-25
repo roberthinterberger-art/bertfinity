@@ -95,7 +95,22 @@ function showModal(content) {
   modal.append(content);
   modal.hidden = false;
 }
-function closeModal() { modal.hidden = true; modal.innerHTML = ''; term.focus(); }
+function closeModal() { modal.hidden = true; modal.innerHTML = ''; focusTerminal(); }
+
+// Kleine Rückfrage im Bertfinity-Stil (statt eines blockierenden Systemdialogs).
+function confirmBox(text, okLabel, onOk) {
+  const box = el('div', 'modal confirm');
+  box.append(el('p', 'confirm-text', text));
+  const actions = el('div', 'actions');
+  const cancel = el('button', '', 'Abbrechen');
+  cancel.onclick = closeModal;
+  const ok = el('button', 'primary', okLabel);
+  ok.onclick = () => { closeModal(); onOk(); };
+  actions.append(el('span', 'spacer'), cancel, ok);
+  box.append(actions);
+  showModal(box);
+  ok.focus();
+}
 
 function openTaskForm(cfg, task) {
   const t = task || { agent: cfg.id, time: '09:00', days: [], prompt: SUGGESTIONS[cfg.id] || '', cwd: currentProject || '', enabled: true, allowWrite: false };

@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('bf', {
     isDir: (p) => ipcRenderer.invoke('fs:isDir', p),
     list: (dir) => ipcRenderer.invoke('fs:list', dir),
   },
+  onMenu: (cb) => ipcRenderer.on('menu', (_e, c) => cb(c)),
   onHook: (cb) => ipcRenderer.on('hook:event', (_e, m) => cb(m)),
   claudeCmd: () => ipcRenderer.invoke('app:claudeCmd'),
   tasks: {

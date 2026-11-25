@@ -120,8 +120,9 @@ ${intervals}
     save(load()); // Pfade aktuell halten
     runningNow.add(id);
     send('tasks:running', [...runningNow]);
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^CLAUDE/.test(k)));
     const child = spawn(shellEnv.node, [runnerPath, dataDir, id], {
-      env: { ...process.env, PATH: shellEnv.path, BF_FORCE: '1' },
+      env: { ...env, PATH: shellEnv.path, BF_FORCE: '1' },
       stdio: 'ignore',
     });
     child.on('close', () => { runningNow.delete(id); send('tasks:running', [...runningNow]); });

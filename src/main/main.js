@@ -1,5 +1,5 @@
 // Bertfinity – Hauptprozess: Fenster, Terminal-Prozesse (PTY), IPC.
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -62,7 +62,17 @@ function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
-ipcMain.handle('pty:create', (_e, { cols, rows, cwd }) => {
+// Variablen einer umgebenden Claude-Sitzung nicht an neue Shells vererben,
+// sonst hielte sich claude in Bertfinity für eine Unter-Sitzung.
+function cleanEnv() {
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) {
+    if (/^(CLAUDE|BERTFINITY|BF_)/.test(k)) delete env[k];
+  }
+  return env;
+}
+
+ipcMain.handle('pty:create', (_e, { cols, rows, cwd, tab }) => {
   const id = nextId++;
   const shellPath = process.env.SHELL || '/bin/zsh';
   const proc = pty.spawn(shellPath, ['-l'], {
@@ -71,13 +81,14 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd }) => {
     rows: rows || 32,
     cwd: cwd && fs.existsSync(cwd) ? cwd : os.homedir(),
     env: {
-      ...process.env,
+      ...cleanEnv(),
       TERM: 'xterm-256color',
       COLORTERM: 'truecolor',
       TERM_PROGRAM: 'Bertfinity',
       BERTFINITY: '1',
       BASH_SILENCE_DEPRECATION_WARNING: '1',
       BERTFINITY_SOCK: SOCK,
+      BERTFINITY_TAB: tab || '',
       BERTFINITY_PLUGIN: PLUGIN_DIR,
       // bash: `claude` lädt in Bertfinity automatisch das Plugin.
       'BASH_FUNC_claude%%': '() {  command claude --plugin-dir "$BERTFINITY_PLUGIN" "$@"; }',
@@ -193,7 +204,33 @@ require('./tasks')({
   send,
 });
 
-app.whenReady().then(() => { startHookServer(); createWindow(); });
+// Menü: Standard-Bearbeiten (Kopieren/Einfügen im Terminal) plus Tabs.
+function buildMenu() {
+  const cmd = (c) => () => send('menu', c);
+  const tabKeys = Array.from({ length: 9 }, (_, i) => ({ label: `Tab ${i + 1}`, accelerator: `CmdOrCtrl+${i + 1}`, click: cmd(`tab-${i + 1}`), visible: false }));
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    {
+      label: 'Ablage',
+      submenu: [
+        { label: 'Neuer Tab', accelerator: 'CmdOrCtrl+T', click: cmd('new-tab') },
+        { label: 'Tab schließen', accelerator: 'CmdOrCtrl+W', click: cmd('close-tab') },
+        { type: 'separator' },
+        { label: 'Nächster Tab', accelerator: 'CmdOrCtrl+Shift+]', click: cmd('next-tab') },
+        { label: 'Vorheriger Tab', accelerator: 'CmdOrCtrl+Shift+[', click: cmd('prev-tab') },
+        ...tabKeys,
+      ],
+    },
+    { role: 'editMenu' },
+    {
+      label: 'Darstellung',
+      submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools' }],
+    },
+    { role: 'windowMenu' },
+  ]));
+}
+
+app.whenReady().then(() => { buildMenu(); startHookServer(); createWindow(); });
 app.on('window-all-closed', () => {
   for (const { proc } of sessions.values()) proc.kill();
   app.quit();

@@ -218,3 +218,28 @@ button.agent:hover { border-color: #3a3c42; }
 .report-body code { font: 12px var(--mono); background: var(--bg); padding: 1px 5px; border-radius: 4px; }
 
 .modal input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
+
+/* ---------- Tabs ---------- */
+.terminal-wrap { display: flex; flex-direction: column; padding-top: 0; }
+.tabs { display: flex; align-items: flex-end; gap: 2px; height: 34px; flex: none; margin: 0 0 8px -12px; padding-left: 8px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tab {
+  display: flex; align-items: center; gap: 7px; max-width: 220px; height: 28px;
+  padding: 0 6px 0 11px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0;
+  color: var(--muted); cursor: default; user-select: none; position: relative; top: 1px;
+}
+.tab:hover { color: var(--text); }
+.tab.on { background: var(--bg); border-color: var(--line); color: var(--text); }
+.tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .light { opacity: .35; }
+.tab.busy .light { background: var(--on); opacity: 1; box-shadow: 0 0 6px var(--on); }
+.tab.waiting .light { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.tab-close { background: none; border: 0; color: var(--muted); font-size: 10px; width: 18px; height: 18px; border-radius: 4px; opacity: 0; }
+.tab:hover .tab-close, .tab.on .tab-close { opacity: 1; }
+.tab-close:hover { background: var(--panel-2); color: var(--text); }
+.tabs.single .tab-close { visibility: hidden; }
+.tab-new { background: none; border: 0; color: var(--muted); font-size: 17px; width: 30px; height: 28px; border-radius: 6px; }
+.tab-new:hover { color: var(--text); background: var(--panel-2); }
+#terminal { flex: 1; min-height: 0; position: relative; }
+.term-host { position: absolute; inset: 0; }
+.modal.confirm { width: min(420px, 100%); }
+.confirm-text { margin: 0; line-height: 1.5; }

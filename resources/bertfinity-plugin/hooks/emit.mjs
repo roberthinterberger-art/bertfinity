@@ -15,6 +15,7 @@ process.stdin.on('end', () => {
   // Nur das Nötige weitergeben, keine Werkzeug-Inhalte.
   const msg = {
     t: Date.now(),
+    tab: process.env.BERTFINITY_TAB,
     event: ev.hook_event_name,
     session_id: ev.session_id,
     cwd: ev.cwd,

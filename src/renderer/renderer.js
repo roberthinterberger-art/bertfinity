@@ -1,8 +1,7 @@
-// Bertfinity – Oberfläche.
+// Bertfinity – Oberfläche: Tabs mit Terminals, Agenten-Leiste, Projekt, Skills, Rat.
 const $ = (sel) => document.querySelector(sel);
 
-// ---------- Terminal ----------
-const term = new Terminal({
+const TERM_OPTIONS = {
   fontFamily: '"SF Mono", Menlo, monospace',
   fontSize: 13,
   lineHeight: 1.15,
@@ -22,53 +21,151 @@ const term = new Terminal({
     cyan: '#5fd7d7', brightCyan: '#8ff0f0',
     white: '#d0cdc6', brightWhite: '#ffffff',
   },
-});
-const fit = new FitAddon.FitAddon();
-term.loadAddon(fit);
-term.loadAddon(new WebLinksAddon.WebLinksAddon((_e, url) => window.open(url)));
-term.loadAddon(new Unicode11Addon.Unicode11Addon());
-term.unicode.activeVersion = '11';
-term.open($('#terminal'));
-fit.fit();
+};
 
-let ptyId = null;
-term.onData((d) => ptyId && bf.pty.write(ptyId, d));
-bf.pty.onData(({ id, data }) => { if (id === ptyId) term.write(data); });
+// ---------- Tabs ----------
+// Jeder Tab: eigenes Terminal, eigene Shell, eigenes Projekt, eigener Agenten-Zustand.
+const tabs = new Map();
+let active = null;          // aktiver Tab
+let currentProject = null;  // Projekt des aktiven Tabs (auch für work.js)
+let tabCounter = 0;
+
+const ptyToTab = new Map();
+bf.pty.onData(({ id, data }) => ptyToTab.get(id)?.term.write(data));
 bf.pty.onExit(({ id }) => {
-  if (id !== ptyId) return;
-  ptyId = null;
-  resetAgents();
-  term.write('\r\n\x1b[2m[Shell beendet – Enter für neue Shell]\x1b[0m\r\n');
-  const once = term.onKey(() => { once.dispose(); startShell(currentProject); });
+  const tab = ptyToTab.get(id);
+  ptyToTab.delete(id);
+  if (!tab || tab.ptyId !== id) return;
+  tab.ptyId = null;
+  resetAgents(tab);
+  tab.term.write('\r\n\x1b[2m[Shell beendet – Taste drücken für neue Shell]\x1b[0m\r\n');
+  const once = tab.term.onKey(() => { once.dispose(); startShell(tab, tab.project); });
 });
 
-async function startShell(cwd, command) {
-  if (ptyId) bf.pty.kill(ptyId);
-  resetAgents();
-  term.reset();
-  ptyId = await bf.pty.create({ cols: term.cols, rows: term.rows, cwd });
-  if (command) bf.pty.write(ptyId, command + '\r');
-  term.focus();
+function createTab(project) {
+  const key = `t${++tabCounter}`;
+  const host = document.createElement('div');
+  host.className = 'term-host';
+  $('#terminal').append(host);
+
+  const term = new Terminal(TERM_OPTIONS);
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.loadAddon(new WebLinksAddon.WebLinksAddon((_e, url) => window.open(url)));
+  term.loadAddon(new Unicode11Addon.Unicode11Addon());
+  term.unicode.activeVersion = '11';
+  term.open(host);
+
+  const tab = {
+    key, term, fit, host, project: null, ptyId: null,
+    running: new Map(), seenTypes: new Map(), claudeState: 'off',
+  };
+  term.onData((d) => tab.ptyId && bf.pty.write(tab.ptyId, d));
+  tabs.set(key, tab);
+
+  const btn = document.createElement('div');
+  btn.className = 'tab';
+  btn.innerHTML = '<span class="light"></span><span class="tab-name"></span><button class="tab-close" title="Tab schließen (⌘W)">✕</button>';
+  btn.onclick = () => activateTab(tab);
+  btn.querySelector('.tab-close').onclick = (e) => { e.stopPropagation(); closeTab(tab); };
+  $('#tabs').insertBefore(btn, $('#newTab'));
+  tab.btn = btn;
+
+  activateTab(tab);
+  if (project) openProjectIn(tab, project);
+  else startShell(tab);
+  return tab;
+}
+
+function tabLabel(tab) {
+  return tab.project ? tab.project.split('/').pop() : 'Terminal';
+}
+
+function renderTabs() {
+  for (const tab of tabs.values()) {
+    tab.btn.querySelector('.tab-name').textContent = tabLabel(tab);
+    tab.btn.title = tab.project || 'Terminal';
+    tab.btn.classList.toggle('on', tab === active);
+    const busy = tab.claudeState !== 'off' || tab.running.size > 0;
+    tab.btn.classList.toggle('busy', busy);
+    tab.btn.classList.toggle('waiting', tab.claudeState === 'waiting');
+  }
+  $('#tabs').classList.toggle('single', tabs.size === 1);
+}
+
+function activateTab(tab) {
+  active = tab;
+  currentProject = tab.project;
+  for (const t of tabs.values()) t.host.hidden = t !== tab;
+  requestAnimationFrame(() => {
+    tab.fit.fit();
+    if (tab.ptyId) bf.pty.resize(tab.ptyId, tab.term.cols, tab.term.rows);
+    tab.term.focus();
+  });
+  renderProjectPanel();
+  rebuildDynamicChips();
+  refreshLights();
+  renderTabs();
+  loadSkills();
+}
+
+function closeTab(tab, force) {
+  const busy = tab.claudeState !== 'off' || tab.running.size > 0;
+  if (busy && !force) {
+    confirmBox(`In „${tabLabel(tab)}“ arbeitet Claude gerade. Tab trotzdem schließen?`, 'Schließen', () => closeTab(tab, true));
+    return;
+  }
+  if (tab.ptyId) bf.pty.kill(tab.ptyId);
+  tab.term.dispose();
+  tab.host.remove();
+  tab.btn.remove();
+  tabs.delete(tab.key);
+  if (!tabs.size) { createTab(); return; }
+  if (active === tab) activateTab([...tabs.values()].at(-1));
+  else renderTabs();
+}
+
+function cycleTab(dir) {
+  const list = [...tabs.values()];
+  const i = list.indexOf(active);
+  activateTab(list[(i + dir + list.length) % list.length]);
+}
+
+$('#newTab').onclick = () => createTab();
+bf.onMenu((cmd) => {
+  if (cmd === 'new-tab') createTab();
+  if (cmd === 'close-tab') closeTab(active);
+  if (cmd === 'next-tab') cycleTab(1);
+  if (cmd === 'prev-tab') cycleTab(-1);
+  if (cmd.startsWith('tab-')) { const t = [...tabs.values()][Number(cmd.slice(4)) - 1]; if (t) activateTab(t); }
+});
+
+async function startShell(tab, cwd, command) {
+  if (tab.ptyId) bf.pty.kill(tab.ptyId);
+  resetAgents(tab);
+  tab.term.reset();
+  tab.fit.fit();
+  tab.ptyId = await bf.pty.create({ cols: tab.term.cols, rows: tab.term.rows, cwd, tab: tab.key });
+  ptyToTab.set(tab.ptyId, tab);
+  if (command) bf.pty.write(tab.ptyId, command + '\r');
+  if (tab === active) tab.term.focus();
 }
 
 new ResizeObserver(() => {
-  fit.fit();
-  if (ptyId) bf.pty.resize(ptyId, term.cols, term.rows);
-}).observe($('.terminal-wrap'));
+  if (!active) return;
+  active.fit.fit();
+  if (active.ptyId) bf.pty.resize(active.ptyId, active.term.cols, active.term.rows);
+}).observe($('#terminal'));
 
 // Text so ins Terminal geben, als hätte man ihn eingefügt (sicher bei Mehrzeiligem).
 function paste(text) {
-  if (!ptyId) return;
-  bf.pty.write(ptyId, `\x1b[200~${text}\x1b[201~`);
-  term.focus();
+  if (!active?.ptyId) return;
+  bf.pty.write(active.ptyId, `\x1b[200~${text}\x1b[201~`);
+  active.term.focus();
 }
+function focusTerminal() { active?.term.focus(); }
 
 // ---------- Agenten-Leiste ----------
-// Zustand: welche Subagenten laufen gerade (agent_id -> agent_type)?
-const running = new Map();
-const seenTypes = new Map(); // Schild-ID -> Set der je gesehenen Typen (fürs Aufklappen)
-let claudeState = 'off';      // off | active | waiting
-
 const prettify = (type) => window.BF_LABELS[type]
   || type.replace(/^bertfinity:/, '').replace(/^[\w-]+:/, '').replace(/^seo-/, '').replace(/^\w/, (c) => c.toUpperCase());
 
@@ -78,16 +175,16 @@ function chipFor(type) {
 }
 
 function ensureChip(id, label, dynamic) {
-  let el = document.querySelector(`.agent[data-id="${CSS.escape(id)}"]`);
-  if (el) return el;
-  el = document.createElement('button');
-  el.className = 'agent' + (dynamic ? ' dynamic' : '');
-  el.dataset.id = id;
-  el.innerHTML = '<span class="light"></span><span class="name"></span><span class="badge" hidden></span>';
-  el.querySelector('.name').textContent = label;
-  el.onclick = (e) => { e.stopPropagation(); togglePopover(el); };
-  $('#agents').append(el);
-  return el;
+  let chip = document.querySelector(`.agent[data-id="${CSS.escape(id)}"]`);
+  if (chip) return chip;
+  chip = document.createElement('button');
+  chip.className = 'agent' + (dynamic ? ' dynamic' : '');
+  chip.dataset.id = id;
+  chip.innerHTML = '<span class="light"></span><span class="name"></span><span class="badge" hidden></span>';
+  chip.querySelector('.name').textContent = label;
+  chip.onclick = (e) => { e.stopPropagation(); togglePopover(chip); };
+  $('#agents').append(chip);
+  return chip;
 }
 
 function renderAgents() {
@@ -99,23 +196,35 @@ function renderAgents() {
 }
 renderAgents();
 
+// Dynamische Schilder gehören zum Tab und wechseln mit ihm.
+function rebuildDynamicChips() {
+  document.querySelectorAll('.agent.dynamic').forEach((c) => c.remove());
+  if (!active) return;
+  for (const [id, types] of active.seenTypes) {
+    if (id.startsWith('dyn:')) ensureChip(id, prettify([...types][0]), true);
+  }
+  if (typeof refreshMailBadges === 'function') refreshMailBadges();
+}
+
 function refreshLights() {
+  if (!active) return;
   const counts = new Map();
-  for (const type of running.values()) {
+  for (const type of active.running.values()) {
     const id = chipFor(type);
     counts.set(id, (counts.get(id) || 0) + 1);
   }
-  for (const el of document.querySelectorAll('.agent')) {
-    const id = el.dataset.id;
+  for (const chip of document.querySelectorAll('.agent')) {
+    const id = chip.dataset.id;
     if (id === 'claude') {
-      el.classList.toggle('active', claudeState === 'active');
-      el.classList.toggle('waiting', claudeState === 'waiting');
-      el.title = { off: 'Claude wartet auf dich', active: 'Claude arbeitet', waiting: 'Claude braucht deine Freigabe' }[claudeState];
+      const st = active.claudeState;
+      chip.classList.toggle('active', st === 'active');
+      chip.classList.toggle('waiting', st === 'waiting');
+      chip.title = { off: 'Claude wartet auf dich', active: 'Claude arbeitet', waiting: 'Claude braucht deine Freigabe' }[st];
       continue;
     }
     const n = counts.get(id) || 0;
-    el.classList.toggle('active', n > 0);
-    const badge = el.querySelector('.badge');
+    chip.classList.toggle('active', n > 0);
+    const badge = chip.querySelector('.badge');
     badge.hidden = n < 2;
     badge.textContent = `×${n}`;
   }
@@ -123,51 +232,52 @@ function refreshLights() {
 }
 
 bf.onHook((ev) => {
+  const tab = tabs.get(ev.tab);
+  if (!tab) return;
   switch (ev.event) {
     case 'SessionStart':
     case 'UserPromptSubmit':
-      claudeState = 'active';
-      if (ev.prompt) lastPrompt = ev.prompt;
+      tab.claudeState = 'active';
       break;
     case 'PreToolUse':
     case 'PostToolUse':
-      if (claudeState !== 'off' || ev.event === 'PreToolUse') claudeState = 'active';
+      tab.claudeState = 'active';
       break;
     case 'Notification':
-      if (ev.notification_type === 'permission_prompt') claudeState = 'waiting';
-      if (ev.notification_type === 'idle_prompt') claudeState = 'off';
+      if (ev.notification_type === 'permission_prompt') tab.claudeState = 'waiting';
+      if (ev.notification_type === 'idle_prompt') tab.claudeState = 'off';
       break;
     case 'Stop':
     case 'StopFailure':
-      claudeState = 'off';
+      tab.claudeState = 'off';
       break;
     case 'SessionEnd':
-      claudeState = 'off';
-      running.clear();
+      tab.claudeState = 'off';
+      tab.running.clear();
       break;
     case 'SubagentStart': {
       if (!ev.agent_id || !ev.agent_type) break;
-      running.set(ev.agent_id, ev.agent_type);
+      tab.running.set(ev.agent_id, ev.agent_type);
       const id = chipFor(ev.agent_type);
-      if (!seenTypes.has(id)) seenTypes.set(id, new Set());
-      seenTypes.get(id).add(ev.agent_type);
-      if (id.startsWith('dyn:')) ensureChip(id, prettify(ev.agent_type), true);
+      if (!tab.seenTypes.has(id)) tab.seenTypes.set(id, new Set());
+      tab.seenTypes.get(id).add(ev.agent_type);
+      if (tab === active && id.startsWith('dyn:')) ensureChip(id, prettify(ev.agent_type), true);
       break;
     }
     case 'SubagentStop':
-      running.delete(ev.agent_id);
+      tab.running.delete(ev.agent_id);
       break;
   }
-  refreshLights();
+  if (tab === active) refreshLights();
+  renderTabs();
 });
 
-function resetAgents() {
-  running.clear();
-  claudeState = 'off';
-  // Dynamische Schilder verschwinden mit der Sitzung.
-  document.querySelectorAll('.agent.dynamic').forEach((el) => el.remove());
-  for (const k of [...seenTypes.keys()]) if (k.startsWith('dyn:')) seenTypes.delete(k);
-  refreshLights();
+function resetAgents(tab) {
+  tab.running.clear();
+  tab.claudeState = 'off';
+  for (const k of [...tab.seenTypes.keys()]) if (k.startsWith('dyn:')) tab.seenTypes.delete(k);
+  if (tab === active) { rebuildDynamicChips(); refreshLights(); }
+  renderTabs();
 }
 
 // Aufklappbare Team-Liste unter einem Schild
@@ -193,13 +303,13 @@ document.addEventListener('click', () => closePopover());
 function renderPopover(chip) {
   const id = chip.dataset.id;
   const cfg = window.BF_AGENTS.find((a) => a.id === id);
-  const active = [...running.values()].filter((t) => chipFor(t) === id);
+  const running = [...(active?.running.values() || [])].filter((t) => chipFor(t) === id);
   const members = new Map((cfg?.team || []).map((m) => [m.type, m.label]));
-  for (const t of seenTypes.get(id) || []) if (!members.has(t)) members.set(t, prettify(t));
+  for (const t of active?.seenTypes.get(id) || []) if (!members.has(t)) members.set(t, prettify(t));
   pop.innerHTML = '';
   const head = document.createElement('div');
   head.className = 'pop-head';
-  head.textContent = id === 'claude' ? 'Claude (Hauptsitzung)' : (cfg ? `${cfg.label}-Team` : chip.querySelector('.name').textContent);
+  head.textContent = id === 'claude' ? `Claude · ${tabLabel(active)}` : (cfg ? `${cfg.label}-Team` : chip.querySelector('.name').textContent);
   pop.append(head);
   if (id === 'claude') {
     const p = document.createElement('div');
@@ -211,11 +321,11 @@ function renderPopover(chip) {
   if (!members.size) {
     const p = document.createElement('div');
     p.className = 'pop-empty';
-    p.textContent = active.length ? `${active.length} aktiv` : 'Gerade nicht im Einsatz';
+    p.textContent = running.length ? `${running.length} aktiv` : 'Gerade nicht im Einsatz';
     pop.append(p);
   }
   for (const [type, label] of members) {
-    const n = active.filter((t) => t === type).length;
+    const n = running.filter((t) => t === type).length;
     const row = document.createElement('div');
     row.className = 'pop-row' + (n ? ' active' : '');
     row.innerHTML = '<span class="light"></span><span class="pop-name"></span><span class="pop-type"></span>';
@@ -223,34 +333,53 @@ function renderPopover(chip) {
     row.querySelector('.pop-type').textContent = type;
     pop.append(row);
   }
-  if (cfg) renderAgentWork(cfg);
+  if (cfg && typeof renderAgentWork === 'function') renderAgentWork(cfg);
 }
 
 // ---------- Projekt / Drop-Zone ----------
-let currentProject = null;
+async function openProjectIn(tab, dir) {
+  tab.project = dir;
+  if (tab === active) {
+    currentProject = dir;
+    renderProjectPanel();
+    loadSkills();
+  }
+  renderTabs();
+  await startShell(tab, dir, await bf.claudeCmd());
+}
 
-async function openProject(dir) {
-  currentProject = dir;
-  $('#dropzone').classList.add('compact');
-  $('#project').hidden = false;
-  $('#projectName').textContent = dir.split('/').pop();
-  $('#projectName').title = dir;
-  await renderTree($('#tree'), dir, 0);
-  loadSkills();
-  await startShell(dir, await bf.claudeCmd());
+// Ordner öffnen: im aktuellen Tab, wenn dort noch kein Projekt läuft, sonst in einem neuen.
+function openProject(dir) {
+  const same = [...tabs.values()].find((t) => t.project === dir);
+  if (same) { activateTab(same); return; }
+  if (active && !active.project) openProjectIn(active, dir);
+  else createTab(dir);
+}
+
+function renderProjectPanel() {
+  const has = !!active?.project;
+  $('#dropzone').classList.toggle('compact', has);
+  $('#project').hidden = !has;
+  if (!has) return;
+  $('#projectName').textContent = active.project.split('/').pop();
+  $('#projectName').title = active.project;
+  renderTree($('#tree'), active.project, 0);
 }
 
 $('#projectClose').onclick = () => {
+  const tab = active;
+  tab.project = null;
   currentProject = null;
-  $('#project').hidden = true;
-  $('#dropzone').classList.remove('compact');
+  renderProjectPanel();
+  renderTabs();
   loadSkills();
-  startShell();
+  startShell(tab);
 };
 
 async function renderTree(ul, dir, depth) {
+  const items = await bf.fs.list(dir);
   ul.innerHTML = '';
-  for (const item of await bf.fs.list(dir)) {
+  for (const item of items) {
     const li = document.createElement('li');
     li.className = item.dir ? 'dir' : 'file';
     li.style.setProperty('--depth', depth);
@@ -283,11 +412,8 @@ window.addEventListener('drop', async (e) => {
   const file = e.dataTransfer.files[0];
   if (!file) return;
   const p = bf.pathForFile(file);
-  if (await bf.fs.isDir(p)) {
-    openProject(p);
-  } else {
-    paste(`'${p.replace(/'/g, `'\\''`)}' `); // Datei: Pfad einfügen wie im Terminal
-  }
+  if (await bf.fs.isDir(p)) openProject(p);
+  else paste(`'${p.replace(/'/g, `'\\''`)}' `); // Datei: Pfad einfügen wie im Terminal
 });
 
 // ---------- Skills ----------
@@ -302,21 +428,20 @@ function renderSkills() {
   box.innerHTML = '';
   const shown = skills.filter((s) => !q || (s.command + s.description).toLowerCase().includes(q));
   $('#skillCount').textContent = skills.length;
-  const groups = Map.groupBy(shown, (s) => s.source);
-  for (const [source, list] of groups) {
+  for (const [source, list] of Map.groupBy(shown, (s) => s.source)) {
     const h = document.createElement('div');
     h.className = 'skill-group';
     h.textContent = `${source} · ${list.length}`;
     box.append(h);
     for (const s of list) {
-      const el = document.createElement('button');
-      el.className = 'skill';
-      el.title = s.description;
-      el.innerHTML = `<span class="skill-name"></span><span class="skill-desc"></span>`;
-      el.querySelector('.skill-name').textContent = '/' + s.command;
-      el.querySelector('.skill-desc').textContent = s.description;
-      el.onclick = () => paste(`/${s.command} `);
-      box.append(el);
+      const b = document.createElement('button');
+      b.className = 'skill';
+      b.title = s.description;
+      b.innerHTML = '<span class="skill-name"></span><span class="skill-desc"></span>';
+      b.querySelector('.skill-name').textContent = '/' + s.command;
+      b.querySelector('.skill-desc').textContent = s.description;
+      b.onclick = () => paste(`/${s.command} `);
+      box.append(b);
     }
   }
 }
@@ -330,11 +455,9 @@ for (const b of document.querySelectorAll('.council-mode button')) {
     document.querySelectorAll('.council-mode button').forEach((x) => x.classList.toggle('on', x === b));
   };
 }
-let lastPrompt = '';
 $('#councilBtn').onclick = () => {
   paste(councilMode === 'allgemein' ? '/bertfinity:rat-allgemein ' : '/bertfinity:rat ');
 };
 
 // ---------- Start ----------
-loadSkills();
-startShell();
+createTab();
