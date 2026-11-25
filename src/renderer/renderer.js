@@ -536,5 +536,14 @@ $('#councilBtn').onclick = () => {
   pasteToClaude(councilMode === 'allgemein' ? '/bertfinity:rat-allgemein ' : '/bertfinity:rat ');
 };
 
+// ---------- Memory ----------
+const MEMORY_PROMPT = 'Speichere bitte den aktuellen Stand dieser Sitzung in deinem Memory: was erledigt ist, '
+  + 'welche Entscheidungen ich getroffen habe, was noch offen ist und was der nächste Schritt wäre – '
+  + 'so, dass du in einer neuen Sitzung (auch im normalen Terminal) mit „weiter“ direkt anknüpfen kannst.';
+$('#memoryBtn').onclick = async () => {
+  await pasteToClaude(MEMORY_PROMPT);
+  setTimeout(() => { if (active?.ptyId) bf.pty.write(active.ptyId, '\r'); }, 300); // gleich absenden
+};
+
 // ---------- Start ----------
 createTab();

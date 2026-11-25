@@ -63,6 +63,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .council-btn:hover { filter: brightness(1.08); }
 
+.memory-btn {
+  margin: auto 12px 12px; /* bleibt unten in der linken Leiste */
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 8px 10px; border-radius: 8px;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+}
+.memory-btn:hover { border-color: var(--accent); color: var(--accent); }
+
 /* ---------- Layout ---------- */
 .layout { display: grid; grid-template-columns: 230px 1fr 260px; height: calc(100% - 52px); }
 .sidebar { background: var(--panel); overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
