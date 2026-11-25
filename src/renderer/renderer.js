@@ -509,6 +509,13 @@ async function renderTree(ul, dir, depth) {
 
 // Drop überall im Fenster erlauben, Ziel-Hervorhebung auf der Zone.
 const dz = $('#dropzone');
+// Klick (oder Enter/Leertaste) auf die Zone: Ordner auswählen statt ziehen.
+async function pickProject() {
+  const dir = await bf.pickDir(active?.project || undefined);
+  if (dir) openProject(dir);
+}
+dz.onclick = pickProject;
+dz.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickProject(); } };
 window.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('hover'); });
 window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) dz.classList.remove('hover'); });
 window.addEventListener('drop', async (e) => {
