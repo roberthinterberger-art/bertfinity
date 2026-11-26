@@ -590,3 +590,20 @@ $('#memoryBtn').onclick = async () => {
 // ---------- Start ----------
 createTab();
 loadAgents();
+
+// Von außen geöffnet (Spozfinder, `open -a Bertfinity`): Ordner wird zum Projekt; bei einer
+// Datei wird ihr Ordner geöffnet und die Datei als @Verweis bei Claude eingefügt (nicht abgeschickt).
+// Erst nach createTab() anmelden – vorher gibt es keinen Tab.
+bf.onOpenPath(async (p) => {
+  const isDir = await bf.fs.isDir(p);
+  const dir = isDir ? p : (p.replace(/\/[^/]*$/, '') || '/');
+  openProject(dir);
+  if (isDir) return;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 20000) {
+    if (active?.project === dir && active.claudeRunning) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  await new Promise((r) => setTimeout(r, 600));
+  if (active?.project === dir && active.claudeRunning) paste(pathRef(p) + ' ');
+});

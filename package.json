@@ -63,7 +63,18 @@
       "identity": "-",
       "hardenedRuntime": false,
       "extendInfo": {
-        "NSAppleEventsUsageDescription": "Bertfinity zeigt Mitteilungen, wenn tägliche Agenten-Aufgaben fertig sind."
+        "NSAppleEventsUsageDescription": "Bertfinity zeigt Mitteilungen, wenn tägliche Agenten-Aufgaben fertig sind.",
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Ordner oder Datei",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "public.folder",
+              "public.item"
+            ]
+          }
+        ]
       }
     },
     "npmRebuild": true

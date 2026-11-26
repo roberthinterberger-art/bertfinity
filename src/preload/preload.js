@@ -15,6 +15,10 @@ contextBridge.exposeInMainWorld('bf', {
     list: (dir) => ipcRenderer.invoke('fs:list', dir),
   },
   onMenu: (cb) => ipcRenderer.on('menu', (_e, c) => cb(c)),
+  onOpenPath: (cb) => {
+    ipcRenderer.on('open-path', (_e, p) => cb(p));
+    ipcRenderer.send('app:rendererReady');
+  },
   onHook: (cb) => ipcRenderer.on('hook:event', (_e, m) => cb(m)),
   claudeCmd: () => ipcRenderer.invoke('app:claudeCmd'),
   tasks: {

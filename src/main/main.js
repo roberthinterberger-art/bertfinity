@@ -74,6 +74,27 @@ function createWindow() {
   });
 }
 
+// Ordner/Dateien von außen öffnen (z. B. Spozfinder: „Claude Code in Bertfinity“ oder
+// `open -a Bertfinity <pfad>`). macOS meldet sie per „open-file“ – auch schon vor dem Start.
+const pendingOpen = [];
+let rendererReady = false;
+function openPath(p) {
+  if (!p || !path.isAbsolute(p) || !fs.existsSync(p)) return;
+  if (rendererReady && win && !win.isDestroyed()) {
+    send('open-path', p);
+    if (win.isMinimized()) win.restore();
+    win.show();
+    app.focus({ steal: true });
+  } else {
+    pendingOpen.push(p);
+  }
+}
+app.on('open-file', (e, p) => { e.preventDefault(); openPath(p); });
+ipcMain.on('app:rendererReady', () => {
+  rendererReady = true;
+  for (const p of pendingOpen.splice(0)) openPath(p);
+});
+
 let allowQuit = !!process.env.BF_SNAPSHOT;
 ipcMain.on('app:quit', () => { allowQuit = true; app.quit(); });
 
