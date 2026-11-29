@@ -10,7 +10,7 @@
     "rebuild": "electron-rebuild -f -w node-pty",
     "postinstall": "electron-rebuild -f -w node-pty",
     "dist": "electron-builder --mac --dir",
-    "dmg": "electron-builder --mac dmg",
+    "dmg": "electron-builder --mac dmg --arm64 -c.directories.output=dist-neu",
     "icon": "electron tools/render-icon.js"
   },
   "dependencies": {
@@ -52,6 +52,14 @@
       {
         "from": "resources/runner",
         "to": "runner"
+      },
+      {
+        "from": "resources/zsh",
+        "to": "zsh",
+        "filter": [
+          "**/*",
+          ".*"
+        ]
       }
     ],
     "mac": {
@@ -77,6 +85,29 @@
         ]
       }
     },
-    "npmRebuild": true
+    "npmRebuild": true,
+    "dmg": {
+      "title": "Bertfinity",
+      "contents": [
+        {
+          "x": 130,
+          "y": 150,
+          "type": "file"
+        },
+        {
+          "x": 410,
+          "y": 150,
+          "type": "link",
+          "path": "/Applications"
+        },
+        {
+          "x": 270,
+          "y": 290,
+          "type": "file",
+          "path": "docs/Anleitung.txt"
+        }
+      ]
+    },
+    "afterPack": "tools/after-pack.js"
   }
 }

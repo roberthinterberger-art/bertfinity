@@ -1,0 +1,30 @@
+BERTFINITY – INSTALLATION
+
+Du brauchst: Mac mit M1 oder neuer, macOS 13 oder neuer und Claude Code,
+im Terminal installiert und angemeldet.
+
+1. Bertfinity in den Ordner „Programme“ ziehen und das DMG auswerfen.
+
+2. Bertfinity öffnen. macOS blockiert beim ersten Mal, weil die App nicht
+   bei Apple angemeldet ist. Dann:
+   Systemeinstellungen > Datenschutz & Sicherheit > ganz unten
+   „Dennoch öffnen“. Das ist nur einmal nötig.
+   (Unter macOS 13 und 14 geht auch: Rechtsklick auf die App > Öffnen.)
+
+3. Einen Projektordner links in Bertfinity ziehen. Claude startet dort.
+
+Fertig. Die folgenden zwei Erweiterungen sind freiwillig.
+Befehle im Terminal ausführen, danach Bertfinity neu starten.
+
+SEO-Agent (Plugin claude-seo; einzelne Funktionen brauchen Python):
+
+claude plugin marketplace add AgriciDaniel/claude-seo
+claude plugin install claude-seo@agricidaniel-claude-seo
+
+Logo-Agent (Skill logo-design):
+
+mkdir -p ~/.claude/skills
+curl -L https://github.com/kaankiziltug/logo-design-skill/archive/HEAD.tar.gz | tar xz -C ~/.claude/skills --strip-components 2 '*/skills/logo-design'
+
+Deinstallieren: zuerst in Bertfinity alle täglichen Aufgaben löschen,
+dann die App in den Papierkorb ziehen.

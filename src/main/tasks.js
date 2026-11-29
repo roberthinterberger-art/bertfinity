@@ -30,26 +30,33 @@ function setupTasks({ ipcMain, dataDir, pluginDir, team, runnerPath, send, label
     cfg.teamPluginDir = team.teamDir;
     // Für den Läufer: welche Agenten es gibt (Leitung verteilt nur an sichtbare).
     cfg.agents = team.active().map(({ id, type, label, description }) => ({ id, type, label, description }));
-    if (shellEnv.ok) Object.assign(cfg, { nodePath: shellEnv.node, claudePath: shellEnv.claude, path: shellEnv.path });
+    if (shellEnv.ok) Object.assign(cfg, { claudePath: shellEnv.claude, path: shellEnv.path });
     fs.writeFileSync(tasksFile, JSON.stringify(cfg, null, 2));
   }
 
-  // Pfade von node und claude aus der Login-Shell holen – launchd kennt kein PATH.
-  // Nur gültige Werte übernehmen; sonst bleiben die zuletzt gespeicherten.
+  // Läufer startet mit dem Node, das in der App steckt; nur claude muss installiert sein.
+  const nodePath = process.execPath;
+  // Direkt vom DMG oder aus „Downloads“ (App Translocation) ist der Pfad nicht von Dauer.
+  const tempLocation = /\/AppTranslocation\/|^\/Volumes\//.test(nodePath);
+  const isExe = (p) => {
+    try { fs.accessSync(p, fs.constants.X_OK); return path.isAbsolute(p) && fs.statSync(p).isFile(); } catch { return false; }
+  };
+
+  // Pfad von claude aus der Login-Shell holen – launchd kennt kein PATH.
+  // Nur gültige Werte übernehmen; sonst übliche Orte, sonst zuletzt gespeichert.
   const saved = load();
-  let shellEnv = { ok: false, node: saved.nodePath, claude: saved.claudePath, path: saved.path || process.env.PATH };
+  let shellEnv = { ok: false, claude: saved.claudePath, path: saved.path || process.env.PATH };
   const shellReady = new Promise((resolve) => {
-    const script = 'echo "@@NODE=$(command -v node)"; echo "@@CLAUDE=$(command -v claude)"; echo "@@PATH=$PATH"';
-    execFile(process.env.SHELL || '/bin/bash', ['-ilc', script],
+    // whence (zsh) bzw. type -P (bash) finden die Datei auch hinter Alias oder Funktion.
+    const script = 'echo "@@CLAUDE=$( (whence -p claude || type -P claude) 2>/dev/null )"; echo "@@PATH=$PATH"';
+    execFile(process.env.SHELL || '/bin/zsh', ['-ilc', script],
       { encoding: 'utf8', timeout: 15000, env: { ...process.env, BASH_SILENCE_DEPRECATION_WARNING: '1' } },
       (_err, stdout = '') => {
         const get = (k) => stdout.match(new RegExp(`^@@${k}=(.*)$`, 'm'))?.[1]?.trim();
-        const node = get('NODE');
-        const claude = get('CLAUDE');
-        const p = get('PATH');
-        if (node && claude && fs.existsSync(node) && fs.existsSync(claude)) {
-          shellEnv = { ok: true, node, claude, path: p || shellEnv.path };
-        }
+        const home = os.homedir();
+        const claude = [get('CLAUDE'), saved.claudePath, path.join(home, '.local/bin/claude'), path.join(home, '.claude/local/claude'),
+          '/opt/homebrew/bin/claude', '/usr/local/bin/claude'].find((p) => p && isExe(p));
+        if (claude) shellEnv = { ok: true, claude, path: get('PATH') || shellEnv.path };
         resolve();
       });
   });
@@ -81,11 +88,13 @@ function setupTasks({ ipcMain, dataDir, pluginDir, team, runnerPath, send, label
   <key>Label</key><string>${labelPrefix}${esc(task.id)}</string>
   <key>ProgramArguments</key>
   <array>
-    <string>${esc(shellEnv.node || '/opt/homebrew/bin/node')}</string>
+    <string>${esc(nodePath)}</string>
     <string>${esc(runnerPath)}</string>
     <string>${esc(dataDir)}</string>
     <string>${esc(task.id)}</string>
   </array>
+  <key>EnvironmentVariables</key>
+  <dict><key>ELECTRON_RUN_AS_NODE</key><string>1</string></dict>
   <key>StartCalendarInterval</key>
   <array>
 ${intervals}
@@ -122,7 +131,8 @@ ${intervals}
 
   ipcMain.handle('tasks:save', async (_e, input) => {
     await shellReady;
-    if (!shellEnv.node) throw new Error('node wurde nicht gefunden – ist es in der Login-Shell im PATH?');
+    if (!shellEnv.ok) throw new Error('Claude Code wurde nicht gefunden. Bitte installieren und Bertfinity neu starten.');
+    if (tempLocation) throw new Error('Bitte Bertfinity zuerst in den Ordner „Programme“ ziehen und von dort starten.');
     const cwd = String(input.cwd || '');
     if (!path.isAbsolute(cwd) || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) throw new Error('Bitte einen existierenden Projektordner angeben.');
     if (!String(input.prompt || '').trim()) throw new Error('Bitte beschreiben, was der Agent tun soll.');
@@ -166,8 +176,8 @@ ${intervals}
     runningNow.add(id);
     send('tasks:running', [...runningNow]);
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|BERTFINITY|BF_)/.test(k)));
-    const child = spawn(shellEnv.node || 'node', [runnerPath, dataDir, id], {
-      env: { ...env, PATH: shellEnv.path, BF_FORCE: '1' },
+    const child = spawn(nodePath, [runnerPath, dataDir, id], {
+      env: { ...env, PATH: shellEnv.path, BF_FORCE: '1', ELECTRON_RUN_AS_NODE: '1' },
       stdio: 'ignore',
     });
     child.on('error', () => doneRunning(id));
@@ -235,7 +245,7 @@ ${intervals}
     for (const task of cfg.tasks.filter((x) => x.enabled)) {
       let current = '';
       try { current = fs.readFileSync(plistPath(task.id), 'utf8'); } catch { /* fehlt */ }
-      if (shellEnv.node && current !== buildPlist(task)) await schedule(task);
+      if (shellEnv.ok && !tempLocation && current !== buildPlist(task)) await schedule(task);
     }
     // Verwaiste plists nur aus dieser Variante (Label-Präfix) und nur mit unserem Datenordner.
     let files = [];
@@ -250,5 +260,7 @@ ${intervals}
   })();
 
   let t;
+  const ready = shellReady.then(() => ({ claude: shellEnv.ok, tempLocation }));
   fs.watch(inbox, () => { clearTimeout(t); t = setTimeout(() => send('inbox:changed'), 300); });
+  return { ready };
 }

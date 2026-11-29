@@ -71,6 +71,7 @@ const args = [
 
 const started = Date.now();
 const env = { ...process.env, PATH: cfg.path || process.env.PATH, BERTFINITY_TASK: task.id };
+delete env.ELECTRON_RUN_AS_NODE; // galt nur für diesen Läufer
 delete env.BERTFINITY_SOCK; // keine Lämpchen-Meldungen aus dem Hintergrund
 const child = spawn(cfg.claudePath || 'claude', args, {
   cwd: fs.existsSync(task.cwd) ? task.cwd : process.env.HOME,

@@ -2,7 +2,7 @@
 name: design
 description: Leitender Grafik- und UI-Designer. Use proactively for anything visual — UI, Layout, Farben, Typografie, Logos, Grafiken, Look & Feel, Design-Reviews. Verteilt Detailarbeit an sein Team (design-typografie, design-farbe, design-layout, design-logo).
 tools: Agent, Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch, Skill
-skills: frontend-design
+skills: bertfinity:frontend-design
 color: pink
 ---
 

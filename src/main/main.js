@@ -116,7 +116,7 @@ function send(channel, payload) {
 function cleanEnv() {
   const env = { ...process.env };
   for (const k of Object.keys(env)) {
-    if (/^(CLAUDE|BERTFINITY|BF_)/.test(k)) delete env[k];
+    if (/^(CLAUDE|BERTFINITY|BF_|ELECTRON_RUN_AS_NODE)/.test(k)) delete env[k];
   }
   return env;
 }
@@ -138,8 +138,10 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd, tab }) => {
       BASH_SILENCE_DEPRECATION_WARNING: '1',
       BERTFINITY_SOCK: SOCK,
       BERTFINITY_TAB: tab || '',
+      BERTFINITY_NODE: process.execPath, // Node der App für die Statusmeldungen
       BERTFINITY_PLUGIN: PLUGIN_DIR,
       BERTFINITY_TEAM: team.teamDir,
+      ...(isZsh ? { ZDOTDIR: path.join(RES_DIR, 'zsh'), BERTFINITY_USER_ZDOTDIR: process.env.ZDOTDIR || '' } : {}),
       // bash: `claude` lädt in Bertfinity automatisch beide Plugins.
       'BASH_FUNC_claude%%': '() {  command claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" "$@"; }',
     },
@@ -180,7 +182,8 @@ function startHookServer() {
 }
 
 const isBash = /bash$/.test(process.env.SHELL || '');
-ipcMain.handle('app:claudeCmd', () => (isBash ? 'claude' : `claude --plugin-dir ${shq(PLUGIN_DIR)} --plugin-dir ${shq(team.teamDir)}`));
+const isZsh = /zsh$/.test(process.env.SHELL || '/bin/zsh');
+ipcMain.handle('app:claudeCmd', () => (isBash || isZsh ? 'claude' : `claude --plugin-dir ${shq(PLUGIN_DIR)} --plugin-dir ${shq(team.teamDir)}`));
 
 ipcMain.handle('fs:isDir', (_e, p) => {
   try { return fs.statSync(p).isDirectory(); } catch { return false; }
@@ -235,10 +238,13 @@ function skillsIn(dir, source, prefix = '') {
 
 ipcMain.handle('skills:list', (_e, projectDir) => {
   const home = os.homedir();
+  const own = skillsIn(path.join(home, '.claude', 'skills'), 'Eigene');
+  const ownNames = new Set(own.map((s) => s.name));
   const list = [
-    ...skillsIn(path.join(PLUGIN_DIR, 'skills'), 'Bertfinity', 'bertfinity'),
+    // Mitgelieferte Skills nicht doppelt zeigen, wenn der Nutzer sie selbst hat.
+    ...skillsIn(path.join(PLUGIN_DIR, 'skills'), 'Bertfinity', 'bertfinity').filter((s) => !ownNames.has(s.name)),
     ...skillsIn(path.join(team.teamDir, 'skills'), 'Bertfinity', 'mein-team'),
-    ...skillsIn(path.join(home, '.claude', 'skills'), 'Eigene'),
+    ...own,
   ];
   let enabled = {};
   try { enabled = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8')).enabledPlugins || {}; } catch { /* keine */ }
@@ -255,7 +261,7 @@ ipcMain.handle('skills:list', (_e, projectDir) => {
 });
 
 const RES_DIR = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', '..', 'resources');
-require('./tasks')({
+const tasks = require('./tasks')({
   ipcMain,
   dataDir: DATA_DIR,
   pluginDir: PLUGIN_DIR,
@@ -296,6 +302,12 @@ app.whenReady().then(() => {
   buildMenu();
   startHookServer();
   createWindow();
+  tasks.ready.then(({ claude, tempLocation }) => {
+    if (process.env.BF_SNAPSHOT || !win || win.isDestroyed()) return;
+    const note = (message, detail) => dialog.showMessageBox(win, { type: 'info', message, detail });
+    if (tempLocation) note('Bitte Bertfinity in den Ordner „Programme“ ziehen', 'Beende Bertfinity, zieh es in den Ordner „Programme“ und starte es von dort. Sonst funktionieren die täglichen Aufgaben nicht.');
+    if (!claude) note('Claude Code wurde nicht gefunden', 'Bertfinity braucht Claude Code. Installiere es, melde dich einmal im Terminal mit „claude“ an und starte Bertfinity dann neu.\n\nAnleitung: https://code.claude.com/docs');
+  });
 });
 app.on('window-all-closed', () => {
   for (const { proc } of sessions.values()) proc.kill();

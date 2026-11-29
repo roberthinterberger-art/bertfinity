@@ -1,0 +1,4 @@
+ZDOTDIR="$BF_USER_ZDOTDIR"
+[[ -f "$ZDOTDIR/.zprofile" ]] && . "$ZDOTDIR/.zprofile"
+BF_USER_ZDOTDIR="${ZDOTDIR:-$HOME}"
+ZDOTDIR="$BF_ZDOTDIR"
