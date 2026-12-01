@@ -107,6 +107,15 @@ ipcMain.handle('dialog:openDir', async (_e, defaultPath) => {
   return r.canceled ? null : r.filePaths[0];
 });
 
+ipcMain.handle('dialog:openFiles', async (_e, defaultPath) => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Dateien anhängen',
+    defaultPath: defaultPath || os.homedir(),
+    properties: ['openFile', 'multiSelections'],
+  });
+  return r.canceled ? [] : r.filePaths;
+});
+
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }

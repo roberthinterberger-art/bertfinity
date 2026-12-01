@@ -1,0 +1,172 @@
+// Bertfinity – Eingabefeld über Claudes Eingabezeile.
+// Das Feld ist nur sichtbar, solange Claudes leere Eingabezeile auf dem Schirm steht.
+// Bei Rückfragen, Menüs, der Shell oder einem Entwurf im Terminal ist das Terminal dran.
+// Erkennt eine künftige Claude-Version niemand mehr, bleibt einfach das Terminal.
+const composer = (() => {
+  const box = $('#composer');
+  const input = $('#composerInput');
+  const toggle = $('#composerToggle');
+  let on = localStorage.getItem('composer') !== 'off';
+  let shown = null;        // Tab, für den das Feld gerade sichtbar ist
+  let missingSince = 0;
+  let lastKey = 0;
+  let suggestion = '';
+
+  const isRule = (s) => /^─{20}/.test(s);
+  const text = (l) => l.translateToString(true);
+
+  // Claudes Eingabezeile suchen: Linie, ❯, Linie – und der Cursor steht darin.
+  function find(tab) {
+    if (!tab?.claudeRunning || !tab.ptyId) return null;
+    const b = tab.term.buffer.active;
+    const at = (i) => b.getLine(b.baseY + i);
+    let top = b.cursorY;
+    while (top >= 0 && at(top) && !isRule(text(at(top)))) top--;
+    const first = at(top + 1);
+    if (top < 0 || top === b.cursorY || !first || !/^❯(\s|$)/.test(text(first))) return null;
+    let end = b.cursorY + 1;
+    while (end < tab.term.rows && at(end) && !isRule(text(at(end)))) end++;
+    if (end >= tab.term.rows || !at(end)) return null;
+    // Blasser Text ist nur Vorschlag; die Zelle unter dem Cursor kann invertiert sein.
+    let draft = end - top > 2;
+    for (let x = 2; x < tab.term.cols && !draft; x++) {
+      const c = first.getCell(x);
+      if (c?.getChars().trim() && !c.isDim() && !(x === 2 && c.isInverse())) draft = true;
+    }
+    return { top, end, draft, hint: text(first).slice(2).trim() };
+  }
+
+  function place(tab, f) {
+    const screen = tab.host.querySelector('.xterm-screen');
+    const row = screen.clientHeight / tab.term.rows;
+    const area = $('#terminal').clientHeight;
+    box.style.bottom = `${Math.max(0, area - screen.offsetTop - (f.end + 1) * row)}px`;
+    box.style.minHeight = `${3 * row}px`;
+  }
+
+  function grow() {
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 200)}px`;
+  }
+
+  function hide(toTerminal) {
+    if (!shown) return;
+    const tab = shown;
+    const hadFocus = document.activeElement === input;
+    tab.composerDraft = input.value;
+    shown = null;
+    box.hidden = true;
+    if (!toTerminal || !hadFocus || tab !== active) return;
+    // Wer gerade tippt, darf nicht aus Versehen eine Rückfrage beantworten.
+    tab.keyGuard = lastKey + 700;
+    tab.term.focus();
+  }
+
+  function show(tab, f) {
+    const inTerminal = tab.host.contains(document.activeElement) || document.activeElement === document.body;
+    shown = tab;
+    input.value = tab.composerDraft || '';
+    box.hidden = false;
+    place(tab, f);
+    grow();
+    if (inTerminal) input.focus();
+  }
+
+  function update() {
+    const tab = active;
+    if (shown && shown !== tab) hide(false);
+    const f = on ? find(tab) : null;
+    if (f && (!f.draft || tab.composerSending)) {
+      missingSince = 0;
+      if (!shown) show(tab, f); else place(tab, f);
+      suggestion = f.draft ? '' : f.hint;
+      input.placeholder = suggestion || 'Nachricht an Claude';
+    } else if (shown) {
+      // Kurz warten: mitten im Neuzeichnen fehlt die Zeile für einen Moment.
+      missingSince ||= Date.now();
+      if (!on || Date.now() - missingSince > 120) { missingSince = 0; hide(true); }
+    }
+  }
+  setInterval(update, 60);
+
+  const clean = (s) => s.replace(/\r\n?/g, '\n').replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, ' ');
+
+  async function submit() {
+    const tab = shown;
+    const value = input.value;
+    const f = find(tab);
+    // Nie in eine Rückfrage hinein absenden.
+    if (!value.trim() || !f || f.draft || tab.composerSending) return;
+    tab.composerSending = true;
+    input.value = '';
+    tab.composerDraft = '';
+    grow();
+    let msg = clean(value);
+    if (!tab.term.modes.bracketedPasteMode) msg = msg.replace(/\n/g, ' ');
+    tab.term.paste(msg);
+    // Erst bestätigen, wenn der Text wirklich in der Eingabezeile steht.
+    const t0 = Date.now();
+    let ready = false;
+    while (!ready && Date.now() - t0 < 2000) {
+      await new Promise((r) => setTimeout(r, 60));
+      ready = !!find(tab)?.draft;
+    }
+    if (ready) {
+      await new Promise((r) => setTimeout(r, 80));
+      if (tab.ptyId && find(tab)?.draft) bf.pty.write(tab.ptyId, '\r');
+      const t1 = Date.now();
+      while (find(tab)?.draft && Date.now() - t1 < 1500) await new Promise((r) => setTimeout(r, 60));
+    }
+    tab.composerSending = false;
+  }
+
+  function insert(t) {
+    input.setRangeText(t, input.selectionStart, input.selectionEnd, 'end');
+    grow();
+    input.focus();
+  }
+
+  const raw = (s) => bf.pty.write(shown.ptyId, s);
+  input.addEventListener('input', grow);
+  input.addEventListener('keydown', (e) => {
+    lastKey = Date.now();
+    if (!shown || e.isComposing) return;
+    const empty = !input.value;
+    const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+    const go = (s) => { e.preventDefault(); if (!shown.composerSending) raw(s); };
+    if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); submit(); }
+    else if (e.key === 'Escape') go('\x1b');
+    else if (e.key === 'Tab' && e.shiftKey) go('\x1b[Z');
+    else if (e.key === 'Tab' && empty && suggestion && !suggestion.startsWith('Try ')) { e.preventDefault(); insert(suggestion); }
+    else if (e.ctrlKey && /^[cor]$/.test(e.key)) go(String.fromCharCode(e.key.charCodeAt(0) - 96));
+    else if (e.key === 'ArrowUp' && empty && plain) go('\x1b[A');
+    // Befehle, Dateien und Shell: Claudes eigene Vorschlagsliste im Terminal benutzen.
+    else if (empty && !e.metaKey && !e.ctrlKey && /^[/@!]$/.test(e.key)) go(e.key);
+  });
+  input.addEventListener('paste', (e) => {
+    const items = [...e.clipboardData.items];
+    if (items.some((i) => i.type.startsWith('image/')) && !items.some((i) => i.type === 'text/plain') && shown) {
+      e.preventDefault();
+      raw('\x16'); // Claude holt das Bild selbst aus der Zwischenablage
+    }
+  });
+  $('#composerAdd').onclick = async () => {
+    const files = await bf.pickFiles(active?.project || undefined);
+    if (files.length) insert(files.map(pathRef).join(' ') + ' ');
+  };
+  $('#composerSend').onclick = () => submit();
+  box.onclick = (e) => { if (e.target === box) input.focus(); };
+
+  function setOn(v) {
+    on = v;
+    localStorage.setItem('composer', v ? 'on' : 'off');
+    toggle.setAttribute('aria-checked', String(v));
+    toggle.title = v ? 'Auf Terminal umstellen' : 'Auf Eingabefeld umstellen';
+    update();
+    focusTerminal();
+  }
+  toggle.onclick = () => setOn(!on);
+  toggle.setAttribute('aria-checked', String(on));
+
+  return { visible: () => !!shown && shown === active, insert, update, focus: () => input.focus(), find };
+})();

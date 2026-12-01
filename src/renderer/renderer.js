@@ -67,6 +67,12 @@ function createTab(project) {
     running: new Map(), seenTypes: new Map(), claudeState: 'off',
     claudeRunning: false, lastOutput: 0, lastHook: 0,
   };
+  // Kurze Tastensperre, wenn das Eingabefeld mitten im Tippen einer Rückfrage weicht.
+  term.attachCustomKeyEventHandler(() => {
+    if (!(Date.now() < (tab.keyGuard || 0))) return true;
+    tab.keyGuard = Date.now() + 700;
+    return false;
+  });
   term.onData((d) => tab.ptyId && bf.pty.write(tab.ptyId, d));
   tabs.set(key, tab);
 
@@ -107,7 +113,8 @@ function activateTab(tab) {
   requestAnimationFrame(() => {
     tab.fit.fit();
     if (tab.ptyId) bf.pty.resize(tab.ptyId, tab.term.cols, tab.term.rows);
-    tab.term.focus();
+    composer.update();
+    focusTerminal();
   });
   renderProjectPanel();
   rebuildDynamicChips();
@@ -181,8 +188,9 @@ new ResizeObserver(() => {
 // Text so ins Terminal geben, als hätte man ihn eingefügt. Steuerzeichen (z. B. aus
 // präparierten Dateinamen) werden entfernt; xterm setzt Einfüge-Klammern nur, wenn
 // das Programm sie versteht (Claude ja, bash 3.2 nicht).
-function paste(text) {
+function paste(text, direct) {
   if (!active?.ptyId) return;
+  if (!direct && composer.visible()) { composer.insert(String(text).replace(/[\x00-\x1f\x7f-\x9f]/g, ' ')); return; }
   active.term.paste(String(text).replace(/[\x00-\x1f\x7f-\x9f]/g, ' '));
   active.term.focus();
 }
@@ -193,7 +201,7 @@ function pathRef(p) {
 }
 
 // Sorgt dafür, dass im aktiven Tab Claude läuft, und fügt dann Text ein.
-async function pasteToClaude(text) {
+async function pasteToClaude(text, direct) {
   const tab = active;
   if (!tab) return;
   if (!tab.claudeRunning) {
@@ -206,9 +214,9 @@ async function pasteToClaude(text) {
       }, 150);
     });
   }
-  if (tab === active) paste(text);
+  if (tab === active) paste(text, direct);
 }
-function focusTerminal() { active?.term.focus(); }
+function focusTerminal() { if (composer.visible()) composer.focus(); else active?.term.focus(); }
 
 // ---------- Agenten-Leiste ----------
 const prettify = (type) => window.BF_LABELS[type]
@@ -583,13 +591,16 @@ const MEMORY_PROMPT = 'Speichere bitte den aktuellen Stand dieser Sitzung in dei
   + 'welche Entscheidungen ich getroffen habe, was noch offen ist und was der nächste Schritt wäre – '
   + 'so, dass du in einer neuen Sitzung (auch im normalen Terminal) mit „weiter“ direkt anknüpfen kannst.';
 $('#memoryBtn').onclick = async () => {
-  await pasteToClaude(MEMORY_PROMPT);
+  await pasteToClaude(MEMORY_PROMPT, true);
   setTimeout(() => { if (active?.ptyId) bf.pty.write(active.ptyId, '\r'); }, 300); // gleich absenden
 };
 
 // ---------- Start ----------
-createTab();
-loadAgents();
+// Erst wenn auch composer.js geladen ist.
+document.addEventListener('DOMContentLoaded', () => {
+  createTab();
+  loadAgents();
+});
 
 // Von außen geöffnet (Spozfinder, `open -a Bertfinity`): Ordner wird zum Projekt; bei einer
 // Datei wird ihr Ordner geöffnet und die Datei als @Verweis bei Claude eingefügt (nicht abgeschickt).

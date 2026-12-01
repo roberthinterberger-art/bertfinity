@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('bf', {
   },
   skills: { list: (projectDir) => ipcRenderer.invoke('skills:list', projectDir) },
   pickDir: (defaultPath) => ipcRenderer.invoke('dialog:openDir', defaultPath),
+  pickFiles: (defaultPath) => ipcRenderer.invoke('dialog:openFiles', defaultPath),
   quit: () => ipcRenderer.send('app:quit'),
   pathForFile: (file) => webUtils.getPathForFile(file),
 });

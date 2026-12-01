@@ -44,8 +44,16 @@
     </aside>
 
     <section class="terminal-wrap">
-      <div class="tabs" id="tabs"><button class="tab-new" id="newTab" title="Neuer Tab (⌘T)">+</button></div>
-      <div id="terminal"></div>
+      <div class="tabs" id="tabs"><button class="tab-new" id="newTab" title="Neuer Tab (⌘T)">+</button>
+        <button class="composer-toggle" id="composerToggle" role="switch" aria-checked="true" title="Auf Terminal umstellen">Eingabefeld <span class="knob"></span></button>
+      </div>
+      <div id="terminal">
+        <div class="composer" id="composer" hidden>
+          <button id="composerAdd" title="Dateien anhängen" aria-label="Dateien anhängen">+</button>
+          <textarea id="composerInput" rows="1" spellcheck="false" aria-label="Nachricht an Claude"></textarea>
+          <button id="composerSend" title="Senden (Enter)" aria-label="Senden">↑</button>
+        </div>
+      </div>
     </section>
 
     <aside class="sidebar right">
@@ -62,6 +70,7 @@
   <script src="agents.js"></script>
   <script src="avatars.js"></script>
   <script src="renderer.js"></script>
+  <script src="composer.js"></script>
   <script src="work.js"></script>
   <script src="manage.js"></script>
 </body>
