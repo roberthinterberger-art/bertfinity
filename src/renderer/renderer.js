@@ -201,10 +201,8 @@ function pathRef(p) {
   return /\s/.test(p) ? `@"${p.replace(/"/g, '')}"` : `@${p}`;
 }
 
-// Sorgt dafür, dass im aktiven Tab Claude läuft, und fügt dann Text ein.
-async function pasteToClaude(text, direct) {
-  const tab = active;
-  if (!tab) return;
+// Sorgt dafür, dass im Tab Claude läuft.
+async function ensureClaude(tab) {
   if (!tab.claudeRunning) {
     if (!tab.ptyId) await startShell(tab, tab.project);
     bf.pty.write(tab.ptyId, (await bf.claudeCmd()) + '\r');
@@ -215,6 +213,13 @@ async function pasteToClaude(text, direct) {
       }, 150);
     });
   }
+}
+
+// Sorgt dafür, dass im aktiven Tab Claude läuft, und fügt dann Text ein.
+async function pasteToClaude(text, direct) {
+  const tab = active;
+  if (!tab) return;
+  await ensureClaude(tab);
   if (tab === active) paste(text, direct);
 }
 function focusTerminal() { if (composer.visible()) composer.focus(); else active?.term.focus(); }
@@ -602,12 +607,51 @@ $('#memoryBtn').onclick = async () => {
   setTimeout(() => { if (active?.ptyId) bf.pty.write(active.ptyId, '\r'); }, 300); // gleich absenden
 };
 
+// ---------- Browser öffnen ----------
+// Nur die Erweiterung „Claude in Chrome“ kann ein Fenster anlegen, das Claude steuern darf.
+// Deshalb bekommt Claude den Auftrag, statt dass Bertfinity Chrome selbst startet.
+const BROWSER_PROMPT = 'Öffne bitte mit Claude in Chrome ein Browserfenster, das du steuern kannst '
+  + '(tabs_context_mcp mit createIfEmpty). Gibt es schon eines, lege darin einen neuen Tab an. '
+  + 'Lass es offen, rufe noch keine Seite auf und warte, was ich dort brauche. '
+  + 'Ist Claude in Chrome nicht verfügbar, sag mir kurz, was fehlt (Erweiterung oder /chrome).';
+let openingBrowser = false;
+async function openBrowser(tab) {
+  if (tab.handoff) return noticeBox('Das Gespräch wird gerade an Claude Desktop übergeben.');
+  if (tab.composerSending) return;
+  if (!tab.claudeRunning && tab.ptyId && !await bf.pty.atShell(tab.ptyId)) return noticeBox('In diesem Tab läuft gerade etwas anderes. Bitte danach noch einmal klicken.');
+  await ensureClaude(tab);
+  // Nie in eine Rückfrage oder einen Entwurf hinein absenden.
+  const pty = tab.ptyId;
+  const free = () => { const f = composer.find(tab); return !tab.closed && tab.ptyId === pty && f && !f.draft; };
+  const t0 = Date.now();
+  while (!free() && Date.now() - t0 < 1500) await sleep(60);
+  if (tab.closed) return;
+  if (!free() || tab.composerSending || tab.handoff) return noticeBox('Claudes Eingabezeile ist nicht frei. Bitte den Text dort absenden oder löschen, offene Rückfragen beantworten und noch einmal klicken.');
+  tab.composerSending = true;
+  try {
+    tab.term.paste(BROWSER_PROMPT);
+    const t1 = Date.now();
+    while (!composer.find(tab)?.draft && Date.now() - t1 < 2000) await sleep(60);
+    await sleep(250);
+    if (!tab.closed && tab.ptyId === pty && composer.find(tab)?.draft) {
+      bf.pty.write(pty, '\r');
+      const t2 = Date.now();
+      while (composer.find(tab)?.draft && Date.now() - t2 < 1500) await sleep(60);
+    }
+  } finally { tab.composerSending = false; }
+}
+$('#browserBtn').onclick = async () => {
+  if (!active || openingBrowser) return;
+  openingBrowser = true;
+  try { await openBrowser(active); } finally { openingBrowser = false; }
+};
+
 // ---------- In Claude Desktop weitermachen ----------
 // Stand speichern lassen, Claude im Tab beenden, Gespräch mit `claude --desktop` übergeben.
 // Der Befehl läuft sichtbar im Tab: richtiger Ordner, und Fehler meldet Claude selbst.
 function renderHandoff() {
   const h = active?.handoff;
-  $('#desktopLabel').textContent = h ? `${h.step} (abbrechen)` : 'In Claude Desktop weitermachen';
+  $('#desktopLabel').textContent = h ? `${h.step} (abbrechen)` : 'Claude Desktop';
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

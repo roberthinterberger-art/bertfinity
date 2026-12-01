@@ -137,7 +137,7 @@ const composer = (() => {
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); submit(); }
     else if (e.key === 'Escape') go('\x1b');
     else if (e.key === 'Tab' && e.shiftKey) go('\x1b[Z');
-    else if (e.key === 'Tab' && empty && suggestion && !suggestion.startsWith('Try ')) { e.preventDefault(); insert(suggestion); }
+    else if ((e.key === 'Tab' || (e.key === 'ArrowRight' && plain && !e.shiftKey)) && empty && suggestion && !suggestion.startsWith('Try ')) { e.preventDefault(); insert(suggestion); }
     else if (e.ctrlKey && /^[cor]$/.test(e.key)) go(String.fromCharCode(e.key.charCodeAt(0) - 96));
     else if (e.key === 'ArrowUp' && empty && plain) go('\x1b[A');
     // Befehle, Dateien und Shell: Claudes eigene Vorschlagsliste im Terminal benutzen.

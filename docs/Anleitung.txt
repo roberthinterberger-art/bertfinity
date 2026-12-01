@@ -13,6 +13,17 @@ im Terminal installiert und angemeldet.
 
 3. Einen Projektordner links in Bertfinity ziehen. Claude startet dort.
 
+Gut zu wissen:
+
+- Eingabefeld: Du schreibst unten in ein Feld. Mit dem Schalter
+  „Eingabefeld“ oben rechts wechselst du zum reinen Terminal.
+  Einen blassen Vorschlag im Feld übernimmst du mit Pfeil rechts oder Tab.
+- „Browser öffnen“ (unten links): Claude öffnet ein Chrome-Fenster, das es
+  steuern kann. Braucht Chrome mit der Erweiterung „Claude in Chrome“.
+- „Claude Desktop“ (unten links): speichert den Stand,
+  beendet Claude im Tab und öffnet das Gespräch in Claude Desktop.
+  Braucht Claude Desktop, ein Claude-Abo und Claude Code ab 2.1.285.
+
 Fertig. Die folgenden zwei Erweiterungen sind freiwillig.
 Befehle im Terminal ausführen, danach Bertfinity neu starten.
 

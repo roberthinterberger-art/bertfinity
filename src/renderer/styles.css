@@ -74,10 +74,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .memory-btn {
   margin: auto 12px 12px; /* bleibt unten in der linken Leiste */
   display: flex; align-items: center; justify-content: center; gap: 8px;
-  padding: 8px 10px; border-radius: 8px;
+  height: 54px; flex: none;
+  padding: 0 10px; border-radius: 8px;
   background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
 }
-.memory-btn.desktop-btn { margin-top: 0; }
+.memory-btn.small-btn { height: 27px; margin-top: 0; white-space: nowrap; } /* halb so hoch */
 .memory-btn:hover { border-color: var(--accent); color: var(--accent); }
 
 /* ---------- Layout ---------- */
