@@ -168,5 +168,7 @@ const composer = (() => {
   toggle.onclick = () => setOn(!on);
   toggle.setAttribute('aria-checked', String(on));
 
-  return { visible: () => !!shown && shown === active, insert, update, focus: () => input.focus(), find };
+  const draft = (tab) => (shown === tab ? input.value : tab.composerDraft || '');
+
+  return { draft, visible: () => !!shown && shown === active, insert, update, focus: () => input.focus(), find };
 })();

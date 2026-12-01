@@ -95,6 +95,7 @@ function tabLabel(tab) {
 }
 
 function renderTabs() {
+  renderHandoff();
   for (const tab of tabs.values()) {
     tab.btn.querySelector('.tab-name').textContent = tabLabel(tab);
     tab.btn.title = tab.project || 'Terminal';
@@ -316,6 +317,12 @@ bf.onHook((ev) => {
   const tab = tabs.get(ev.tab);
   if (!tab) return;
   tab.lastHook = Date.now();
+  if (ev.session_id && ev.event !== 'SessionEnd' && ev.session_id !== tab.sessionId) {
+    tab.sessionId = ev.session_id;
+    tab.prompted = ev.source === 'resume';
+  }
+  if (ev.event === 'UserPromptSubmit') tab.prompted = true;
+  tab.handoff?.onEvent(ev);
   switch (ev.event) {
     case 'SessionStart':
       tab.claudeRunning = true; // Claude ist bereit, arbeitet aber noch nicht
@@ -593,6 +600,92 @@ const MEMORY_PROMPT = 'Speichere bitte den aktuellen Stand dieser Sitzung in dei
 $('#memoryBtn').onclick = async () => {
   await pasteToClaude(MEMORY_PROMPT, true);
   setTimeout(() => { if (active?.ptyId) bf.pty.write(active.ptyId, '\r'); }, 300); // gleich absenden
+};
+
+// ---------- In Claude Desktop weitermachen ----------
+// Stand speichern lassen, Claude im Tab beenden, Gespräch mit `claude --desktop` übergeben.
+// Der Befehl läuft sichtbar im Tab: richtiger Ordner, und Fehler meldet Claude selbst.
+function renderHandoff() {
+  const h = active?.handoff;
+  $('#desktopLabel').textContent = h ? `${h.step} (abbrechen)` : 'In Claude Desktop weitermachen';
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function handOver(tab) {
+  const id = tab.sessionId;
+  const ready = () => { const f = composer.find(tab); return f && !f.draft; };
+  if (!tab.ptyId || !tab.claudeRunning) return noticeBox('In diesem Tab läuft Claude gerade nicht.');
+  if (tab.claudeState !== 'off' || tab.running.size) return noticeBox('Claude arbeitet gerade oder wartet auf eine Antwort von dir. Bitte danach noch einmal klicken.');
+  if (!tab.prompted || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || '')) return noticeBox('In diesem Gespräch steht noch nichts, das übergeben werden könnte.');
+  if (composer.draft(tab).trim() || !ready()) return noticeBox('Die Eingabezeile ist nicht frei. Bitte den Text absenden oder löschen, offene Rückfragen beantworten und noch einmal klicken.');
+
+  const pty = tab.ptyId;
+  const h = { step: 'Speichert …', cancelled: false, submitted: false, stopped: false, failed: false, ended: false };
+  h.onEvent = (ev) => {
+    if (ev.session_id !== id) return;
+    if (ev.event === 'UserPromptSubmit') h.submitted = true;
+    if (ev.event === 'Stop' && h.submitted) h.stopped = true;
+    if (ev.event === 'StopFailure') h.failed = true;
+    if (ev.event === 'SessionEnd') h.ended = true;
+  };
+  tab.handoff = h;
+  renderHandoff();
+  const gone = () => tab.closed || tab.ptyId !== pty;
+  // true, sobald test() stimmt; false bei Zeitablauf, Abbruch oder geschlossenem Tab.
+  const until = async (test, ms, broken = () => false) => {
+    const t0 = Date.now();
+    while (!h.cancelled && !gone() && !broken() && Date.now() - t0 < ms) {
+      if (await test()) return !h.cancelled && !gone();
+      await sleep(100);
+    }
+    return false;
+  };
+  // Text einfügen und erst bestätigen, wenn er wirklich in der Eingabezeile steht.
+  const say = async (text) => {
+    if (!ready()) return false;
+    tab.composerSending = true;
+    try {
+      tab.term.paste(text);
+      // Auch nach „abbrechen“ noch absenden, sonst bliebe der Text in der Zeile stehen.
+      const t0 = Date.now();
+      while (!gone() && !composer.find(tab)?.draft && Date.now() - t0 < 2000) await sleep(60);
+      await sleep(250);
+      if (gone() || !composer.find(tab)?.draft) return false;
+      bf.pty.write(pty, '\r');
+      return true;
+    } finally { tab.composerSending = false; }
+  };
+  const run = async () => {
+    if (!await say(MEMORY_PROMPT)) return 'Der Speicher-Auftrag kam nicht bei Claude an.';
+    if (!await until(() => h.submitted, 8000)) return 'Claude hat den Speicher-Auftrag nicht angenommen.';
+    // Esc löst kein Stop aus; dann setzt die Rückfall-Regel claudeState auf „off“.
+    const idle = () => !h.stopped && tab.claudeState === 'off';
+    if (!await until(() => h.stopped, 30 * 60000, () => h.failed || h.ended || idle())) return 'Das Speichern wurde nicht fertig.';
+    if (!await until(() => ready() && tab.claudeState === 'off' && !tab.running.size, 10000)) return 'Claude ist nach dem Speichern nicht zur Ruhe gekommen.';
+    if (composer.draft(tab).trim()) return 'Im Eingabefeld steht inzwischen neuer Text.';
+    h.step = 'Übergibt …';
+    renderHandoff();
+    if (!await say('/exit')) return 'Claude ließ sich nicht beenden.';
+    if (!await until(() => bf.pty.atShell(pty), 15000)) return 'Claude hat sich nicht beendet. Vielleicht wartet im Terminal eine Rückfrage.';
+    tab.claudeRunning = false;
+    await sleep(500); // Shell zeichnet ihre Eingabezeile
+    if (h.cancelled || gone() || !await bf.pty.atShell(pty)) return 'Abgebrochen.';
+    bf.pty.write(pty, `command claude --desktop --resume ${id}\r`);
+    return null;
+  };
+  let problem;
+  try { problem = await run(); } catch (e) { problem = String(e.message || e); }
+  tab.handoff = null;
+  renderHandoff();
+  if (tab.closed || h.cancelled || !problem) return;
+  noticeBox(`${problem} Das Gespräch wurde nicht an Claude Desktop übergeben.`);
+}
+
+$('#desktopBtn').onclick = () => {
+  if (!active) return;
+  if (active.handoff) { active.handoff.cancelled = true; return; }
+  handOver(active);
 };
 
 // ---------- Start ----------

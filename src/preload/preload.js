@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('bf', {
     write: (id, data) => ipcRenderer.send('pty:write', { id, data }),
     resize: (id, cols, rows) => ipcRenderer.send('pty:resize', { id, cols, rows }),
     kill: (id) => ipcRenderer.send('pty:kill', { id }),
+    atShell: (id) => ipcRenderer.invoke('pty:atShell', { id }),
     onData: (cb) => ipcRenderer.on('pty:data', (_e, m) => cb(m)),
     onExit: (cb) => ipcRenderer.on('pty:exit', (_e, m) => cb(m)),
   },

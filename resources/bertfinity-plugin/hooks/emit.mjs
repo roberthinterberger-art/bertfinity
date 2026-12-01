@@ -18,6 +18,7 @@ process.stdin.on('end', () => {
     tab: process.env.BERTFINITY_TAB,
     event: ev.hook_event_name,
     session_id: ev.session_id,
+    source: ev.hook_event_name === 'SessionStart' ? ev.source : undefined,
     agent_id: ev.agent_id,
     agent_type: ev.agent_type,
     tool_name: ev.tool_name,

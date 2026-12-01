@@ -168,6 +168,12 @@ ipcMain.on('pty:write', (_e, { id, data }) => sessions.get(id)?.proc.write(data)
 ipcMain.on('pty:resize', (_e, { id, cols, rows }) => {
   try { sessions.get(id)?.proc.resize(cols, rows); } catch { /* Prozess schon beendet */ }
 });
+// Läuft im Vordergrund gerade die Shell selbst (also kein Programm wie claude)?
+ipcMain.handle('pty:atShell', (_e, { id }) => {
+  const name = path.basename(process.env.SHELL || '/bin/zsh');
+  const fg = sessions.get(id)?.proc.process || '';
+  return path.basename(fg).replace(/^-/, '') === name;
+});
 ipcMain.on('pty:kill', (_e, { id }) => sessions.get(id)?.proc.kill());
 
 // ---------- Statusmeldungen von Claude Code (Hooks) ----------

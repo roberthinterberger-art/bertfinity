@@ -116,6 +116,18 @@ function confirmBox(text, okLabel, onOk) {
   ok.focus();
 }
 
+function noticeBox(text) {
+  const box = el('div', 'modal confirm');
+  box.append(el('p', 'confirm-text', text));
+  const actions = el('div', 'actions');
+  const ok = el('button', 'primary', 'OK');
+  ok.onclick = closeModal;
+  actions.append(el('span', 'spacer'), ok);
+  box.append(actions);
+  showModal(box);
+  ok.focus();
+}
+
 function openTaskForm(cfg, task) {
   const t = task || { agent: cfg.id, time: '09:00', days: [], prompt: SUGGESTIONS[cfg.id] || '', cwd: currentProject || '', enabled: true, allowWrite: false };
   const box = el('form', 'modal');
