@@ -35,7 +35,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   -webkit-app-region: drag;
 }
 .topbar button, .topbar .agent { -webkit-app-region: no-drag; }
-.brand { padding-left: 88px; /* Platz für die Ampel-Knöpfe */ font: 600 15px/1 var(--mono); letter-spacing: -0.02em; white-space: nowrap; }
+.brand { padding-left: 102px; /* Platz für die Ampel-Knöpfe (seit macOS 26 größer) */ font: 600 15px/1 var(--mono); letter-spacing: -0.02em; white-space: nowrap; }
 .brand span { color: var(--accent); }
 
 .agents { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
