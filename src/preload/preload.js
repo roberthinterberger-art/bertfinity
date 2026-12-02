@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('bf', {
     ipcRenderer.send('app:rendererReady');
   },
   onHook: (cb) => ipcRenderer.on('hook:event', (_e, m) => cb(m)),
+  transcript: (file, offset) => ipcRenderer.invoke('transcript:read', { file, offset }),
   claudeCmd: () => ipcRenderer.invoke('app:claudeCmd'),
   tasks: {
     list: () => ipcRenderer.invoke('tasks:list'),

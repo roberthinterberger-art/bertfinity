@@ -54,8 +54,13 @@
     <section class="terminal-wrap">
       <div class="tabs" id="tabs"><button class="tab-new" id="newTab" title="Neuer Tab (⌘T)">+</button>
         <button class="composer-toggle" id="composerToggle" role="switch" aria-checked="true" title="Auf Terminal umstellen">Eingabefeld <span class="knob"></span></button>
+        <button class="composer-toggle chat-toggle" id="chatToggle" role="switch" aria-checked="true" title="Ausgabe im Terminal zeigen">Ausgabefeld <span class="knob"></span></button>
       </div>
       <div id="terminal">
+        <div class="chat" id="chat" hidden>
+          <div class="chat-list" id="chatList"></div>
+          <div class="chat-busy" id="chatBusy" hidden><span></span>Claude arbeitet …</div>
+        </div>
         <div class="composer" id="composer" hidden>
           <button id="composerAdd" title="Dateien anhängen" aria-label="Dateien anhängen">+</button>
           <textarea id="composerInput" rows="1" spellcheck="false" aria-label="Nachricht an Claude"></textarea>
@@ -79,6 +84,7 @@
   <script src="avatars.js"></script>
   <script src="renderer.js"></script>
   <script src="composer.js"></script>
+  <script src="chatview.js"></script>
   <script src="work.js"></script>
   <script src="manage.js"></script>
 </body>

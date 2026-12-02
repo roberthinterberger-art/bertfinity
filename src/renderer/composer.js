@@ -37,6 +37,8 @@ const composer = (() => {
   }
 
   function place(tab, f) {
+    // Über dem Ausgabefeld sitzt das Feld fest unten, wie in der Claude-App.
+    if ($('#terminal').classList.contains('chat-on')) { box.style.bottom = '14px'; box.style.minHeight = ''; return; }
     const screen = tab.host.querySelector('.xterm-screen');
     const row = screen.clientHeight / tab.term.rows;
     const area = $('#terminal').clientHeight;

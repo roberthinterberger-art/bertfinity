@@ -174,6 +174,7 @@ ipcMain.handle('pty:atShell', (_e, { id }) => {
   const fg = sessions.get(id)?.proc.process || '';
   return path.basename(fg).replace(/^-/, '') === name;
 });
+ipcMain.handle('transcript:read', (_e, { file, offset }) => require('./transcript').read(file, offset));
 ipcMain.on('pty:kill', (_e, { id }) => sessions.get(id)?.proc.kill());
 
 // ---------- Statusmeldungen von Claude Code (Hooks) ----------

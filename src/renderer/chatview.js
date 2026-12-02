@@ -1,0 +1,245 @@
+// Bertfinity – Ausgabefeld: Claudes Gespräch lesbar wie in der Claude-App.
+// Quelle ist der Verlauf, den Claude Code ohnehin mitschreibt (Pfad kommt über die Hooks).
+// Das Terminal läuft darunter weiter. Es kommt nach vorn, sobald dort etwas zu tun ist:
+// Freigaben, Rückfragen, Menüs, ein Entwurf in Claudes Eingabezeile oder Claude läuft nicht.
+const chatview = (() => {
+  const view = $('#chat');
+  const list = $('#chatList');
+  const busy = $('#chatBusy');
+  const toggle = $('#chatToggle');
+  const composerToggle = $('#composerToggle');
+  let on = localStorage.getItem('chat') !== 'off';
+  let rendered = null;      // Tab, dessen Verlauf gerade im DOM steht
+  let shown = false;
+  let missingSince = 0;
+  let reading = false;
+
+  // ---------- Markdown (klein, sicher: erst maskieren, dann formatieren) ----------
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function inline(s) {
+    const codes = [];
+    s = esc(s).replace(/`([^`\n]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
+    s = s
+      .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>')
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^\w*])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>')
+      .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2">$2</a>');
+    return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
+  }
+  function markdown(src) {
+    const lines = src.replace(/\r\n?/g, '\n').split('\n');
+    let html = '';
+    let i = 0;
+    const isTableRow = (l) => /^\s*\|.*\|\s*$/.test(l);
+    const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    while (i < lines.length) {
+      const l = lines[i];
+      const fence = l.match(/^\s*(```|~~~)/);
+      if (fence) {
+        const body = [];
+        i++;
+        while (i < lines.length && !lines[i].trim().startsWith(fence[1])) body.push(lines[i++]);
+        i++;
+        html += `<pre><code>${esc(body.join('\n'))}</code></pre>`;
+        continue;
+      }
+      if (!l.trim()) { i++; continue; }
+      const h = l.match(/^(#{1,6})\s+(.*)/);
+      if (h) { const n = Math.min(h[1].length + 2, 6); html += `<h${n}>${inline(h[2])}</h${n}>`; i++; continue; }
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { html += '<hr>'; i++; continue; }
+      if (isTableRow(l) && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] || '')) {
+        const head = cells(l);
+        i += 2;
+        let rows = '';
+        while (i < lines.length && isTableRow(lines[i])) rows += `<tr>${cells(lines[i++]).map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`;
+        html += `<div class="table"><table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+        continue;
+      }
+      if (/^\s*>/.test(l)) {
+        const body = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) body.push(lines[i++].replace(/^\s*>\s?/, ''));
+        html += `<blockquote>${markdown(body.join('\n'))}</blockquote>`;
+        continue;
+      }
+      const li = l.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)/);
+      if (li) {
+        const ordered = /\d/.test(li[2]);
+        const indent = li[1].length;
+        let items = '';
+        while (i < lines.length) {
+          const m = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)/);
+          if (m && m[1].length <= indent) { items += `<li>${inline(m[3])}`; i++; }
+          else if (lines[i].trim() && /^\s+/.test(lines[i])) {
+            // eingerückt: Unterliste oder Fortsetzung
+            const sub = [];
+            while (i < lines.length && lines[i].trim() && /^\s+/.test(lines[i]) && !(lines[i].match(/^(\s*)([-*+]|\d+[.)])\s/)?.[1].length <= indent)) sub.push(lines[i++].slice(indent + 2));
+            items += /^\s*([-*+]|\d+[.)])\s/.test(sub[0]) ? markdown(sub.join('\n')) : ' ' + inline(sub.join(' '));
+          } else break;
+          // Leerzeile zwischen Punkten gehört noch zur Liste
+          if (!lines[i]?.trim() && lines[i + 1]?.match(/^(\s*)([-*+]|\d+[.)])\s/)?.[1].length === indent) i++;
+        }
+        html += ordered ? `<ol>${items}</ol>` : `<ul>${items}</ul>`;
+        continue;
+      }
+      const para = [];
+      while (i < lines.length && lines[i].trim() && !/^\s*(```|~~~|#{1,6}\s|>|([-*+]|\d+[.)])\s)/.test(lines[i]) && !isTableRow(lines[i])) para.push(lines[i++]);
+      if (!para.length) para.push(lines[i++]);
+      html += `<p>${para.map(inline).join('<br>')}</p>`;
+    }
+    return html;
+  }
+
+  // ---------- Werkzeuge zusammenfassen wie in der Claude-App ----------
+  const KINDS = [
+    [/^Bash$/, 'Befehl ausgeführt', (n) => `${n} Befehle ausgeführt`],
+    [/^Read$/, 'Datei gelesen', (n) => `${n} Dateien gelesen`],
+    [/^(Edit|Write|NotebookEdit)$/, 'Datei geändert', (n) => `${n} Dateien geändert`],
+    [/^(Grep|Glob)$/, 'gesucht', (n) => `${n}-mal gesucht`],
+    [/^(WebSearch|WebFetch)$/, 'im Web nachgesehen', (n) => `${n}-mal im Web nachgesehen`],
+    [/^(Agent|Task)$/, 'Agent eingesetzt', (n) => `${n} Agenten eingesetzt`],
+    [/^Skill$/, 'Skill geladen', (n) => `${n} Skills geladen`],
+    [/^ToolSearch$/, 'Werkzeuge geladen', () => 'Werkzeuge geladen'],
+    [/^mcp__claude-in-chrome__/, 'im Browser gearbeitet', () => 'im Browser gearbeitet'],
+    [/^(TodoWrite|TaskCreate|TaskUpdate)$/, 'Aufgabenliste geführt', () => 'Aufgabenliste geführt'],
+    [/^AskUserQuestion$/, 'Rückfrage gestellt', (n) => `${n} Rückfragen gestellt`],
+    [/./, 'Werkzeug benutzt', (n) => `${n} Werkzeuge benutzt`],
+  ];
+  const kindOf = (name) => KINDS.findIndex(([re]) => re.test(name));
+  function summary(tools) {
+    const counts = new Map();
+    for (const t of tools) { const k = kindOf(t.name); counts.set(k, (counts.get(k) || 0) + 1); }
+    const parts = [...counts].map(([k, n]) => (n === 1 ? KINDS[k][1] : KINDS[k][2](n)));
+    const shown = parts.slice(0, 3).join(', ');
+    const text = shown.charAt(0).toUpperCase() + shown.slice(1);
+    return parts.length > 3 ? `${text} +${parts.length - 3}` : text;
+  }
+  const label = (name) => name.replace(/^mcp__[^_]+(__)?/, '').replace(/^claude-in-chrome__/, '') || name;
+
+  function toolGroup() {
+    const el = document.createElement('details');
+    el.className = 'chat-tools';
+    el.innerHTML = '<summary><span class="chat-tools-text"></span><span class="chat-tools-arrow">›</span></summary><ul></ul>';
+    el.tools = [];
+    return el;
+  }
+  function addTool(group, t) {
+    group.tools.push(t);
+    group.querySelector('.chat-tools-text').textContent = summary(group.tools);
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.className = 'chat-tool-name';
+    name.textContent = label(t.name);
+    li.append(name, document.createTextNode(t.detail ? ` ${t.detail}` : ''));
+    group.querySelector('ul').append(li);
+  }
+
+  function append(items) {
+    let last = list.lastElementChild;
+    for (const it of items) {
+      if (it.k === 'tool') {
+        if (!last?.classList.contains('chat-tools')) { last = toolGroup(); list.append(last); }
+        addTool(last, it);
+        continue;
+      }
+      const el = document.createElement('div');
+      if (it.k === 'user') {
+        el.className = 'chat-user';
+        el.textContent = it.text;
+      } else {
+        el.className = 'chat-text';
+        el.innerHTML = markdown(it.text);
+      }
+      list.append(el);
+      last = el;
+    }
+  }
+
+  // ---------- Verlauf nachladen ----------
+  async function pull(tab) {
+    if (reading || !tab?.transcript) return;
+    reading = true;
+    try {
+      if (!tab.chat || tab.chat.file !== tab.transcript) tab.chat = { file: tab.transcript, offset: 0, items: [] };
+      const c = tab.chat;
+      const r = await bf.transcript(c.file, c.offset);
+      if (r.error || tab.chat !== c) return;
+      if (r.offset < c.offset || (r.reset && c.offset)) { c.items = []; if (rendered === tab) { list.textContent = ''; } }
+      c.offset = r.offset;
+      if (!r.items.length) return;
+      c.items.push(...r.items);
+      if (c.items.length > 1500) c.items.splice(0, c.items.length - 1500);
+      if (rendered === tab) {
+        const stick = view.scrollHeight - view.scrollTop - view.clientHeight < 80;
+        append(r.items);
+        if (stick) view.scrollTop = view.scrollHeight;
+      }
+    } finally { reading = false; }
+  }
+
+  function renderAll(tab) {
+    rendered = tab;
+    list.textContent = '';
+    if (tab?.chat) append(tab.chat.items.slice(-400));
+    view.scrollTop = view.scrollHeight;
+  }
+
+  // ---------- Wann das Ausgabefeld zeigen ----------
+  function wanted(tab) {
+    if (!on || !composerOn() || !tab?.claudeRunning || !tab.transcript || !tab.ptyId) return false;
+    if (tab.claudeState === 'waiting' || tab.asking) return false;
+    const f = composer.find(tab);
+    if (f) return !f.draft || !!tab.composerSending;
+    // Keine freie Eingabezeile: nur während Claude arbeitet (dann zeigt das Terminal nur den Fortschritt).
+    return tab.claudeState === 'active';
+  }
+
+  function setShown(v) {
+    if (shown === v) return;
+    shown = v;
+    view.hidden = !v;
+    $('#terminal').classList.toggle('chat-on', v);
+    if (v) view.scrollTop = view.scrollHeight;
+    composer.update();
+    if (!v && !composer.visible()) active?.term.focus();
+  }
+
+  function update() {
+    const tab = active;
+    if (rendered !== tab) renderAll(tab);
+    const want = wanted(tab);
+    if (want) { missingSince = 0; setShown(true); }
+    else if (shown) {
+      // Kurz warten: beim Neuzeichnen fehlt Claudes Eingabezeile für einen Moment.
+      missingSince ||= Date.now();
+      if (!on || Date.now() - missingSince > 250) { missingSince = 0; setShown(false); }
+    }
+    busy.hidden = !(shown && tab?.claudeState === 'active');
+  }
+  setInterval(update, 80);
+  setInterval(() => { if (on && active?.transcript) pull(active); }, 400);
+
+  view.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href]');
+    if (a) { e.preventDefault(); window.open(a.href); }
+  });
+
+  // ---------- Schalter ----------
+  function composerOn() { return composerToggle.getAttribute('aria-checked') === 'true'; }
+  function sync() {
+    const usable = composerOn();
+    toggle.setAttribute('aria-checked', String(on && usable));
+    toggle.disabled = !usable;
+    toggle.title = !usable ? 'Braucht das Eingabefeld' : on ? 'Ausgabe im Terminal zeigen' : 'Ausgabe lesbar wie in der Claude-App zeigen';
+  }
+  toggle.onclick = () => {
+    on = !on;
+    localStorage.setItem('chat', on ? 'on' : 'off');
+    sync();
+    update();
+    focusTerminal();
+  };
+  composerToggle.addEventListener('click', () => setTimeout(() => { sync(); update(); }));
+  sync();
+
+  return { visible: () => shown, update };
+})();

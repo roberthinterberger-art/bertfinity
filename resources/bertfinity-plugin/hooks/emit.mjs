@@ -12,7 +12,8 @@ process.stdin.on('data', (c) => { input += c; });
 process.stdin.on('end', () => {
   let ev;
   try { ev = JSON.parse(input); } catch { process.exit(0); }
-  // Nur das Nötige für die Lämpchen weitergeben – keine Prompts, Pfade oder Werkzeug-Inhalte.
+  // Nur das Nötige für Lämpchen und Ausgabefeld weitergeben – keine Prompts oder Werkzeug-Inhalte.
+  // Den Verlauf liest Bertfinity selbst aus der Datei, die Claude ohnehin schreibt.
   const msg = {
     t: Date.now(),
     tab: process.env.BERTFINITY_TAB,
@@ -24,6 +25,7 @@ process.stdin.on('end', () => {
     tool_name: ev.tool_name,
     notification_type: ev.notification_type,
     subagent_type: ev.tool_input?.subagent_type,
+    transcript: ev.agent_id ? undefined : ev.transcript_path,
   };
   const c = net.createConnection(sock, () => c.end(JSON.stringify(msg) + '\n'));
   c.on('error', () => process.exit(0));

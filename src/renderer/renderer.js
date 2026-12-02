@@ -327,6 +327,10 @@ bf.onHook((ev) => {
     tab.prompted = ev.source === 'resume';
   }
   if (ev.event === 'UserPromptSubmit') tab.prompted = true;
+  if (ev.transcript && ev.transcript !== tab.transcript) { tab.transcript = ev.transcript; tab.chat = null; }
+  // Rückfragen und Plan-Freigaben stehen nur im Terminal: so lange das Ausgabefeld zurückstellen.
+  if (ev.event === 'PreToolUse' && /^(AskUserQuestion|ExitPlanMode)$/.test(ev.tool_name)) tab.asking = true;
+  else if (/^(PostToolUse|PostToolUseFailure|UserPromptSubmit|Stop|StopFailure|SessionEnd)$/.test(ev.event)) tab.asking = false;
   tab.handoff?.onEvent(ev);
   switch (ev.event) {
     case 'SessionStart':
