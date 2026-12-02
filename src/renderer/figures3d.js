@@ -313,13 +313,13 @@ const SPECS = {
   code: {
     color: 0x3c6fe0, sheen: 0xb8d0ff, cheek: 0xff8a9a, face: { eyes: 'dot', mouth: 'small', brows: true }, arms: [2.55, 2.55],
     props(P) {
-      P.glyph = codeGlyph(); stick(P.glyph, 0, -0.34, 0.02); P.body.add(P.glyph);
+      P.glyph = codeGlyph(); stick(P.glyph, 0, -0.36, 0.03); P.body.add(P.glyph);
     },
     anim(P, t, st) {
       const work = st === 'work';
       for (const a of P.arms) { a.pivot.rotation.z = a.s * (work ? Math.sin(t * 16 + a.s * 2) * 0.12 : 0); a.fist.position.z = 0.05; }
       const k = work ? 0.85 + 0.25 * Math.abs(Math.sin(t * 8)) : 0.95 + 0.05 * Math.sin(t * 2);
-      P.glyph.scale.setScalar(k);
+      P.glyph.scale.setScalar(1.45 * k);
     },
   },
   seo: {
