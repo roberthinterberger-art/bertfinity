@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('bf', {
     save: (task) => ipcRenderer.invoke('tasks:save', task),
     remove: (id) => ipcRenderer.invoke('tasks:delete', id),
     runNow: (id) => ipcRenderer.invoke('tasks:runNow', id),
+    isRunning: (id) => ipcRenderer.invoke('tasks:isRunning', id),
     onRunning: (cb) => ipcRenderer.on('tasks:running', (_e, ids) => cb(ids)),
     onChanged: (cb) => ipcRenderer.on('tasks:changed', () => cb()),
   },

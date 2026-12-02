@@ -184,17 +184,32 @@ ${intervals}
     return { task, scheduled: ok };
   });
 
+  // Läuft die Aufgabe gerade? „Jetzt ausführen“ kennt die App selbst; einen Lauf über
+  // launchd verrät `launchctl list <label>` mit einer PID.
+  function launchdPid(id) {
+    return new Promise((res) => execFile('/bin/launchctl', ['list', `${labelPrefix}${id}`], { encoding: 'utf8' },
+      (err, out = '') => res(err ? null : Number(out.match(/"PID"\s*=\s*(\d+)/)?.[1]) || null)));
+  }
+  ipcMain.handle('tasks:isRunning', async (_e, id) => {
+    if (!TASK_ID_RE.test(String(id))) return false;
+    return runningNow.has(id) || !!(await launchdPid(id));
+  });
+
+  // Löschen bricht einen laufenden Durchgang ab: den von „Jetzt ausführen“ direkt,
+  // den über launchd per bootout (in unschedule). Der Läufer schreibt dann „abgebrochen“ ins Postfach.
   ipcMain.handle('tasks:delete', async (_e, id) => {
     if (!TASK_ID_RE.test(String(id))) return false;
     const cfg = load();
     cfg.tasks = cfg.tasks.filter((t) => t.id !== id);
     save(cfg);
+    runChildren.get(id)?.kill('SIGTERM');
     await unschedule(id);
     return true;
   });
 
+  const runChildren = new Map();
   const runningNow = new Set();
-  const doneRunning = (id) => { runningNow.delete(id); send('tasks:running', [...runningNow]); };
+  const doneRunning = (id) => { runningNow.delete(id); runChildren.delete(id); send('tasks:running', [...runningNow]); };
   ipcMain.handle('tasks:runNow', async (_e, id) => {
     if (runningNow.has(id) || !load().tasks.some((t) => t.id === id)) return false;
     await shellReady;
@@ -206,6 +221,7 @@ ${intervals}
       env: { ...env, PATH: shellEnv.path, BF_FORCE: '1', ELECTRON_RUN_AS_NODE: '1' },
       stdio: 'ignore',
     });
+    runChildren.set(id, child);
     child.on('error', () => doneRunning(id));
     child.on('close', () => doneRunning(id));
     return true;

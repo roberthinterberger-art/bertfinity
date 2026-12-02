@@ -130,6 +130,15 @@ const killer = setTimeout(() => child.kill('SIGTERM'), (task.timeoutMin || (task
 let finished = false;
 child.on('error', (e) => finish(127, `claude konnte nicht gestartet werden (${e.code || e.message}). Pfad: ${cfg.claudePath || 'claude'}`));
 child.on('close', (code) => finish(code));
+// Aufgabe gelöscht, während sie läuft (bootout oder Bertfinity schickt SIGTERM):
+// claude beenden und statt eines Berichts eine Notiz „abgebrochen“ ablegen.
+let cancelled = false;
+process.on('SIGTERM', () => {
+  if (cancelled) return;
+  cancelled = true;
+  child.kill('SIGTERM');
+  setTimeout(() => finish(143), 5000).unref?.(); // falls claude nicht reagiert
+});
 
 function finish(code, startError) {
   if (finished) return;
@@ -147,7 +156,8 @@ function finish(code, startError) {
   } catch {
     text = out.trim();
   }
-  if (!ok) text = `# Aufgabe fehlgeschlagen\n\n${text || err.trim() || `Exit-Code ${code}`}`;
+  if (cancelled) { ok = false; text = '# Aufgabe abgebrochen\n\nDie Aufgabe wurde gelöscht, während sie lief. Der Durchgang wurde abgebrochen, ein Ergebnis gibt es nicht.'; }
+  else if (!ok) text = `# Aufgabe fehlgeschlagen\n\n${text || err.trim() || `Exit-Code ${code}`}`;
 
   if (plannedOnce) retireOnce(); // vor dem Postfach: Bertfinity lädt beim neuen Bericht auch die Aufgaben neu
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -162,7 +172,7 @@ function finish(code, startError) {
 
   // macOS-Mitteilung
   const label = task.agentLabel || task.agent;
-  const msg = ok ? title : 'Aufgabe fehlgeschlagen';
+  const msg = ok ? title : cancelled ? 'Aufgabe abgebrochen' : 'Aufgabe fehlgeschlagen';
   execFile('/usr/bin/osascript', [
     '-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title (item 2 of argv)', '-e', 'end run',
     msg, `Bertfinity · ${label}`,

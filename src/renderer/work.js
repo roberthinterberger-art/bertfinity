@@ -205,7 +205,13 @@ function openTaskForm(cfg, task) {
   syncWarn();
   box.querySelector('[data-act=cancel]').onclick = closeModal;
   const del = box.querySelector('[data-act=del]');
-  if (del) del.onclick = () => confirmBox('Diese Aufgabe wirklich löschen?', 'Löschen', async () => { await bf.tasks.remove(t.id); loadWork(); });
+  if (del) del.onclick = async () => {
+    const running = await bf.tasks.isRunning(t.id).catch(() => false);
+    confirmBox(running
+      ? 'Diese Aufgabe läuft gerade. Beim Löschen wird der laufende Durchgang abgebrochen; ins Postfach kommt nur eine Notiz „abgebrochen“. Trotzdem löschen?'
+      : 'Diese Aufgabe wirklich löschen?',
+    running ? 'Abbrechen und löschen' : 'Löschen', async () => { await bf.tasks.remove(t.id); loadWork(); });
+  };
 
   const err = box.querySelector('.error');
   const fail = (msg) => { err.textContent = msg; err.hidden = false; };
