@@ -1,4 +1,4 @@
-// Bertfinity – tägliche Aufgaben der Agenten und ihr Postfach.
+// Bertfinity – geplante Aufgaben der Agenten (regelmäßig oder einmalig) und ihr Postfach.
 // Nutzt aus renderer.js: pop, openPopover, renderPopover, closePopover, paste, term, currentProject.
 let tasks = [];
 let inbox = [];
@@ -24,6 +24,10 @@ function el(tag, cls, text) {
 }
 const daysText = (d) => (!d?.length || d.length === 7 ? 'täglich' : DAYS.filter(([, n]) => d.includes(n)).map(([l]) => l).join(', '));
 const shortPath = (p) => (p || '').replace(/^\/Users\/[^/]+/, '~');
+// Einmalige Aufgabe: „einmalig · Mi, 3.12.2026“; Datum lokal, nicht als UTC lesen.
+const localDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const onceText = (s) => `einmalig · ${localDate(s).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' })}`;
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const fmtDate = (iso) => new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 async function loadWork() {
@@ -60,7 +64,7 @@ function renderAgentWork(cfg) {
     pop.append(row);
   }
 
-  pop.append(el('div', 'pop-section', 'Tägliche Aufgaben'));
+  pop.append(el('div', 'pop-section', 'Geplante Aufgaben'));
   const mine = tasks.filter((t) => t.agent === cfg.id);
   if (!mine.length) pop.append(el('div', 'pop-empty', 'Keine geplant'));
   for (const t of mine) {
@@ -68,7 +72,7 @@ function renderAgentWork(cfg) {
     const info = el('button', 'pt-info');
     info.title = 'Bearbeiten';
     info.append(
-      el('span', 'pt-when', `${t.time} · ${daysText(t.days)}${t.enabled ? '' : ' · pausiert'}`),
+      el('span', 'pt-when', `${t.time} · ${t.once ? onceText(t.once) : daysText(t.days)}${t.done ? ' · erledigt' : t.enabled ? '' : ' · pausiert'}`),
       el('span', 'pt-prompt', t.prompt),
       el('span', 'pt-dir', shortPath(t.cwd)),
     );
@@ -130,13 +134,19 @@ function noticeBox(text) {
 
 function openTaskForm(cfg, task) {
   const t = task || { agent: cfg.id, time: '09:00', days: [], prompt: SUGGESTIONS[cfg.id] || '', cwd: currentProject || '', enabled: true, allowWrite: false };
+  // Vorschlag fürs Datum: heute, oder morgen, wenn 9 Uhr schon vorbei ist.
+  const soon = new Date(); if (soon.getHours() >= 9) soon.setDate(soon.getDate() + 1);
   const box = el('form', 'modal');
   box.innerHTML = `
     <h2></h2>
     <label>Aufgabe<textarea name="prompt" rows="4" required></textarea></label>
+    <div class="field"><span class="lbl">Wann</span><div class="seg" role="group" aria-label="Wiederholung">
+      <button type="button" data-rep="repeat">Regelmäßig</button><button type="button" data-rep="once">Einmalig</button>
+    </div></div>
     <div class="row">
       <label>Uhrzeit<input type="time" name="time" required></label>
-      <div class="field"><span class="lbl">Tage</span><div class="days" role="group" aria-label="Wochentage"></div></div>
+      <div class="field rep-repeat"><span class="lbl">Tage</span><div class="days" role="group" aria-label="Wochentage"></div></div>
+      <label class="rep-once">Datum<span class="date-row"><input type="date" name="once"><span class="weekday"></span></span></label>
     </div>
     <label>Projektordner<div class="dir-row"><input name="cwd" spellcheck="false" placeholder="/Pfad/zum/Projekt"><button type="button" class="small" data-act="pick">Ordner wählen …</button><button type="button" class="small" data-act="cur">Aktuelles Projekt</button></div></label>
     <label class="check"><input type="checkbox" name="enabled"> Aktiv</label>
@@ -150,12 +160,28 @@ function openTaskForm(cfg, task) {
       <button type="button" data-act="cancel">Abbrechen</button>
       <button type="submit" class="primary">Speichern</button>
     </div>`;
-  box.querySelector('h2').textContent = `${cfg.label} · ${task ? 'Aufgabe bearbeiten' : 'Neue tägliche Aufgabe'}`;
+  box.querySelector('h2').textContent = `${cfg.label} · ${task ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'}`;
   box.prompt.value = t.prompt;
   box.time.value = t.time;
   box.cwd.value = t.cwd;
   box.enabled.checked = t.enabled;
   box.allowWrite.checked = !!t.allowWrite;
+  box.once.value = t.once || isoDay(soon);
+  box.once.min = isoDay(new Date());
+  // Regelmäßig (Wochentage) oder einmalig (Datum mit Wochentag).
+  let once = !!t.once;
+  const weekday = box.querySelector('.weekday');
+  const syncDate = () => { weekday.textContent = box.once.value ? localDate(box.once.value).toLocaleDateString('de-DE', { weekday: 'long' }) : ''; };
+  box.once.oninput = syncDate;
+  const syncRep = () => {
+    for (const b of box.querySelectorAll('[data-rep]')) { const on = (b.dataset.rep === 'once') === once; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    box.querySelector('.rep-repeat').hidden = once;
+    box.querySelector('.rep-once').hidden = !once;
+  };
+  for (const b of box.querySelectorAll('[data-rep]')) b.onclick = () => { once = b.dataset.rep === 'once'; syncRep(); };
+  syncRep(); syncDate();
+  // Eine erledigte einmalige Aufgabe wird beim Speichern mit neuem Termin wieder aktiv.
+  if (t.done) box.enabled.checked = true;
 
   const sel = new Set(t.days?.length ? t.days : DAYS.map(([, n]) => n));
   const daysBox = box.querySelector('.days');
@@ -179,14 +205,20 @@ function openTaskForm(cfg, task) {
   syncWarn();
   box.querySelector('[data-act=cancel]').onclick = closeModal;
   const del = box.querySelector('[data-act=del]');
-  if (del) del.onclick = () => confirmBox('Diese tägliche Aufgabe wirklich löschen?', 'Löschen', async () => { await bf.tasks.remove(t.id); loadWork(); });
+  if (del) del.onclick = () => confirmBox('Diese Aufgabe wirklich löschen?', 'Löschen', async () => { await bf.tasks.remove(t.id); loadWork(); });
 
   const err = box.querySelector('.error');
   const fail = (msg) => { err.textContent = msg; err.hidden = false; };
   box.onsubmit = async (e) => {
     e.preventDefault();
     const cwd = box.cwd.value.trim();
-    if (!sel.size) return fail('Mindestens einen Tag wählen.');
+    if (!once && !sel.size) return fail('Mindestens einen Tag wählen.');
+    if (once) {
+      if (!box.once.value) return fail('Bitte ein Datum wählen.');
+      const [h, mi] = box.time.value.split(':').map(Number);
+      const at = localDate(box.once.value); at.setHours(h, mi);
+      if (box.enabled.checked && at <= new Date()) return fail('Datum und Uhrzeit liegen in der Vergangenheit.');
+    }
     if (!cwd || !(await bf.fs.isDir(cwd))) return fail('Bitte einen existierenden Projektordner angeben.');
     try {
       const res = await bf.tasks.save({
@@ -194,7 +226,9 @@ function openTaskForm(cfg, task) {
         agentLabel: cfg.label,
         prompt: box.prompt.value.trim(),
         time: box.time.value,
-        days: sel.size === 7 ? [] : [...sel],
+        days: once || sel.size === 7 ? [] : [...sel],
+        once: once ? box.once.value : undefined,
+        done: undefined,
         cwd,
         enabled: box.enabled.checked,
         allowWrite: box.allowWrite.checked,

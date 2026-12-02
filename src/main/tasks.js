@@ -1,4 +1,4 @@
-// Bertfinity – tägliche Agenten-Aufgaben: Speichern, Zeitplan (launchd), Postfach.
+// Bertfinity – geplante Agenten-Aufgaben (regelmäßig oder einmalig): Speichern, Zeitplan (launchd), Postfach.
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -66,8 +66,17 @@ function setupTasks({ ipcMain, dataDir, pluginDir, team, runnerPath, send, label
     return t && typeof t.id === 'string' && TASK_ID_RE.test(t.id)
       && typeof t.agent === 'string' && TASK_ID_RE.test(`${t.agent}-x`)
       && /^([01]?\d|2[0-3]):[0-5]\d$/.test(t.time || '')
-      && Array.isArray(t.days) && t.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+      && Array.isArray(t.days) && t.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+      && (t.once === undefined || validDate(t.once));
   }
+  // Einmalig: Datum als JJJJ-MM-TT, muss ein echtes Kalenderdatum sein.
+  function validDate(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s))) return false;
+    const [y, m, d] = s.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+  const onceAt = (task) => { const [y, m, d] = task.once.split('-').map(Number); const [h, mi] = task.time.split(':').map(Number); return new Date(y, m - 1, d, h, mi); };
 
   const plistPath = (id) => path.join(AGENTS_DIR, `${labelPrefix}${id}.plist`);
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -75,9 +84,12 @@ function setupTasks({ ipcMain, dataDir, pluginDir, team, runnerPath, send, label
   function buildPlist(task) {
     const [hour, minute] = task.time.split(':').map(Number);
     // launchd: Weekday 0 = Sonntag … 6 = Samstag. Keine Tage = täglich.
-    const days = task.days.length ? task.days : [null];
+    // Einmalig: Monat + Tag (launchd kennt kein Jahr; der Läufer prüft das Jahr und schaltet die Aufgabe danach ab).
+    const once = task.once ? task.once.split('-').map(Number) : null;
+    const days = once ? [null] : task.days.length ? task.days : [null];
     const intervals = days.map((d) => `      <dict>
-        ${d === null ? '' : `<key>Weekday</key><integer>${Number(d)}</integer>`}
+        ${once ? `<key>Month</key><integer>${once[1]}</integer>
+        <key>Day</key><integer>${once[2]}</integer>` : d === null ? '' : `<key>Weekday</key><integer>${Number(d)}</integer>`}
         <key>Hour</key><integer>${hour}</integer>
         <key>Minute</key><integer>${minute}</integer>
       </dict>`).join('\n');
@@ -143,13 +155,15 @@ ${intervals}
       agentLabel: String(input.agentLabel || input.agent).slice(0, 40),
       prompt: String(input.prompt).trim().slice(0, 4000),
       time: String(input.time || ''),
-      days: [...new Set((input.days || []).map(Number))],
+      days: input.once ? [] : [...new Set((input.days || []).map(Number))],
+      ...(input.once ? { once: String(input.once) } : {}),
       cwd,
       enabled: input.enabled !== false,
       allowWrite: input.allowWrite === true,
       ...(input.model ? { model: String(input.model) } : {}),
     };
-    if (!validTask(task)) throw new Error('Ungültige Angaben (Uhrzeit oder Tage prüfen).');
+    if (!validTask(task)) throw new Error('Ungültige Angaben (Uhrzeit, Tage oder Datum prüfen).');
+    if (task.once && task.enabled && onceAt(task) <= new Date()) throw new Error('Datum und Uhrzeit liegen in der Vergangenheit.');
     const cfg = load();
     const i = cfg.tasks.findIndex((t) => t.id === task.id);
     if (i >= 0) cfg.tasks[i] = task; else cfg.tasks.push(task);

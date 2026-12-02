@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bertfinity – führt eine tägliche Agenten-Aufgabe im Hintergrund aus.
+// Bertfinity – führt eine geplante Agenten-Aufgabe (regelmäßig oder einmalig) im Hintergrund aus.
 // Aufruf (durch launchd oder „Jetzt ausführen“): node run-task.mjs <datenordner> <aufgaben-id>
 // Schreibt einen Bericht ins Postfach und zeigt eine macOS-Mitteilung.
 import fs from 'node:fs';
@@ -13,6 +13,40 @@ const cfg = JSON.parse(fs.readFileSync(path.join(dataDir, 'tasks.json'), 'utf8')
 const task = cfg.tasks.find((t) => t.id === taskId);
 if (!task) { console.error('Aufgabe nicht gefunden:', taskId); process.exit(1); }
 if (!task.enabled && !process.env.BF_FORCE) process.exit(0);
+
+// Einmalige Aufgabe: launchd kennt kein Jahr und würde jedes Jahr wieder starten.
+// Darum nach dem geplanten Lauf abschalten und den Zeitplan entfernen.
+// „Jetzt ausführen“ (BF_FORCE) zählt nicht als der geplante Lauf.
+const plannedOnce = task.once && !process.env.BF_FORCE;
+function retireOnce() {
+  try {
+    const file = path.join(dataDir, 'tasks.json');
+    const now = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const t = now.tasks.find((x) => x.id === task.id);
+    if (t) { t.enabled = false; t.done = new Date().toISOString(); fs.writeFileSync(file, JSON.stringify(now, null, 2)); }
+  } catch { /* Bertfinity räumt beim nächsten Start auf */ }
+  const label = process.env.XPC_SERVICE_NAME || '';
+  if (/^com\.bertfinity\./.test(label)) {
+    try { fs.unlinkSync(path.join(process.env.HOME || '', 'Library', 'LaunchAgents', `${label}.plist`)); } catch { /* schon weg */ }
+  }
+}
+// Zuletzt: Eintrag bei launchd abmelden (beendet diesen Prozess, darum ganz am Ende).
+function bootoutOnce(done) {
+  const label = process.env.XPC_SERVICE_NAME || '';
+  if (!plannedOnce || !/^com\.bertfinity\./.test(label)) return done();
+  execFile('/bin/launchctl', ['bootout', `gui/${process.getuid()}/${label}`], () => done());
+}
+if (plannedOnce) {
+  const [y, m, d] = task.once.split('-').map(Number);
+  const [h, mi] = task.time.split(':').map(Number);
+  const late = Date.now() - new Date(y, m - 1, d, h, mi).getTime();
+  // Zu früh (falsches Jahr) oder mehr als 3 Tage zu spät (z. B. ein Jahr später): nicht laufen.
+  if (late < -60_000 || late > 3 * 86_400_000) {
+    if (late > 0) retireOnce();
+    bootoutOnce(() => process.exit(0));
+    await new Promise(() => {});
+  }
+}
 
 const inbox = path.join(dataDir, 'inbox');
 fs.mkdirSync(inbox, { recursive: true });
@@ -106,6 +140,7 @@ function finish(code, startError) {
   }
   if (!ok) text = `# Aufgabe fehlgeschlagen\n\n${text || err.trim() || `Exit-Code ${code}`}`;
 
+  if (plannedOnce) retireOnce(); // vor dem Postfach: Bertfinity lädt beim neuen Bericht auch die Aufgaben neu
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const id = `${stamp}_${task.agent}_${task.id}`;
   const title = (text.match(/^#\s+(.+)$/m)?.[1] || task.prompt).slice(0, 140);
@@ -122,5 +157,5 @@ function finish(code, startError) {
   execFile('/usr/bin/osascript', [
     '-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title (item 2 of argv)', '-e', 'end run',
     msg, `Bertfinity · ${label}`,
-  ], () => process.exit(ok ? 0 : 1));
+  ], () => bootoutOnce(() => process.exit(ok ? 0 : 1)));
 }

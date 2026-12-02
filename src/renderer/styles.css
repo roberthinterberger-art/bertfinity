@@ -212,6 +212,14 @@ button.agent:hover { border-color: #3a3c42; }
 .days { display: flex; gap: 4px; }
 .day { width: 34px; height: 32px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font-size: 12px; }
 .day.on { background: color-mix(in srgb, var(--accent) 18%, var(--bg)); border-color: var(--accent); color: var(--text); }
+.seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { padding: 6px 14px; background: var(--bg); color: var(--muted); font-size: 12px; border: 0; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: color-mix(in srgb, var(--accent) 18%, var(--bg)); color: var(--text); }
+.modal [hidden] { display: none !important; }
+.date-row { display: flex; align-items: center; gap: 10px; }
+.modal input[type=date] { font-family: var(--mono); color-scheme: dark; }
+.weekday { color: var(--text); font-size: 13px; }
 .dir-row { display: flex; gap: 6px; }
 .dir-row input { flex: 1; font-family: var(--mono) !important; font-size: 12px !important; }
 .modal .check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }

@@ -43,7 +43,7 @@ async function openAgentManager() {
       const active = tasksOf(a.id).filter((t) => t.enabled).length;
       if (hide && active) {
         cb.checked = true;
-        confirmBox(`${a.label} ausblenden? ${plural(active, 'tägliche Aufgabe wird', 'tägliche Aufgaben werden')} dabei pausiert. Beim Einblenden kannst du sie wieder aktivieren.`, 'Ausblenden', apply);
+        confirmBox(`${a.label} ausblenden? ${plural(active, 'geplante Aufgabe wird', 'geplante Aufgaben werden')} dabei pausiert. Beim Einblenden kannst du sie wieder aktivieren.`, 'Ausblenden', apply);
       } else apply();
     };
     box.append(row);
@@ -136,7 +136,7 @@ async function openAgentForm(id) {
   box.querySelector('[data-act=reveal]')?.addEventListener('click', () => bf.agents.reveal(a.id));
   box.querySelector('[data-act=del]')?.addEventListener('click', () => {
     const n = tasksOf(a.id).length;
-    const extra = n ? ` Seine ${plural(n, 'tägliche Aufgabe wird', 'täglichen Aufgaben werden')} mitgelöscht.` : '';
+    const extra = n ? ` Seine ${plural(n, 'geplante Aufgabe wird', 'geplanten Aufgaben werden')} mitgelöscht.` : '';
     confirmBox(`Agent „${a.label}“ wirklich löschen?${extra} Berichte im Postfach bleiben.`, 'Löschen', async () => {
       await bf.agents.remove(a.id); await afterAgentChange();
       openAgentManager();

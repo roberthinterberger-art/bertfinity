@@ -323,7 +323,7 @@ app.whenReady().then(() => {
   tasks.ready.then(({ claude, tempLocation }) => {
     if (process.env.BF_SNAPSHOT || !win || win.isDestroyed()) return;
     const note = (message, detail) => dialog.showMessageBox(win, { type: 'info', message, detail });
-    if (tempLocation) note('Bitte Bertfinity in den Ordner „Programme“ ziehen', 'Beende Bertfinity, zieh es in den Ordner „Programme“ und starte es von dort. Sonst funktionieren die täglichen Aufgaben nicht.');
+    if (tempLocation) note('Bitte Bertfinity in den Ordner „Programme“ ziehen', 'Beende Bertfinity, zieh es in den Ordner „Programme“ und starte es von dort. Sonst funktionieren die geplanten Aufgaben nicht.');
     if (!claude) note('Claude Code wurde nicht gefunden', 'Bertfinity braucht Claude Code. Installiere es, melde dich einmal im Terminal mit „claude“ an und starte Bertfinity dann neu.\n\nAnleitung: https://code.claude.com/docs');
   });
 });

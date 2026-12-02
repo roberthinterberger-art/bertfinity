@@ -44,5 +44,5 @@ Logo-Agent (Skill logo-design):
 mkdir -p ~/.claude/skills
 curl -L https://github.com/kaankiziltug/logo-design-skill/archive/HEAD.tar.gz | tar xz -C ~/.claude/skills --strip-components 2 '*/skills/logo-design'
 
-Deinstallieren: zuerst in Bertfinity alle täglichen Aufgaben löschen,
+Deinstallieren: zuerst in Bertfinity alle geplanten Aufgaben löschen,
 dann die App in den Papierkorb ziehen.
