@@ -22,6 +22,9 @@ Gut zu wissen:
   Claude-App. Fragt Claude etwas oder braucht eine Freigabe, kommt
   das Terminal von selbst nach vorn. Mit dem Schalter „Ausgabefeld“
   siehst du wieder das Terminal.
+- „Memory speichern“ (unten links): Claude hält den Stand des Gesprächs
+  fest, damit du später mit „weiter“ anknüpfen kannst. Der Projektordner
+  bekommt dabei im Finder das orange Etikett.
 - „Browser öffnen“ (unten links): Claude öffnet ein Chrome-Fenster, das es
   steuern kann. Braucht Chrome mit der Erweiterung „Claude in Chrome“.
 - „Claude Desktop“ (unten links): speichert den Stand,

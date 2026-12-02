@@ -292,9 +292,12 @@
     }),
   };
 
+  // Neben der Pixel-Figur eine Leinwand für die 3D-Figur (figures3d.js). Läuft WebGL,
+  // blendet die Klasse .fig3d die Pixel-Figur aus; sonst bleibt sie als Ersatz.
+  const fig3d = (kind) => `<canvas class="av av3d" data-fig="${kind}" aria-hidden="true"></canvas>`;
   window.avatarFor = (id, agent) => {
-    if (id.startsWith('dyn:')) return FIGURES.dynamic();
-    if (agent?.custom || !Object.hasOwn(FIGURES, id)) return FIGURES.custom(id);
-    return FIGURES[id]();
+    if (id.startsWith('dyn:')) return FIGURES.dynamic() + fig3d('dynamic');
+    if (agent?.custom || !Object.hasOwn(FIGURES, id)) return FIGURES.custom(id) + fig3d('custom');
+    return FIGURES[id]() + fig3d(id);
   };
 })();

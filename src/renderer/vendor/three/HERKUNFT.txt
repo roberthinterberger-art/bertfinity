@@ -1,0 +1,1 @@
+three.js r187 (MIT), unverändert aus dem npm-Paket; RoomEnvironment.js mit angepasstem Import.
