@@ -186,13 +186,17 @@ function beret() {
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.1, 10), mat); stem.position.y = 0.2; g.add(stem);
   return g;
 }
-function stylus() {
+function brush() {
+  // Malpinsel: Holzstiel, Metallzwinge, Borsten mit lila Farbe an der Spitze.
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.62, 16), new THREE.MeshPhysicalMaterial({ color: 0xf2f2f5, roughness: 0.3, clearcoat: 0.8 }));
-  g.add(body);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.05, 16), metal(0xb8bcc8, 0.3)); band.position.y = -0.22; g.add(band);
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 16), new THREE.MeshStandardMaterial({ color: 0x4a4d57, roughness: 0.5 }));
-  tip.position.y = -0.37; tip.rotation.z = Math.PI; g.add(tip);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.045, 0.5, 16), new THREE.MeshPhysicalMaterial({ color: 0xb5713a, roughness: 0.4, clearcoat: 0.7 }));
+  handle.position.y = 0.08; g.add(handle);
+  const end = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 8), handle.material); end.position.y = 0.33; g.add(end);
+  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.13, 16), metal(0xc8ccd4, 0.25)); ferrule.position.y = -0.235; g.add(ferrule);
+  const bristles = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe8d8b8, roughness: 0.9 }));
+  bristles.scale.set(0.9, 1.9, 0.9); bristles.position.y = -0.37; g.add(bristles);
+  const paint = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), new THREE.MeshPhysicalMaterial({ color: 0xff5fa8, roughness: 0.25, clearcoat: 1 }));
+  paint.scale.set(1, 1.5, 1); paint.position.y = -0.44; g.add(paint);
   return g;
 }
 function codeGlyph() {
@@ -235,9 +239,9 @@ function pencil() {
 }
 function magnifier() {
   const g = new THREE.Group();
-  const rimMat = metal(0x9aa3b2, 0.3);
+  const rimMat = metal(0xd6dbe4, 0.22);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 12, 40), rimMat); g.add(rim);
-  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.235, 32), new THREE.MeshPhysicalMaterial({ color: 0xcfefff, transparent: true, opacity: 0.35, roughness: 0.05, clearcoat: 1, depthWrite: false }));
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.235, 32), new THREE.MeshBasicMaterial({ color: 0xbfefff, transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false }));
   g.add(glass);
   const shine = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.014, 6, 20, 1.1), glow(0xffffff, 0.7)); shine.rotation.z = 1.9; shine.position.z = 0.01; g.add(shine);
   const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.28, 4, 12), new THREE.MeshPhysicalMaterial({ color: 0x3b3f4a, roughness: 0.4, clearcoat: 0.5 }));
@@ -295,7 +299,7 @@ const SPECS = {
     color: 0x9466d6, sheen: 0xe0c8ff, cheek: 0xff7aa8, face: { eyes: 'wink', mouth: 'smile' }, arms: [2.3, 0.55],
     props(P) {
       const b = beret(); b.position.set(-0.22, 0.86, 0.02); b.rotation.set(0.15, 0, 0.42); P.body.add(b);
-      P.pen = stylus(); P.pen.position.set(-0.08, 0.12, 0.16); P.pen.rotation.set(0.3, 0, 0.3); P.arms[1].fist.add(P.pen);
+      P.pen = brush(); P.pen.scale.setScalar(1.25); P.pen.position.set(-0.04, 0.3, 0.16); P.pen.rotation.set(0.3, 0, Math.PI + 0.35); P.arms[1].fist.add(P.pen);
       P.lines = motionLines(P.fig, 0xc9a8ff, 0.75, 1.05);
     },
     anim(P, t, st) {
@@ -321,13 +325,13 @@ const SPECS = {
   seo: {
     color: 0x45ad5b, sheen: 0xc8ffd0, cheek: 0xff8a7a, face: { eyes: 'dot', mouth: 'smile' }, arms: [2.3, 0.2],
     props(P) {
-      P.globe = globe(); P.globe.scale.setScalar(0.8); P.globe.position.set(-0.08, 0.42, 0); P.arms[1].fist.add(P.globe);
+      P.globe = globe(); P.globe.scale.setScalar(1.05); P.globe.position.set(-0.32, 0.42, 0); P.arms[1].fist.add(P.globe);
     },
     anim(P, t, st) {
       const work = st === 'work';
       P.globe.userData.spin.rotation.y = t * (work ? 3 : 0.8);
       P.globe.position.y = 0.42 + Math.sin(t * 2) * 0.04;
-      P.globe.scale.setScalar(0.8 * (work ? 1 + 0.06 * Math.sin(t * 9) : 1));
+      P.globe.scale.setScalar(1.05 * (work ? 1 + 0.06 * Math.sin(t * 9) : 1));
     },
   },
   redaktion: {
@@ -344,10 +348,10 @@ const SPECS = {
     },
   },
   research: {
-    color: 0x45bfc6, sheen: 0xc8ffff, cheek: 0xff8a8a, face: { eyes: 'dot', mouth: 'smile' }, arms: [2.0, 0.3],
+    color: 0x45bfc6, sheen: 0xc8ffff, cheek: 0xff8a8a, face: { eyes: 'dot', mouth: 'smile' }, arms: [2.0, 0.2],
     props(P) {
-      P.lens = magnifier(); P.lens.scale.setScalar(0.85); P.lens.position.set(-0.05, 0.5, 0.15); P.lens.rotation.set(0, -0.35, -0.2); P.arms[1].fist.add(P.lens);
-      P.lines = motionLines(P.fig, 0x9ff3ff, 0.55, 1.3);
+      P.lens = magnifier(); P.lens.scale.setScalar(1.3); P.lens.position.set(-0.22, 0.5, 0.3); P.lens.rotation.set(0, -0.3, 0.1); P.arms[1].fist.add(P.lens);
+      P.lines = motionLines(P.fig, 0x9ff3ff, -0.05, 1.3, -1);
     },
     anim(P, t, st) {
       const work = st === 'work';
@@ -359,13 +363,13 @@ const SPECS = {
     color: 0xe0583f, sheen: 0xffc8b8, cheek: 0xff4a4a, face: { eyes: 'happy', mouth: 'open' }, arms: [0.9, 1.75],
     props(P) {
       P.arms[0].fist.add(thumb(P.mat));
-      P.badge = checkBadge(); P.badge.scale.setScalar(0.85); P.badge.position.set(0.62, -0.3, 0.78); P.badge.rotation.set(0, 0.35, -0.12); P.body.add(P.badge);
+      P.badge = checkBadge(); P.badge.scale.setScalar(1.1); P.badge.position.set(0.58, -0.3, 0.8); P.badge.rotation.set(0, 0.35, -0.12); P.body.add(P.badge);
       P.lines = motionLines(P.fig, 0xffd166, 0.45, 1.2);
     },
     anim(P, t, st) {
       const work = st === 'work';
       P.arms[0].pivot.rotation.z = -(work ? 0.1 + Math.sin(t * 10) * 0.15 : Math.sin(t * 1.6) * 0.06);
-      P.badge.scale.setScalar(0.85 * (work ? 1 + 0.12 * Math.max(0, Math.sin(t * 8)) : 1));
+      P.badge.scale.setScalar(1.1 * (work ? 1 + 0.12 * Math.max(0, Math.sin(t * 8)) : 1));
       P.lines.visible = st !== 'wait';
     },
   },
