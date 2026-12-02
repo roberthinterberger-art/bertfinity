@@ -544,11 +544,13 @@ window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) dz.classList
 window.addEventListener('drop', async (e) => {
   e.preventDefault();
   dz.classList.remove('hover');
-  const file = e.dataTransfer.files[0];
-  if (!file) return;
-  const p = bf.pathForFile(file);
-  if (await bf.fs.isDir(p)) openProject(p);
-  else paste(`'${p.replace(/'/g, `'\\''`)}' `); // Datei: Pfad einfügen wie im Terminal
+  const paths = [...e.dataTransfer.files].map((f) => bf.pathForFile(f)).filter(Boolean);
+  if (!paths.length) return;
+  // Ordner auf der Projekt-Zone (oder solange kein Tab offen ist) öffnet ein Projekt.
+  // Überall sonst, z. B. im Eingabefeld, werden alle Dateien und Ordner als Pfade eingefügt.
+  const onZone = dz.contains(e.target) || !active?.ptyId;
+  if (onZone && await bf.fs.isDir(paths[0])) return openProject(paths[0]);
+  paste(paths.map((p) => `'${p.replace(/'/g, `'\\''`)}'`).join(' ') + ' '); // wie im Terminal
 });
 
 // ---------- Skills ----------
