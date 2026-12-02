@@ -185,7 +185,8 @@ Kurz und auf einem Bildschirm lesbar halten. Antworte auf Deutsch.
 
   function changed() {
     sync();
-    for (const fn of listeners) { try { fn(); } catch (e) { console.error(e); } }
+    // Listener dürfen async sein: auch abgelehnte Promises abfangen.
+    for (const fn of listeners) { try { Promise.resolve(fn()).catch((e) => console.error(e)); } catch (e) { console.error(e); } }
     return state();
   }
 

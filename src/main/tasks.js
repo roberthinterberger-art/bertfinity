@@ -18,12 +18,20 @@ function setupTasks({ ipcMain, dataDir, pluginDir, team, runnerPath, send, label
   fs.mkdirSync(inbox, { recursive: true });
   fs.mkdirSync(logDir, { recursive: true });
 
+  // Fehlt die Datei, gibt es noch keine Aufgaben. Ist sie unlesbar, Fehler werfen –
+  // sonst würde das nächste Speichern alle Aufgaben mit einer leeren Liste überschreiben.
   function load() {
-    try {
-      const cfg = JSON.parse(fs.readFileSync(tasksFile, 'utf8'));
-      cfg.tasks = (cfg.tasks || []).filter(validTask);
-      return cfg;
-    } catch { return { tasks: [] }; }
+    let text;
+    try { text = fs.readFileSync(tasksFile, 'utf8'); } catch (e) {
+      if (e.code === 'ENOENT') return { tasks: [] };
+      throw new Error(`Die Aufgabenliste (tasks.json) ließ sich nicht lesen: ${e.message}`);
+    }
+    let cfg;
+    try { cfg = JSON.parse(text); } catch {
+      throw new Error(`Die Aufgabenliste ist beschädigt und wurde nicht verändert: ${tasksFile}`);
+    }
+    cfg.tasks = (Array.isArray(cfg.tasks) ? cfg.tasks : []).filter(validTask);
+    return cfg;
   }
   function save(cfg) {
     cfg.pluginDir = pluginDir;
@@ -31,7 +39,10 @@ function setupTasks({ ipcMain, dataDir, pluginDir, team, runnerPath, send, label
     // Für den Läufer: welche Agenten es gibt (Leitung verteilt nur an sichtbare).
     cfg.agents = team.active().map(({ id, type, label, description }) => ({ id, type, label, description }));
     if (shellEnv.ok) Object.assign(cfg, { claudePath: shellEnv.claude, path: shellEnv.path });
-    fs.writeFileSync(tasksFile, JSON.stringify(cfg, null, 2));
+    // Atomar: erst eine temporäre Datei, dann umbenennen. So liest der Läufer nie eine halbe Datei.
+    const tmp = `${tasksFile}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2));
+    fs.renameSync(tmp, tasksFile);
   }
 
   // Läufer startet mit dem Node, das in der App steckt; nur claude muss installiert sein.
@@ -44,7 +55,8 @@ function setupTasks({ ipcMain, dataDir, pluginDir, team, runnerPath, send, label
 
   // Pfad von claude aus der Login-Shell holen – launchd kennt kein PATH.
   // Nur gültige Werte übernehmen; sonst übliche Orte, sonst zuletzt gespeichert.
-  const saved = load();
+  let saved = { tasks: [] };
+  try { saved = load(); } catch (e) { console.error(e.message); }
   let shellEnv = { ok: false, claude: saved.claudePath, path: saved.path || process.env.PATH };
   const shellReady = new Promise((resolve) => {
     // whence (zsh) bzw. type -P (bash) finden die Datei auch hinter Alias oder Funktion.
@@ -253,8 +265,15 @@ ${intervals}
   // Verschieben nach /Programme) und Reste pausierter oder gelöschter Aufgaben entfernen.
   (async () => {
     await shellReady;
-    const cfg = load();
-    if (shellEnv.ok) save(cfg);
+    let cfg;
+    try { cfg = load(); } catch (e) { console.error(e.message); return; } // kaputte Datei: nichts anfassen
+    // Einmalige Aufgaben, deren Termin mehr als 3 Tage vorbei ist, ohne dass sie liefen
+    // (Mac war aus): als verpasst markieren. Der Läufer würde sie ohnehin nicht mehr starten.
+    const missed = cfg.tasks.filter((t) => t.enabled && t.once && Date.now() - onceAt(t).getTime() > 3 * 86_400_000);
+    for (const t of missed) { t.enabled = false; t.missed = true; }
+    if (shellEnv.ok || missed.length) save(cfg);
+    for (const t of missed) await unschedule(t.id);
+    if (missed.length) send('tasks:changed');
     const known = new Set(cfg.tasks.filter((t) => t.enabled).map((t) => t.id));
     for (const task of cfg.tasks.filter((x) => x.enabled)) {
       let current = '';

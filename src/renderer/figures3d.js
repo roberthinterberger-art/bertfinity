@@ -430,7 +430,24 @@ function buildFigure(kind, colorOverride, accent) {
 // ---------- Zeichnen ----------
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
 camera.position.set(0, 0.3, 5.2); camera.lookAt(0, 0.22, 0);
-const figs = new WeakMap();
+const figs = new Map();
+// Figuren entfernter Schilder freigeben (Geometrie, Materialien, Texturen liegen sonst weiter im Grafikspeicher).
+const SHARED = new Set([INK, WHITE]);
+function disposeFigure(f) {
+  f.scene.traverse((o) => {
+    o.geometry?.dispose();
+    for (const m of [].concat(o.material || [])) {
+      if (SHARED.has(m)) continue;
+      m.map?.dispose(); m.dispose();
+    }
+  });
+}
+let lastSweep = 0;
+function sweep(now) {
+  if (now - lastSweep < 2000) return;
+  lastSweep = now;
+  for (const [cv, f] of figs) if (!cv.isConnected) { disposeFigure(f); figs.delete(cv); }
+}
 const cssColor = (el, name, fallback) => {
   const v = getComputedStyle(el).getPropertyValue(name).trim();
   if (!v) return fallback;
@@ -459,6 +476,7 @@ function frame(now) {
   if (dpr !== dprNow) { dprNow = dpr; renderer.setPixelRatio(dpr); renderer.setSize(SIZE, SIZE, false); }
   const px = Math.round(SIZE * dpr);
   const t = reduce.matches ? 0 : now / 1000;
+  sweep(now);
   for (const cv of document.querySelectorAll('canvas.av3d')) {
     if (!cv.isConnected || cv.offsetParent === null) continue;
     if (cv.width !== px) { cv.width = cv.height = px; }

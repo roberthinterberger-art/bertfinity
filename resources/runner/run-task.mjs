@@ -23,7 +23,13 @@ function retireOnce() {
     const file = path.join(dataDir, 'tasks.json');
     const now = JSON.parse(fs.readFileSync(file, 'utf8'));
     const t = now.tasks.find((x) => x.id === task.id);
-    if (t) { t.enabled = false; t.done = new Date().toISOString(); fs.writeFileSync(file, JSON.stringify(now, null, 2)); }
+    if (t) {
+      t.enabled = false; t.done = new Date().toISOString();
+      // Atomar: erst temporäre Datei, dann umbenennen (Bertfinity liest sonst evtl. eine halbe Datei).
+      const tmp = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(now, null, 2));
+      fs.renameSync(tmp, file);
+    }
   } catch { /* Bertfinity räumt beim nächsten Start auf */ }
   const label = process.env.XPC_SERVICE_NAME || '';
   if (/^com\.bertfinity\./.test(label)) {
@@ -40,9 +46,12 @@ if (plannedOnce) {
   const [y, m, d] = task.once.split('-').map(Number);
   const [h, mi] = task.time.split(':').map(Number);
   const late = Date.now() - new Date(y, m - 1, d, h, mi).getTime();
-  // Zu früh (falsches Jahr) oder mehr als 3 Tage zu spät (z. B. ein Jahr später): nicht laufen.
-  if (late < -60_000 || late > 3 * 86_400_000) {
-    if (late > 0) retireOnce();
+  // Zu früh (Termin liegt in einem späteren Jahr): nicht laufen, aber angemeldet bleiben –
+  // launchd startet im richtigen Jahr wieder.
+  if (late < -60_000) process.exit(0);
+  // Mehr als 3 Tage zu spät (z. B. ein Jahr später): nicht laufen und abmelden.
+  if (late > 3 * 86_400_000) {
+    retireOnce();
     bootoutOnce(() => process.exit(0));
     await new Promise(() => {});
   }

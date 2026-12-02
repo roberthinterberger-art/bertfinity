@@ -31,7 +31,8 @@ const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,
 const fmtDate = (iso) => new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 async function loadWork() {
-  [tasks, inbox] = await Promise.all([bf.tasks.list(), bf.inbox.list()]);
+  // Ist tasks.json unlesbar, alte Liste behalten; das Postfach lädt trotzdem.
+  [tasks, inbox] = await Promise.all([bf.tasks.list().catch((e) => { console.error(e); return tasks || []; }), bf.inbox.list()]);
   refreshMailBadges();
   if (openPopover) renderPopover(openPopover);
 }
@@ -72,7 +73,7 @@ function renderAgentWork(cfg) {
     const info = el('button', 'pt-info');
     info.title = 'Bearbeiten';
     info.append(
-      el('span', 'pt-when', `${t.time} · ${t.once ? onceText(t.once) : daysText(t.days)}${t.done ? ' · erledigt' : t.enabled ? '' : ' · pausiert'}`),
+      el('span', 'pt-when', `${t.time} · ${t.once ? onceText(t.once) : daysText(t.days)}${t.done ? ' · erledigt' : t.missed ? ' · verpasst' : t.enabled ? '' : ' · pausiert'}`),
       el('span', 'pt-prompt', t.prompt),
       el('span', 'pt-dir', shortPath(t.cwd)),
     );
@@ -167,7 +168,6 @@ function openTaskForm(cfg, task) {
   box.enabled.checked = t.enabled;
   box.allowWrite.checked = !!t.allowWrite;
   box.once.value = t.once || isoDay(soon);
-  box.once.min = isoDay(new Date());
   // Regelmäßig (Wochentage) oder einmalig (Datum mit Wochentag).
   let once = !!t.once;
   const weekday = box.querySelector('.weekday');
@@ -180,8 +180,8 @@ function openTaskForm(cfg, task) {
   };
   for (const b of box.querySelectorAll('[data-rep]')) b.onclick = () => { once = b.dataset.rep === 'once'; syncRep(); };
   syncRep(); syncDate();
-  // Eine erledigte einmalige Aufgabe wird beim Speichern mit neuem Termin wieder aktiv.
-  if (t.done) box.enabled.checked = true;
+  // Eine erledigte oder verpasste einmalige Aufgabe wird beim Speichern mit neuem Termin wieder aktiv.
+  if (t.done || t.missed) box.enabled.checked = true;
 
   const sel = new Set(t.days?.length ? t.days : DAYS.map(([, n]) => n));
   const daysBox = box.querySelector('.days');
