@@ -609,6 +609,8 @@ const MEMORY_PROMPT = 'Speichere bitte den aktuellen Stand dieser Sitzung in dei
   + 'welche Entscheidungen ich getroffen habe, was noch offen ist und was der nächste Schritt wäre – '
   + 'so, dass du in einer neuen Sitzung (auch im normalen Terminal) mit „weiter“ direkt anknüpfen kannst.';
 $('#memoryBtn').onclick = async () => {
+  // Oranges Finder-Etikett: zeigt, welche Ordner mit Bertfinity bearbeitet wurden.
+  if (active?.project) bf.fs.tagOrange(active.project);
   await pasteToClaude(MEMORY_PROMPT, true);
   setTimeout(() => { if (active?.ptyId) bf.pty.write(active.ptyId, '\r'); }, 300); // gleich absenden
 };

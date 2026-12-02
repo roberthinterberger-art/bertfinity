@@ -205,6 +205,8 @@ ipcMain.handle('fs:isDir', (_e, p) => {
   try { return fs.statSync(p).isDirectory(); } catch { return false; }
 });
 
+ipcMain.handle('fs:tagOrange', (_e, dir) => require('./fintag').tagOrange(dir));
+
 ipcMain.handle('fs:list', (_e, dir) => {
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) return [];
   try {
