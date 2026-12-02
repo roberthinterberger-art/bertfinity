@@ -277,7 +277,7 @@ const SPECS = {
   claude: {
     color: 0xf0a21a, sheen: 0xffd27a, cheek: 0xff7a5a, face: { eyes: 'happy', mouth: 'open' }, arms: [0.55, 0.55],
     props(P) {
-      P.crown = crown(); P.crown.position.set(0, 1.03, 0); P.crown.rotation.z = 0.12; P.fig.add(P.crown);
+      P.crown = crown(); P.crown.rotation.order = 'ZYX'; P.crown.position.set(0, 1.03, 0); P.crown.rotation.z = 0.12; P.fig.add(P.crown);
       const geo = sparkleShape(), mat = glow(0xffe08a);
       P.sparkles = [[-1.05, 0.95, 0.9], [1.05, 0.8, 0.7], [0.8, 1.35, 0.45]].map(([x, y, s], i) => {
         const m = new THREE.Mesh(geo, mat); m.position.set(x, y, 0.3); m.userData = { s, ph: i * 1.7 }; P.fig.add(m); return m;
@@ -286,12 +286,12 @@ const SPECS = {
     anim(P, t, st) {
       const work = st === 'work';
       for (const a of P.arms) a.pivot.rotation.z = a.s * (work ? 0.15 + Math.sin(t * 12 + a.s) * 0.3 : st === 'wait' ? -0.5 : Math.sin(t * 2 + a.s) * 0.12);
-      P.crown.position.y = 1.03 + Math.sin(t * 1.6) * 0.04 + P.hop * 0.3;
-      P.crown.rotation.y = t * (work ? 1.2 : 0.35);
+      P.crown.position.y = 1.03 + Math.sin(t * 2) * 0.04 + P.hop * 0.3;
+      P.crown.rotation.y = t * (work ? 1.2 : 0.4);   // 5 Zacken: Vielfache von 0.2 schließen die Schleife
       P.crown.rotation.z = st === 'wait' ? Math.sin(t * 14) * 0.12 : 0.12;
       for (const m of P.sparkles) {
         const k = 0.5 + 0.5 * Math.sin(t * 3 + m.userData.ph);
-        m.scale.setScalar(m.userData.s * (0.4 + 0.8 * k) * (work ? 1.3 : 1)); m.rotation.z = t * 0.6;
+        m.scale.setScalar(m.userData.s * (0.4 + 0.8 * k) * (work ? 1.3 : 1)); m.rotation.z = t * 0.5;
       }
     },
   },
@@ -304,7 +304,7 @@ const SPECS = {
     },
     anim(P, t, st) {
       const r = P.arms[1];
-      r.pivot.rotation.z = st === 'work' ? Math.sin(t * 14) * 0.12 : Math.sin(t * 1.5) * 0.05;
+      r.pivot.rotation.z = st === 'work' ? Math.sin(t * 14) * 0.12 : Math.sin(t) * 0.05;
       P.pen.rotation.x = 0.3 + (st === 'work' ? Math.sin(t * 20) * 0.15 : 0);
       P.lines.visible = st !== 'wait';
       P.lines.scale.setScalar(st === 'work' ? 0.9 + 0.2 * Math.sin(t * 10) : 1);
@@ -329,7 +329,7 @@ const SPECS = {
     },
     anim(P, t, st) {
       const work = st === 'work';
-      P.globe.userData.spin.rotation.y = t * (work ? 3 : 0.8);
+      P.globe.userData.spin.rotation.y = t * (work ? 3 : 5 / 6);   // Längenkreise alle 60°: Vielfache von 1/6
       P.globe.position.y = 0.42 + Math.sin(t * 2) * 0.04;
       P.globe.scale.setScalar(1.05 * (work ? 1 + 0.06 * Math.sin(t * 9) : 1));
     },
@@ -342,7 +342,7 @@ const SPECS = {
     },
     anim(P, t, st) {
       const work = st === 'work';
-      P.arms[1].pivot.rotation.z = work ? Math.sin(t * 15) * 0.15 : Math.sin(t * 1.4) * 0.05;
+      P.arms[1].pivot.rotation.z = work ? Math.sin(t * 15) * 0.15 : Math.sin(t) * 0.05;
       P.pencil.rotation.z = -0.2 + (work ? Math.sin(t * 22) * 0.2 : 0);
       P.lines.visible = st !== 'wait';
     },
@@ -355,7 +355,7 @@ const SPECS = {
     },
     anim(P, t, st) {
       const work = st === 'work';
-      P.arms[1].pivot.rotation.z = work ? Math.sin(t * 4) * 0.3 : Math.sin(t * 1.2) * 0.06;
+      P.arms[1].pivot.rotation.z = work ? Math.sin(t * 4) * 0.3 : Math.sin(t) * 0.06;
       P.lines.visible = st !== 'wait';
     },
   },
@@ -368,7 +368,7 @@ const SPECS = {
     },
     anim(P, t, st) {
       const work = st === 'work';
-      P.arms[0].pivot.rotation.z = -(work ? 0.1 + Math.sin(t * 10) * 0.15 : Math.sin(t * 1.6) * 0.06);
+      P.arms[0].pivot.rotation.z = -(work ? 0.1 + Math.sin(t * 10) * 0.15 : Math.sin(t * 2) * 0.06);
       P.badge.scale.setScalar(1.1 * (work ? 1 + 0.12 * Math.max(0, Math.sin(t * 8)) : 1));
       P.lines.visible = st !== 'wait';
     },
@@ -407,18 +407,18 @@ function buildFigure(kind, colorOverride, accent) {
   function update(time, st) {
     const t = time + phase;
     const work = st === 'work', wait = st === 'wait';
-    const breath = Math.sin(t * 2 * (work ? 2.2 : 1));
+    const breath = Math.sin(t * (work ? 4 : 2));
     P.hop = work ? Math.max(0, Math.sin(t * 6)) * 0.16 : 0;
     const squash = work ? (P.hop < 0.02 ? 0.06 : -0.03) : 0;
     body.scale.set(1 + 0.02 * breath + squash, 1 - 0.025 * breath - squash, 1 + 0.02 * breath + squash);
     fig.position.y = P.hop;
-    fig.rotation.z = wait ? 0 : Math.sin(t * 0.9) * 0.05;
-    fig.rotation.y = -0.18 + (wait ? 0 : Math.sin(t * 0.5) * 0.15);
+    fig.rotation.z = wait ? 0 : Math.sin(t) * 0.05;
+    fig.rotation.y = -0.18 + (wait ? 0 : Math.sin(t) * 0.12);
     fig.rotation.x = wait ? -0.08 : 0;
     // Blinzeln alle paar Sekunden (nur offene Augen).
-    const b = (t % 4.3) < 0.12 ? 0.15 : 1;
+    const b = (t % Math.PI) < 0.12 ? 0.15 : 1;
     for (const e of blinkers) e.scale.y = b;
-    if (!spec.anim) for (const a of arms) a.pivot.rotation.z = a.s * (work ? Math.sin(t * 12 + a.s) * 0.2 : Math.sin(t * 1.5 + a.s) * 0.05);
+    if (!spec.anim) for (const a of arms) a.pivot.rotation.z = a.s * (work ? Math.sin(t * 12 + a.s) * 0.2 : Math.sin(t + a.s) * 0.05);
     spec.anim?.(P, t, st);
     alert.visible = wait;
     if (wait) { alert.position.y = 1.15 + Math.abs(Math.sin(t * 5)) * 0.1; alert.rotation.z = -0.2; }
@@ -428,10 +428,18 @@ function buildFigure(kind, colorOverride, accent) {
 }
 
 // ---------- Zeichnen ----------
+// Alle Bewegungen wiederholen sich exakt nach LOOP Sekunden (nur ganzzahlige Frequenzen).
+// Jede Figur wird darum je Zustand nur einen Durchgang lang echt gerechnet; die Bilder
+// landen in einem Bildbogen und werden danach nur noch abgespielt (fast keine Rechenlast).
+const LOOP = Math.PI * 2;
+const FRAMES = 150;                     // ≈ 24 Bilder pro Sekunde
+const COLS = 15;
+const KEEP_MS = 60000;                  // Bildbögen für arbeitet/wartet: freigeben, wenn so lange unbenutzt
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
 camera.position.set(0, 0.3, 5.2); camera.lookAt(0, 0.22, 0);
-const figs = new Map();
-// Figuren entfernter Schilder freigeben (Geometrie, Materialien, Texturen liegen sonst weiter im Grafikspeicher).
+const figs = new Map();                 // Schlüssel „Art|Farbe“ → Figur samt Bildbögen
+
+// Geometrie, Materialien und Texturen einer Figur aus dem Grafikspeicher freigeben.
 const SHARED = new Set([INK, WHITE]);
 function disposeFigure(f) {
   f.scene.traverse((o) => {
@@ -441,12 +449,7 @@ function disposeFigure(f) {
       m.map?.dispose(); m.dispose();
     }
   });
-}
-let lastSweep = 0;
-function sweep(now) {
-  if (now - lastSweep < 2000) return;
-  lastSweep = now;
-  for (const [cv, f] of figs) if (!cv.isConnected) { disposeFigure(f); figs.delete(cv); }
+  for (const sh of Object.values(f.sheets)) sh.canvas.width = 0;
 }
 const cssColor = (el, name, fallback) => {
   const v = getComputedStyle(el).getPropertyValue(name).trim();
@@ -454,41 +457,84 @@ const cssColor = (el, name, fallback) => {
   const probe = document.createElement('canvas').getContext('2d'); probe.fillStyle = v; return new THREE.Color(probe.fillStyle);
 };
 
-function figureFor(cv) {
-  let f = figs.get(cv);
-  if (f) return f;
+// Schlüssel einmal je Leinwand bestimmen (Farbe eigener Agenten steckt darin).
+function keyFor(cv) {
+  if (cv._figKey) return cv._figKey;
   const kind = cv.dataset.fig;
   const chip = cv.closest('.agent') || cv;
   const color = kind === 'custom' ? cssColor(chip, '--agent-color', null) : null;
+  cv._figColor = color;
+  return (cv._figKey = `${kind}|${color ? color.getHexString() : ''}`);
+}
+function figureFor(cv) {
+  const key = keyFor(cv);
+  let f = figs.get(key);
+  if (f) return f;
   const accent = cssColor(document.documentElement, '--accent', new THREE.Color(0xffb347));
-  f = buildFigure(kind, color, accent);
-  figs.set(cv, f);
+  f = { ...buildFigure(cv.dataset.fig, cv._figColor, accent), sheets: {} };
+  figs.set(key, f);
   return f;
+}
+
+let lastSweep = 0;
+function sweep(now, used) {
+  if (now - lastSweep < 2000) return;
+  lastSweep = now;
+  for (const [key, f] of figs) {
+    if (!used.has(key)) { disposeFigure(f); figs.delete(key); continue; }
+    for (const st of ['work', 'wait']) {
+      const sh = f.sheets[st];
+      if (sh && now - sh.used > KEEP_MS) { sh.canvas.width = 0; delete f.sheets[st]; }
+    }
+  }
+}
+
+// Bildbogen einer Figur für einen Zustand: FRAMES Felder à px×px, gefüllt nach Bedarf.
+function sheetFor(f, st, px) {
+  let sh = f.sheets[st];
+  if (sh && sh.px === px) return sh;
+  if (sh) sh.canvas.width = 0;
+  const canvas = document.createElement('canvas');
+  canvas.width = COLS * px; canvas.height = Math.ceil(FRAMES / COLS) * px;
+  sh = f.sheets[st] = { canvas, ctx: canvas.getContext('2d'), px, done: new Uint8Array(FRAMES), used: 0 };
+  return sh;
 }
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let last = 0, dprNow = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (now - last < 1000 / FPS - 2) return;
+  if (now - last < 1000 * LOOP / FRAMES - 2) return;
   last = now;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   if (dpr !== dprNow) { dprNow = dpr; renderer.setPixelRatio(dpr); renderer.setSize(SIZE, SIZE, false); }
   const px = Math.round(SIZE * dpr);
-  const t = reduce.matches ? 0 : now / 1000;
-  sweep(now);
+  const i = reduce.matches ? 0 : Math.floor(((now / 1000) % LOOP) / LOOP * FRAMES) % FRAMES;
+  const used = new Set();
   for (const cv of document.querySelectorAll('canvas.av3d')) {
-    if (!cv.isConnected || cv.offsetParent === null) continue;
+    if (!cv.isConnected) continue;
+    used.add(keyFor(cv));
+    if (cv.offsetParent === null) continue;
     if (cv.width !== px) { cv.width = cv.height = px; }
     const chip = cv.closest('.agent');
     const st = chip?.classList.contains('waiting') ? 'wait' : chip?.classList.contains('active') ? 'work' : 'idle';
     const f = figureFor(cv);
-    f.update(t, st);
-    renderer.render(f.scene, camera);
+    const sh = sheetFor(f, st, px);
+    sh.used = now;
+    const sx = (i % COLS) * px, sy = Math.floor(i / COLS) * px;
+    if (!sh.done[i]) {
+      // Bild i noch nicht da: genau zum Zeitpunkt i einmal rechnen und ablegen.
+      f.update((i / FRAMES) * LOOP, st);
+      renderer.render(f.scene, camera);
+      sh.ctx.clearRect(sx, sy, px, px);
+      sh.ctx.drawImage(renderer.domElement, 0, 0, px, px, sx, sy, px, px);
+      sh.done[i] = 1;
+    }
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, px, px);
-    ctx.drawImage(renderer.domElement, 0, 0, px, px);
+    ctx.drawImage(sh.canvas, sx, sy, px, px, 0, 0, px, px);
   }
+  sweep(now, used);
 }
 
 if (renderer) {
