@@ -11,7 +11,8 @@
     "postinstall": "electron-rebuild -f -w node-pty",
     "dist": "electron-builder --mac --dir",
     "dmg": "electron-builder --mac dmg --arm64 -c.directories.output=dist-neu",
-    "icon": "electron tools/render-icon.js"
+    "icon": "electron tools/render-icon.js",
+    "figures": "electron tools/render-figures.js"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",

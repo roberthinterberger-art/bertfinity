@@ -1,6 +1,7 @@
 // Bertfinity – Agenten verwalten: eingebaute ein-/ausblenden, eigene anlegen, bearbeiten, löschen.
 // Nutzt aus work.js: el, showModal, closeModal, confirmBox, tasks, loadWork; aus renderer.js: loadAgents.
-const COLOR_NAMES = { '': 'Standard', red: 'Rot', blue: 'Blau', green: 'Grün', yellow: 'Gelb', purple: 'Lila', orange: 'Orange', pink: 'Pink', cyan: 'Türkis' };
+const COLOR_NAMES = { '': 'Standard', red: 'Rot', blue: 'Blau', green: 'Grün', yellow: 'Gelb', purple: 'Lila', orange: 'Orange', pink: 'Pink', cyan: 'Türkis',
+  indigo: 'Indigo', lime: 'Hellgrün', brown: 'Braun', teal: 'Petrol', magenta: 'Magenta', navy: 'Marineblau', silver: 'Silber', graphite: 'Graphit' };
 const MODEL_NAMES = { '': 'Wie Claude', sonnet: 'Sonnet', opus: 'Opus', haiku: 'Haiku (schnell, günstig)' };
 const TOOL_NAMES = {
   read: 'Nur lesen und recherchieren',
@@ -26,6 +27,19 @@ async function openAgentManager() {
   const st = await bf.agents.list();
   const box = el('div', 'modal manage');
   box.append(el('h2', '', 'Agenten verwalten'));
+
+  // Figuren-Stil: 3D-Knetfiguren oder die flachen Pixel-Figuren (gilt sofort, wird gemerkt).
+  box.append(el('div', 'manage-section', 'Figuren'));
+  const style = el('label', 'manage-row');
+  const sw = el('input');
+  sw.type = 'checkbox';
+  sw.setAttribute('role', 'switch');
+  sw.checked = window.figureMode?.() !== 'pixel';
+  const swText = el('span', 'mr-text');
+  swText.append(el('span', 'mr-name', '3D-Figuren'), el('span', 'mr-desc', 'Aus: flache Pixel-Figuren'));
+  style.append(sw, swText);
+  sw.onchange = () => window.setFigureMode?.(sw.checked ? '3d' : 'pixel');
+  box.append(style);
 
   box.append(el('div', 'manage-section', 'Eingebaut'));
   for (const a of st.builtin) {

@@ -3,21 +3,17 @@
 // Requisit zeigen den Beruf: Leitung Krone + Funkeln, Design Baskenmütze + Stift (zwinkert),
 // Code </> auf dem Bauch, SEO Hologramm-Globus, Redaktion Bleistift, Research Lupe,
 // QA Daumen hoch + Häkchen-Schild. Eigene Agenten: Körper in ihrer Farbe, dynamische: grau.
-// Ein einziger WebGL-Renderer zeichnet reihum jede Figur und kopiert das Bild in das
-// <canvas class="av3d"> des Schilds (avatars.js legt es an). Zustand kommt aus den
-// Klassen des Schilds: .active = arbeitet (hüpft), .waiting = wartet (still, „!“).
-// Klappt WebGL nicht, bleiben die Pixel-Figuren aus avatars.js sichtbar.
+// Nur Werkzeug: wird beim Bauen von tools/render-figures.js benutzt, nicht in der App.
+// Zustände: idle = ruhig, work = arbeitet (hüpft), wait = wartet (still, „!“).
 import * as THREE from './vendor/three/three.module.js';
 import { RoomEnvironment } from './vendor/three/RoomEnvironment.js';
 
-const SIZE = 52;                        // CSS-Pixel der Figur auf dem Schild
-const FPS = 30;
 const A = 0.95, B = 0.93, C = 0.88;     // Halbachsen des Körpers
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 let renderer, envMap;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.setClearColor(0x000000, 0);
@@ -377,7 +373,7 @@ const SPECS = {
   dynamic: { color: 0x8a8780, cheek: 0xff9a9a, face: { eyes: 'dot', mouth: 'small' }, arms: [2.3, 2.3] },
 };
 
-function buildFigure(kind, colorOverride, accent) {
+function buildFigure(kind, colorOverride, accent, phase = 0) {
   const spec = SPECS[kind] || SPECS.custom;
   const scene = new THREE.Scene();
   scene.environment = envMap; scene.environmentIntensity = 0.3;
@@ -402,7 +398,6 @@ function buildFigure(kind, colorOverride, accent) {
   const P = { scene, fig, body, arms, mat, hop: 0 };
   spec.props?.(P);
   fig.rotation.y = -0.18;
-  const phase = Math.random() * 10;
 
   function update(time, st) {
     const t = time + phase;
@@ -427,117 +422,24 @@ function buildFigure(kind, colorOverride, accent) {
   return { scene, update };
 }
 
-// ---------- Zeichnen ----------
+// ---------- Bilder backen ----------
 // Alle Bewegungen wiederholen sich exakt nach LOOP Sekunden (nur ganzzahlige Frequenzen).
-// Jede Figur wird darum je Zustand nur einen Durchgang lang echt gerechnet; die Bilder
-// landen in einem Bildbogen und werden danach nur noch abgespielt (fast keine Rechenlast).
-const LOOP = Math.PI * 2;
-const FRAMES = 150;                     // ≈ 24 Bilder pro Sekunde
-const COLS = 15;
-const KEEP_MS = 60000;                  // Bildbögen für arbeitet/wartet: freigeben, wenn so lange unbenutzt
+// bake() rechnet einen Durchgang als Einzelbilder; tools/render-figures.js macht daraus
+// kleine Animationen (WebP), die die App nur noch abspielt.
+export const LOOP = Math.PI * 2;
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
 camera.position.set(0, 0.3, 5.2); camera.lookAt(0, 0.22, 0);
-const figs = new Map();                 // Schlüssel „Art|Farbe“ → Figur samt Bildbögen
 
-// Geometrie, Materialien und Texturen einer Figur aus dem Grafikspeicher freigeben.
-const SHARED = new Set([INK, WHITE]);
-function disposeFigure(f) {
-  f.scene.traverse((o) => {
-    o.geometry?.dispose();
-    for (const m of [].concat(o.material || [])) {
-      if (SHARED.has(m)) continue;
-      m.map?.dispose(); m.dispose();
-    }
-  });
-  for (const sh of Object.values(f.sheets)) sh.canvas.width = 0;
-}
-const cssColor = (el, name, fallback) => {
-  const v = getComputedStyle(el).getPropertyValue(name).trim();
-  if (!v) return fallback;
-  const probe = document.createElement('canvas').getContext('2d'); probe.fillStyle = v; return new THREE.Color(probe.fillStyle);
-};
-
-// Schlüssel einmal je Leinwand bestimmen (Farbe eigener Agenten steckt darin).
-function keyFor(cv) {
-  if (cv._figKey) return cv._figKey;
-  const kind = cv.dataset.fig;
-  const chip = cv.closest('.agent') || cv;
-  const color = kind === 'custom' ? cssColor(chip, '--agent-color', null) : null;
-  cv._figColor = color;
-  return (cv._figKey = `${kind}|${color ? color.getHexString() : ''}`);
-}
-function figureFor(cv) {
-  const key = keyFor(cv);
-  let f = figs.get(key);
-  if (f) return f;
-  const accent = cssColor(document.documentElement, '--accent', new THREE.Color(0xffb347));
-  f = { ...buildFigure(cv.dataset.fig, cv._figColor, accent), sheets: {} };
-  figs.set(key, f);
-  return f;
-}
-
-let lastSweep = 0;
-function sweep(now, used) {
-  if (now - lastSweep < 2000) return;
-  lastSweep = now;
-  for (const [key, f] of figs) {
-    if (!used.has(key)) { disposeFigure(f); figs.delete(key); continue; }
-    for (const st of ['work', 'wait']) {
-      const sh = f.sheets[st];
-      if (sh && now - sh.used > KEEP_MS) { sh.canvas.width = 0; delete f.sheets[st]; }
-    }
+export function bake(kind, colorHex, st, frames, px, phase) {
+  if (!renderer) throw new Error('WebGL nicht verfügbar');
+  renderer.setPixelRatio(1); renderer.setSize(px, px, false);
+  const f = buildFigure(kind, colorHex ? new THREE.Color(colorHex) : null, new THREE.Color(0xffb347), phase);
+  const out = [];
+  for (let i = 0; i < frames; i++) {
+    f.update((i / frames) * LOOP, st);
+    renderer.render(f.scene, camera);
+    out.push(renderer.domElement.toDataURL('image/png'));
   }
-}
-
-// Bildbogen einer Figur für einen Zustand: FRAMES Felder à px×px, gefüllt nach Bedarf.
-function sheetFor(f, st, px) {
-  let sh = f.sheets[st];
-  if (sh && sh.px === px) return sh;
-  if (sh) sh.canvas.width = 0;
-  const canvas = document.createElement('canvas');
-  canvas.width = COLS * px; canvas.height = Math.ceil(FRAMES / COLS) * px;
-  sh = f.sheets[st] = { canvas, ctx: canvas.getContext('2d'), px, done: new Uint8Array(FRAMES), used: 0 };
-  return sh;
-}
-
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-let last = 0, dprNow = 0;
-function frame(now) {
-  requestAnimationFrame(frame);
-  if (now - last < 1000 * LOOP / FRAMES - 2) return;
-  last = now;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (dpr !== dprNow) { dprNow = dpr; renderer.setPixelRatio(dpr); renderer.setSize(SIZE, SIZE, false); }
-  const px = Math.round(SIZE * dpr);
-  const i = reduce.matches ? 0 : Math.floor(((now / 1000) % LOOP) / LOOP * FRAMES) % FRAMES;
-  const used = new Set();
-  for (const cv of document.querySelectorAll('canvas.av3d')) {
-    if (!cv.isConnected) continue;
-    used.add(keyFor(cv));
-    if (cv.offsetParent === null) continue;
-    if (cv.width !== px) { cv.width = cv.height = px; }
-    const chip = cv.closest('.agent');
-    const st = chip?.classList.contains('waiting') ? 'wait' : chip?.classList.contains('active') ? 'work' : 'idle';
-    const f = figureFor(cv);
-    const sh = sheetFor(f, st, px);
-    sh.used = now;
-    const sx = (i % COLS) * px, sy = Math.floor(i / COLS) * px;
-    if (!sh.done[i]) {
-      // Bild i noch nicht da: genau zum Zeitpunkt i einmal rechnen und ablegen.
-      f.update((i / FRAMES) * LOOP, st);
-      renderer.render(f.scene, camera);
-      sh.ctx.clearRect(sx, sy, px, px);
-      sh.ctx.drawImage(renderer.domElement, 0, 0, px, px, sx, sy, px, px);
-      sh.done[i] = 1;
-    }
-    const ctx = cv.getContext('2d');
-    ctx.clearRect(0, 0, px, px);
-    ctx.drawImage(sh.canvas, sx, sy, px, px, 0, 0, px, px);
-  }
-  sweep(now, used);
-}
-
-if (renderer) {
-  document.documentElement.classList.add('fig3d');
-  requestAnimationFrame(frame);
+  f.scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } });
+  return out;
 }

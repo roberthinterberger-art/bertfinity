@@ -18,7 +18,11 @@ const BUILTIN = [
 ];
 const RESERVED = new Set(['claude', ...BUILTIN.map((a) => a.id)]);
 const ID_RE = /^[a-z][a-z0-9-]{0,30}$/;
-const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
+// Claude Code kennt nur die ersten acht Farben (Feld color). Bertfinity hat mehr; die stehen
+// in bf-color, und color bekommt die nächstliegende Claude-Farbe (oder fehlt).
+const CC_COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
+const EXTRA_COLORS = { indigo: 'blue', lime: 'green', brown: 'orange', teal: 'cyan', magenta: 'pink', navy: 'blue', silver: '', graphite: '' };
+const COLORS = [...CC_COLORS, ...Object.keys(EXTRA_COLORS)];
 const MODELS = ['sonnet', 'opus', 'haiku'];
 const TOOL_PRESETS = {
   read: 'Read, Glob, Grep, WebSearch, WebFetch, Skill',
@@ -60,7 +64,7 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
       label: (fm.label || id.replace(/^\w/, (c) => c.toUpperCase())).slice(0, 40),
       description: fm.description || '',
       tools: fm.tools || '',
-      color: COLORS.includes(fm.color) ? fm.color : '',
+      color: COLORS.includes(fm['bf-color']) ? fm['bf-color'] : CC_COLORS.includes(fm.color) ? fm.color : '',
       model: MODELS.includes(fm.model) ? fm.model : '',
       instructions: m[2].trim(),
     };
@@ -74,7 +78,9 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
       `label: ${q(a.label)}`,
       `description: ${q(a.description)}`,
       ...(a.tools ? [`tools: ${a.tools}`] : []),
-      ...(a.color ? [`color: ${a.color}`] : []),
+      ...(CC_COLORS.includes(a.color) ? [`color: ${a.color}`] : []),
+      ...(EXTRA_COLORS[a.color] ? [`color: ${EXTRA_COLORS[a.color]}`] : []),
+      ...(Object.hasOwn(EXTRA_COLORS, a.color) ? [`bf-color: ${a.color}`] : []),
       ...(a.model ? [`model: ${a.model}`] : []),
       '---',
       '',

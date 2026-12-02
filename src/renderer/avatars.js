@@ -292,12 +292,12 @@
     }),
   };
 
-  // Neben der Pixel-Figur eine Leinwand für die 3D-Figur (figures3d.js). Läuft WebGL,
-  // blendet die Klasse .fig3d die Pixel-Figur aus; sonst bleibt sie als Ersatz.
-  const fig3d = (kind) => `<canvas class="av av3d" data-fig="${kind}" aria-hidden="true"></canvas>`;
+  // Neben der Pixel-Figur ein Bild für die 3D-Figur (figures.js wählt die Datei je Zustand).
+  // Eigene Agenten: Figur in ihrer Farbe. Die Klasse .fig3d blendet um (Schalter in „Agenten verwalten“).
+  const fig3d = (name) => `<img class="av av3d" data-fig="${name}" alt="" aria-hidden="true" draggable="false">`;
   window.avatarFor = (id, agent) => {
     if (id.startsWith('dyn:')) return FIGURES.dynamic() + fig3d('dynamic');
-    if (agent?.custom || !Object.hasOwn(FIGURES, id)) return FIGURES.custom(id) + fig3d('custom');
+    if (agent?.custom || !Object.hasOwn(FIGURES, id)) return FIGURES.custom(id) + fig3d(agent?.color ? `custom-${agent.color}` : 'custom');
     return FIGURES[id]() + fig3d(id);
   };
 })();

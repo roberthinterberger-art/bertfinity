@@ -285,6 +285,8 @@ button.agent:hover { border-color: #3a3c42; }
 :root {
   --c-red: #ff6b6b; --c-blue: #6aa6ff; --c-green: #3ddc84; --c-yellow: #ffd166;
   --c-purple: #c792ea; --c-orange: #ff9f43; --c-pink: #ff7eb6; --c-cyan: #5fd7d7;
+  --c-indigo: #7b7fe8; --c-lime: #b5dd4a; --c-brown: #a8754a; --c-teal: #2a9d8f;
+  --c-magenta: #d64fc4; --c-navy: #3f5596; --c-silver: #c4c8d0; --c-graphite: #4d5260;
 }
 .agents-manage {
   flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-left: 8px; /* = Kachelabstand */
@@ -343,8 +345,8 @@ button.agent:hover { border-color: #3a3c42; }
 .av { width: 48px; height: 48px; flex: none; overflow: visible; transition: filter .3s, opacity .3s; }
 /* 3D-Figuren (figures3d.js): ohne WebGL bleibt die Leinwand aus und die Pixel-Figur sichtbar. */
 .av3d { display: none; }
-.fig3d svg.av { display: none; }
-.fig3d .av3d { display: block; width: 52px; height: 52px; }
+.fig3d .agent:not(.no3d) svg.av { display: none; }
+.fig3d .agent:not(.no3d) .av3d { display: block; width: 52px; height: 52px; }
 .fig3d .agent { padding-top: 2px; gap: 1px; }
 .fig3d .agent:not(.active):not(.waiting) .av3d { opacity: .9; }
 
