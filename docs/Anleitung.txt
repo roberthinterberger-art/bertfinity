@@ -17,6 +17,10 @@ Gut zu wissen:
 
 - Eingabefeld: Du schreibst unten in ein Feld. Mit dem Schalter
   „Eingabefeld“ oben rechts wechselst du zum reinen Terminal.
+- Ausgabefeld: Claudes Antworten erscheinen lesbar wie in der
+  Claude-App. Fragt Claude etwas oder braucht eine Freigabe, kommt
+  das Terminal von selbst nach vorn. Mit dem Schalter „Ausgabefeld“
+  siehst du wieder das Terminal.
   Einen blassen Vorschlag im Feld übernimmst du mit Pfeil rechts oder Tab.
 - „Browser öffnen“ (unten links): Claude öffnet ein Chrome-Fenster, das es
   steuern kann. Braucht Chrome mit der Erweiterung „Claude in Chrome“.
