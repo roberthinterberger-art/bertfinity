@@ -76,4 +76,4 @@ docs/           Anleitung.txt (kommt ins DMG)
 
 ## Verwandte Projekte
 
-Keine Code-Abhängigkeiten zu Spozfinder oder Spozfont.
+Keine Code-Abhängigkeiten zu Spozfont. Zu Spozfinder (`../finder_app`) nur über dessen Adresse `spozfinder://` (`reveal`, `upload`, siehe `main.js`, Abschnitt „Spozfinder“, und den Skill `resources/bertfinity-plugin/skills/spozfinder`). Bertfinity schickt nur Pfade und kennt keine Server-Zugänge. Das Hochladen bestätigt der Nutzer immer in Spozfinder. Ohne Spozfinder zeigt „In Spozfinder zeigen“ die Datei im Finder.

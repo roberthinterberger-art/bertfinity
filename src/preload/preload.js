@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('bf', {
     isDir: (p) => ipcRenderer.invoke('fs:isDir', p),
     list: (dir) => ipcRenderer.invoke('fs:list', dir),
     tagOrange: (dir) => ipcRenderer.invoke('fs:tagOrange', dir),
+    existing: (paths) => ipcRenderer.invoke('fs:existing', paths),
   },
   onMenu: (cb) => ipcRenderer.on('menu', (_e, c) => cb(c)),
   onOpenPath: (cb) => {
@@ -46,6 +47,12 @@ contextBridge.exposeInMainWorld('bf', {
     read: (file) => ipcRenderer.invoke('inbox:read', file),
     remove: (file) => ipcRenderer.invoke('inbox:delete', file),
     onChanged: (cb) => ipcRenderer.on('inbox:changed', () => cb()),
+  },
+  spoz: {
+    available: () => ipcRenderer.invoke('spoz:available'),
+    reveal: (p) => ipcRenderer.invoke('spoz:reveal', p),
+    upload: (paths) => ipcRenderer.invoke('spoz:upload', paths),
+    pickUpload: (defaultPath) => ipcRenderer.invoke('dialog:pickUpload', defaultPath),
   },
   skills: { list: (projectDir) => ipcRenderer.invoke('skills:list', projectDir) },
   pickDir: (defaultPath) => ipcRenderer.invoke('dialog:openDir', defaultPath),

@@ -33,6 +33,7 @@ Die Entwicklungsversion nutzt eigene Daten (`~/Library/Application Support/Bertf
 | Agenten-Leiste | Schilder mit Figuren (3D oder Pixel) pro Agent, zeigen „arbeitet“ und „wartet“ |
 | Eigene Agenten | Anlegen, bearbeiten, ausblenden; daraus entsteht der Rat „Mein Team“ |
 | Rat | Mehrere Agenten beraten eine Frage und fassen eine Empfehlung zusammen |
+| Spozfinder | Projekt und Dateien in Spozfinder zeigen, über Spozfinder auf einen Server hochladen (immer mit Rückfrage dort), Dateinamen im Ausgabefeld anklickbar |
 | Geplante Aufgaben | Regelmäßig oder einmalig, laufen über launchd im Hintergrund, Berichte im Postfach |
 | Memory speichern | Claude hält den Stand fest; der Ordner bekommt das orange Finder-Etikett |
 | Browser / Claude Desktop | Chrome mit „Claude in Chrome“ öffnen, Gespräch an Claude Desktop übergeben |

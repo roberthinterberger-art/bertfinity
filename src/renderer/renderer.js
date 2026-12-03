@@ -318,7 +318,47 @@ function refreshLights() {
   if (openPopover) renderPopover(openPopover);
 }
 
+// ---------- Nutzungslimit: zwei kleine Balken über den Skills ----------
+// Die Werte liefert Claude Code über die Statuszeile (statusline.mjs im Plugin),
+// sobald in einem Tab eine Antwort kam. Der letzte Stand bleibt über Neustarts erhalten.
+let usage = null;
+try { usage = JSON.parse(localStorage.getItem('bf.usage')); } catch { /* nichts gespeichert */ }
+
+function renderUsage() {
+  const box = $('#usage');
+  if (!usage) { box.hidden = true; return; }
+  const now = Date.now() / 1000;
+  const time = (s) => new Date(s * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const day = (s) => new Date(s * 1000).toLocaleDateString('de-DE', { weekday: 'long' });
+  const rows = [
+    ['#usage5h', usage.five_hour, 'Aktuelle Sitzung', (r) => `Wird um ${time(r)} zurückgesetzt`],
+    ['#usage7d', usage.seven_day, 'Diese Woche', (r) => `Zurücksetzung am ${day(r)}, ${time(r)}`],
+  ];
+  let any = false;
+  for (const [sel, w, name, resetText] of rows) {
+    const row = $(sel);
+    row.hidden = !w;
+    if (!w) continue;
+    any = true;
+    const reset = w.resets_at && w.resets_at <= now; // Fenster ist inzwischen abgelaufen
+    const pct = reset ? 0 : Math.max(0, Math.min(100, Math.round(w.used)));
+    row.querySelector('i').style.width = `${pct}%`;
+    row.querySelector('.usage-pct').textContent = `${pct} %`;
+    row.classList.toggle('high', pct >= 90);
+    row.title = `${name}\n${pct} % verwendet` + (w.resets_at && !reset ? `\n${resetText(w.resets_at)}` : '');
+  }
+  box.hidden = !any;
+}
+renderUsage();
+setInterval(renderUsage, 60_000);
+
 bf.onHook((ev) => {
+  if (ev.event === 'RateLimits') {
+    usage = { five_hour: ev.five_hour, seven_day: ev.seven_day, t: ev.t };
+    try { localStorage.setItem('bf.usage', JSON.stringify(usage)); } catch { /* egal */ }
+    renderUsage();
+    return;
+  }
   const tab = tabs.get(ev.tab);
   if (!tab) return;
   tab.lastHook = Date.now();
@@ -503,6 +543,18 @@ $('#projectClose').onclick = () => {
   startShell(tab);
 };
 
+// ---------- Spozfinder ----------
+// Zeigen und Hochladen laufen über Spozfinder; Bertfinity kennt keine Server-Zugänge.
+$('#projectReveal').onclick = () => { if (active?.project) bf.spoz.reveal(active.project); };
+$('#projectUpload').onclick = async () => {
+  if (!active?.project) return;
+  if (!await bf.spoz.available()) return noticeBox('Zum Hochladen braucht es Spozfinder – dort liegen die Server-Zugänge.');
+  const picked = await bf.spoz.pickUpload(active.project);
+  if (!picked.length) return;
+  const r = await bf.spoz.upload(picked);
+  if (!r.ok) noticeBox('Spozfinder ließ sich nicht öffnen.');
+};
+
 async function renderTree(ul, dir, depth) {
   const token = (ul.dataset.token = String(Math.random()));
   const items = await bf.fs.list(dir);
@@ -513,7 +565,8 @@ async function renderTree(ul, dir, depth) {
     li.className = item.dir ? 'dir' : 'file';
     li.style.setProperty('--depth', depth);
     li.textContent = item.name;
-    li.title = item.path;
+    li.title = `${item.path}\nRechtsklick: in Spozfinder zeigen`;
+    li.oncontextmenu = (e) => { e.preventDefault(); bf.spoz.reveal(item.path); };
     li.tabIndex = 0;
     li.setAttribute('role', 'treeitem');
     li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); li.click(); } };

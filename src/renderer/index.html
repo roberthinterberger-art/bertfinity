@@ -33,7 +33,15 @@
       <div class="project" id="project" hidden>
         <div class="project-head">
           <span class="project-name" id="projectName"></span>
-          <button class="ghost" id="projectClose" title="Projekt schließen">✕</button>
+          <span class="project-actions">
+            <button class="ghost" id="projectReveal" title="In Spozfinder zeigen" aria-label="In Spozfinder zeigen">
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5h6l2 2h10V19H3z"/></svg>
+            </button>
+            <button class="ghost" id="projectUpload" title="Auf Server hochladen … (über Spozfinder)" aria-label="Auf Server hochladen">
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M7 18H6a4 4 0 0 1-.6-7.96A6 6 0 0 1 17 9a4.5 4.5 0 0 1 1 8.9"/><path d="M12 20v-8M9 15l3-3 3 3"/></svg>
+            </button>
+            <button class="ghost" id="projectClose" title="Projekt schließen">✕</button>
+          </span>
         </div>
         <ul class="tree" id="tree"></ul>
       </div>
@@ -70,6 +78,10 @@
     </section>
 
     <aside class="sidebar right">
+      <div class="usage" id="usage" hidden>
+        <div class="usage-row" id="usage5h"><span class="usage-label">Sitzung</span><span class="usage-bar"><i></i></span><span class="usage-pct"></span></div>
+        <div class="usage-row" id="usage7d"><span class="usage-label">Woche</span><span class="usage-bar"><i></i></span><span class="usage-pct"></span></div>
+      </div>
       <div class="panel-head">Skills <span class="count" id="skillCount"></span></div>
       <input class="filter" id="skillFilter" placeholder="Filtern …" spellcheck="false">
       <div class="skills" id="skills"></div>

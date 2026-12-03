@@ -30,6 +30,17 @@ Gut zu wissen:
 - „Claude Desktop“ (unten links): speichert den Stand,
   beendet Claude im Tab und öffnet das Gespräch in Claude Desktop.
   Braucht Claude Desktop, ein Claude-Abo und Claude Code ab 2.1.285.
+- Nutzungslimit (rechts über den Skills): zwei blaue Balken zeigen, wie
+  viel von der aktuellen Sitzung (5 Stunden) und der Woche verbraucht
+  ist. Mit der Maus darüber steht, wann es zurückgesetzt wird. Die Werte
+  kommen, sobald Claude im Tab einmal geantwortet hat. Nur mit Claude-Abo.
+- Mit Spozfinder (Dateimanager, freiwillig): Neben dem Projektnamen
+  zeigt der Ordner-Knopf das Projekt in Spozfinder, der Wolken-Knopf
+  lädt gewählte Dateien über Spozfinder auf deinen Server. Rechtsklick
+  auf eine Datei im Projektbaum zeigt sie in Spozfinder. Dateinamen in
+  Claudes Antworten sind anklickbar. Sag Claude auch einfach „lad den
+  Ordner dist auf meinen Server“: Spozfinder fragt vorher immer nach.
+  Passwörter bleiben in Spozfinder, Claude sieht sie nie.
 
 Fertig. Die folgenden zwei Erweiterungen sind freiwillig.
 Befehle im Terminal ausführen, danach Bertfinity neu starten.

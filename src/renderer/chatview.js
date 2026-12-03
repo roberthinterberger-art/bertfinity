@@ -24,7 +24,31 @@ const chatview = (() => {
       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
       .replace(/(^|[^\w*])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>')
       .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2">$2</a>');
-    return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
+    s = s.replace(/(^|[\s(])((?:~|\/Users|\/Volumes)\/[^\s<)"]*[^\s<)".,:;!?])/g, '$1<span class="maybe-path" data-path="$2">$2</span>');
+    return s.replace(/\u0000(\d+)\u0000/g, (_, i) => (looksLikePath(codes[i])
+      ? `<code class="maybe-path" data-path="${codes[i]}">${codes[i]}</code>` : `<code>${codes[i]}</code>`));
+  }
+
+  // ---------- Dateinamen anklickbar: Klick zeigt die Datei in Spozfinder ----------
+  // `codes` ist schon maskiert; ein Pfad hat keine Leerzeichen und keine Code-Zeichen.
+  const looksLikePath = (c) => c.length < 400 && !/\s/.test(c) && !/^[a-z]+:\/\//i.test(c)
+    && !/[(){}=$*;|,]/.test(c) && (c.includes('/') || /\.[A-Za-z0-9]{1,8}(:\d+(-\d+)?)?$/.test(c));
+  function resolvePath(p, base) {
+    p = p.replace(/:\d+(-\d+)?(:\d+)?$/, ''); // Zeilennummer weg
+    if (p.startsWith('/') || p.startsWith('~/')) return p;
+    return base ? `${base.replace(/\/$/, '')}/${p.replace(/^\.\//, '')}` : null;
+  }
+  async function markPaths(tab) {
+    const els = [...list.querySelectorAll('.maybe-path:not([data-checked])')];
+    if (!els.length) return;
+    const abs = els.map((el) => { el.dataset.checked = '1'; return resolvePath(el.dataset.path, tab?.project); });
+    const ok = new Set(await bf.fs.existing(abs.filter(Boolean)));
+    els.forEach((el, i) => {
+      if (!abs[i] || !ok.has(abs[i])) return;
+      el.classList.add('file-link');
+      el.dataset.abs = abs[i];
+      el.title = 'In Spozfinder zeigen';
+    });
   }
   function markdown(src) {
     const lines = src.replace(/\r\n?/g, '\n').split('\n');
@@ -129,6 +153,7 @@ const chatview = (() => {
     const name = document.createElement('span');
     name.className = 'chat-tool-name';
     name.textContent = label(t.name);
+    if (t.file) { li.className = 'file-link'; li.dataset.abs = t.file; li.title = `${t.file}\nKlick: in Spozfinder zeigen`; }
     li.append(name, document.createTextNode(t.detail ? ` ${t.detail}` : ''));
     group.querySelector('ul').append(li);
   }
@@ -152,6 +177,7 @@ const chatview = (() => {
       list.append(el);
       last = el;
     }
+    markPaths(rendered);
   }
 
   // ---------- Verlauf nachladen ----------
@@ -219,6 +245,8 @@ const chatview = (() => {
   setInterval(() => { if (on && active?.transcript) pull(active); }, 400);
 
   view.addEventListener('click', (e) => {
+    const f = e.target.closest('.file-link');
+    if (f) { e.preventDefault(); bf.spoz.reveal(f.dataset.abs); return; }
     const a = e.target.closest('a[href]');
     if (a) { e.preventDefault(); window.open(a.href); }
   });

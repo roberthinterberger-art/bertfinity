@@ -4,12 +4,12 @@ ZDOTDIR="$BF_USER_ZDOTDIR"
 [[ -f "$ZDOTDIR/.zshrc" ]] && . "$ZDOTDIR/.zshrc"
 # `claude` lädt in Bertfinity automatisch beide Plugins (ein Alias des Nutzers bleibt erhalten).
 if (( $+aliases[claude] )); then
-  alias claude="${aliases[claude]} --plugin-dir \"\$BERTFINITY_PLUGIN\" --plugin-dir \"\$BERTFINITY_TEAM\""
+  alias claude="${aliases[claude]} --plugin-dir \"\$BERTFINITY_PLUGIN\" --plugin-dir \"\$BERTFINITY_TEAM\" --settings \"\$BERTFINITY_PLUGIN/statusline-settings.json\""
 elif (( ! $+functions[claude] )); then
-  function claude { command claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" "$@" }
+  function claude { command claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" --settings "$BERTFINITY_PLUGIN/statusline-settings.json" "$@" }
 else
   functions[_bf_user_claude]="${functions[claude]}"
-  function claude { _bf_user_claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" "$@" }
+  function claude { _bf_user_claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" --settings "$BERTFINITY_PLUGIN/statusline-settings.json" "$@" }
 fi
 # Standardfall wieder unsichtbar machen; .zlogin liest zsh dann beim Nutzer.
 if [[ "$ZDOTDIR" == "$HOME" ]]; then unset ZDOTDIR; fi

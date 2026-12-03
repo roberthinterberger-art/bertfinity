@@ -152,7 +152,7 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd, tab }) => {
       BERTFINITY_TEAM: team.teamDir,
       ...(isZsh ? { ZDOTDIR: path.join(RES_DIR, 'zsh'), BERTFINITY_USER_ZDOTDIR: process.env.ZDOTDIR || '' } : {}),
       // bash: `claude` lädt in Bertfinity automatisch beide Plugins.
-      'BASH_FUNC_claude%%': '() {  command claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" "$@"; }',
+      'BASH_FUNC_claude%%': '() {  command claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" --settings "$BERTFINITY_PLUGIN/statusline-settings.json" "$@"; }',
     },
   });
   proc.onData((data) => send('pty:data', { id, data }));
@@ -199,13 +199,57 @@ function startHookServer() {
 
 const isBash = /bash$/.test(process.env.SHELL || '');
 const isZsh = /zsh$/.test(process.env.SHELL || '/bin/zsh');
-ipcMain.handle('app:claudeCmd', () => (isBash || isZsh ? 'claude' : `claude --plugin-dir ${shq(PLUGIN_DIR)} --plugin-dir ${shq(team.teamDir)}`));
+ipcMain.handle('app:claudeCmd', () => (isBash || isZsh ? 'claude' : `claude --plugin-dir ${shq(PLUGIN_DIR)} --plugin-dir ${shq(team.teamDir)} --settings ${shq(path.join(PLUGIN_DIR, 'statusline-settings.json'))}`));
 
 ipcMain.handle('fs:isDir', (_e, p) => {
   try { return fs.statSync(p).isDirectory(); } catch { return false; }
 });
 
 ipcMain.handle('fs:tagOrange', (_e, dir) => require('./fintag').tagOrange(dir));
+
+// ---------- Spozfinder (Dateimanager) ----------
+// Bertfinity schickt nur Pfade über die Adresse spozfinder://. Server-Zugänge und Passwörter
+// bleiben in Spozfinder, und das Hochladen bestätigt der Nutzer immer dort.
+const hasSpozfinder = () => !!app.getApplicationNameForProtocol('spozfinder://');
+function usablePath(p) {
+  if (typeof p !== 'string' || /[\0\r\n]/.test(p)) return null;
+  if (p.startsWith('~/')) p = path.join(os.homedir(), p.slice(2));
+  if (!path.isAbsolute(p)) return null;
+  p = path.resolve(p);
+  return fs.existsSync(p) ? p : null;
+}
+ipcMain.handle('spoz:available', () => hasSpozfinder());
+ipcMain.handle('spoz:reveal', async (_e, p) => {
+  const target = usablePath(p);
+  if (!target) return false;
+  if (hasSpozfinder()) {
+    try { await shell.openExternal(`spozfinder://reveal?path=${encodeURIComponent(target)}`); return true; } catch {}
+  }
+  shell.showItemInFolder(target); // ohne Spozfinder: im Finder zeigen
+  return true;
+});
+ipcMain.handle('spoz:upload', async (_e, paths) => {
+  if (!hasSpozfinder()) return { ok: false, reason: 'missing' };
+  const list = [...new Set((Array.isArray(paths) ? paths : []).map(usablePath).filter(Boolean))].slice(0, 500);
+  if (!list.length) return { ok: false, reason: 'empty' };
+  try {
+    await shell.openExternal(`spozfinder://upload?${list.map((p) => `path=${encodeURIComponent(p)}`).join('&')}`);
+    return { ok: true };
+  } catch { return { ok: false, reason: 'failed' }; }
+});
+ipcMain.handle('dialog:pickUpload', async (_e, defaultPath) => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Was soll auf den Server?',
+    message: 'Dateien oder Ordner wählen. Server und Zielordner wählst du danach in Spozfinder.',
+    buttonLabel: 'Weiter in Spozfinder',
+    defaultPath: defaultPath || os.homedir(),
+    properties: ['openFile', 'openDirectory', 'multiSelections'],
+  });
+  return r.canceled ? [] : r.filePaths;
+});
+// Welche der Pfade gibt es? (für anklickbare Dateinamen im Ausgabefeld)
+ipcMain.handle('fs:existing', (_e, paths) =>
+  (Array.isArray(paths) ? paths.slice(0, 300) : []).filter((p) => usablePath(p)));
 
 ipcMain.handle('fs:list', (_e, dir) => {
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) return [];

@@ -111,7 +111,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .project { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .project-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 12px 6px; }
-.project-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.project-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.project-actions .ghost { display: flex; align-items: center; }
 .ghost { background: none; border: 0; color: var(--muted); padding: 2px 4px; }
 .ghost:hover { color: var(--text); }
 .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
@@ -126,6 +128,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tree li.dir::before { content: '▸ '; color: var(--muted); }
 .tree li.dir.open::before { content: '▾ '; }
 .tree li.file::before { content: '  '; white-space: pre; }
+
+/* ---------- Nutzungslimit (über den Skills) ---------- */
+.usage { padding: 12px 12px 2px; display: grid; gap: 5px; }
+.usage-row { display: grid; grid-template-columns: 46px 1fr 30px; align-items: center; gap: 8px; }
+.usage-label { font-size: 10.5px; color: var(--muted); }
+.usage-bar { height: 4px; border-radius: 2px; background: var(--panel-2); overflow: hidden; }
+.usage-bar i { display: block; height: 100%; width: 0; border-radius: 2px; background: #4c8dff; transition: width .4s ease; }
+.usage-row.high .usage-bar i { background: var(--off); }
+.usage-pct { font: 10.5px var(--mono); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---------- Skills ---------- */
 .panel-head { padding: 14px 12px 8px; font-weight: 600; display: flex; gap: 6px; align-items: baseline; }
@@ -502,6 +513,11 @@ button.agent:hover { border-color: #3a3c42; }
 .chat-tools ul { margin: 6px 0 4px; padding-left: 14px; border-left: 1px solid var(--line); list-style: none; font-size: 13px; }
 .chat-tools li { margin: 2px 0; overflow-wrap: anywhere; }
 .chat-tool-name { font: 12px var(--mono); color: var(--text); opacity: .75; }
+/* Dateinamen, die es gibt: Klick zeigt sie in Spozfinder */
+.chat-text .file-link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.chat-text .file-link:hover { color: var(--accent); }
+.chat-tools li.file-link { cursor: pointer; }
+.chat-tools li.file-link:hover, .chat-tools li.file-link:hover .chat-tool-name { color: var(--accent); }
 
 .chat-busy { display: flex; align-items: center; gap: 9px; margin-top: 14px; color: var(--muted); }
 .chat-busy span { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: chat-pulse 1.2s ease-in-out infinite; }

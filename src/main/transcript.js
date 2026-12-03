@@ -35,6 +35,13 @@ function toolDetail(name, input = {}) {
   }
 }
 
+// Voller Pfad bei Datei-Werkzeugen (zum Anklicken im Ausgabefeld)
+function toolFile(name, input = {}) {
+  if (!/^(Read|Write|Edit|NotebookEdit)$/.test(name)) return undefined;
+  const p = input.file_path || input.notebook_path;
+  return typeof p === 'string' && path.isAbsolute(p) ? p : undefined;
+}
+
 // Was der Mensch geschrieben hat (keine Einschübe des Systems).
 function userText(content) {
   let text = '';
@@ -73,7 +80,7 @@ function parse(line) {
     const out = [];
     for (const b of content) {
       if (b.type === 'text' && b.text.trim()) out.push({ k: 'text', text: b.text, id: d.uuid });
-      if (b.type === 'tool_use') out.push({ k: 'tool', name: b.name, detail: toolDetail(b.name, b.input), id: b.id });
+      if (b.type === 'tool_use') out.push({ k: 'tool', name: b.name, detail: toolDetail(b.name, b.input), file: toolFile(b.name, b.input), id: b.id });
     }
     return out;
   }

@@ -1,0 +1,6 @@
+{
+  "statusLine": {
+    "type": "command",
+    "command": "ELECTRON_RUN_AS_NODE=1 \"${BERTFINITY_NODE:-node}\" \"$BERTFINITY_PLUGIN/statusline.mjs\""
+  }
+}
