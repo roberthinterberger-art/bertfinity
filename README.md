@@ -1,0 +1,40 @@
+# Bertfinity
+
+Terminal-Arbeitsumgebung rund um Claude Code für macOS, mit Agenten-Team, Skills und Rat. Electron-App, Apple Silicon (M1 oder neuer), macOS 13+.
+
+Bertfinity startet Claude Code in Tabs mit echtem Terminal und legt eine freundlichere Oberfläche darüber: ein Eingabefeld, ein lesbares Ausgabefeld wie in der Claude-App, eine Agenten-Leiste mit Figuren, die zeigen, wer gerade arbeitet, und geplante Aufgaben, die Agenten regelmäßig im Hintergrund erledigen.
+
+## Installieren (Nutzer)
+
+Siehe [docs/Anleitung.txt](docs/Anleitung.txt). Diese Anleitung liegt auch im DMG.
+
+Voraussetzung: Claude Code ist im Terminal installiert und angemeldet.
+
+## Entwickeln
+
+```bash
+npm install          # baut node-pty passend zu Electron (postinstall)
+npm start            # Entwicklungsversion starten
+npm run dist         # App bauen → dist/mac-arm64/Bertfinity.app
+npm run dmg          # DMG bauen → dist-neu/
+npm run icon         # build/icon.svg → build/icon.icns
+npm run figures      # 3D-Figuren als WebP-Animationen backen (braucht: brew install webp)
+```
+
+Die Entwicklungsversion nutzt eigene Daten (`~/Library/Application Support/Bertfinity Dev`) und kommt der installierten App nicht in die Quere.
+
+## Funktionen
+
+| Bereich | Was es kann |
+|---|---|
+| Tabs | Mehrere Terminals (PTY) mit Claude Code, Projektordner per Ziehen |
+| Eingabefeld | Schreiben in einem Textfeld statt in der Terminal-Zeile, Vorschläge mit → oder Tab |
+| Ausgabefeld | Claudes Gespräch lesbar dargestellt; das Terminal kommt bei Rückfragen und Freigaben nach vorn |
+| Agenten-Leiste | Schilder mit Figuren (3D oder Pixel) pro Agent, zeigen „arbeitet“ und „wartet“ |
+| Eigene Agenten | Anlegen, bearbeiten, ausblenden; daraus entsteht der Rat „Mein Team“ |
+| Rat | Mehrere Agenten beraten eine Frage und fassen eine Empfehlung zusammen |
+| Geplante Aufgaben | Regelmäßig oder einmalig, laufen über launchd im Hintergrund, Berichte im Postfach |
+| Memory speichern | Claude hält den Stand fest; der Ordner bekommt das orange Finder-Etikett |
+| Browser / Claude Desktop | Chrome mit „Claude in Chrome“ öffnen, Gespräch an Claude Desktop übergeben |
+
+Für Agenten und Entwickler: siehe [AGENTS.md](AGENTS.md).
