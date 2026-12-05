@@ -110,5 +110,6 @@
       ]
     },
     "afterPack": "tools/after-pack.js"
-  }
+  },
+  "license": "MIT"
 }

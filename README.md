@@ -39,3 +39,20 @@ Die Entwicklungsversion nutzt eigene Daten (`~/Library/Application Support/Bertf
 | Browser / Claude Desktop | Chrome mit „Claude in Chrome“ öffnen, Gespräch an Claude Desktop übergeben |
 
 Für Agenten und Entwickler: siehe [AGENTS.md](AGENTS.md).
+
+## Lizenz
+
+Bertfinity steht unter der [MIT-Lizenz](LICENSE).
+
+Mitgelieferte Teile anderer Urheber behalten ihre eigene Lizenz, die jeweils im Ordner liegt:
+
+| Teil | Urheber | Lizenz |
+|---|---|---|
+| Skills better-colors, better-layout, better-typography | Jakub Krehel | MIT |
+| Skill council | Affaan Mustafa | MIT |
+| Skill frontend-design | Anthropic | Apache 2.0 |
+| three.js (`tools/figures/vendor/three`) | three.js-Autoren | MIT |
+
+Die Skills sind Vorschläge zum Start. Jeder kann sie anpassen, ersetzen oder eigene dazulegen.
+
+Bertfinity ist mit Claude Code entstanden und wird ohne Gewähr bereitgestellt.
