@@ -42,6 +42,16 @@ Die Entwicklungsversion nutzt eigene Daten (`~/Library/Application Support/Bertf
 
 Für Agenten und Entwickler: siehe [AGENTS.md](AGENTS.md).
 
+**Geplante Aufgaben und dein Claude-Konto:** Geplante Aufgaben starten Claude Code im Hintergrund mit deiner eigenen Anmeldung. Sie verbrauchen dein Claude-Kontingent und unterliegen den Bedingungen deines Anthropic-Kontos. Für viele oder sehr häufige Aufgaben ist eine Anmeldung mit API-Schlüssel besser geeignet als ein Abo.
+
+## Datenschutz
+
+Bertfinity sammelt keine Daten: keine Statistik, keine Konten, keine Werbung. Bertfinity liest keine Claude-Anmeldedaten und bietet keine eigene Claude-Anmeldung an. Die Anmeldung läuft allein über Claude Code.
+
+- **Claude Code:** Was du in Bertfinity eingibst, geht über das offizielle Claude Code an Anthropic, unter deinem eigenen Konto. Es gelten die Bedingungen und die Datenschutzerklärung von Anthropic.
+- **Updates:** Einmal am Tag fragt Bertfinity bei GitHub nach einer neuen Version (abschaltbar im App-Menü). Wie bei jedem Abruf einer Webseite sieht GitHub dabei deine IP-Adresse.
+- Alles andere (Agenten, Aufgaben, Einstellungen) bleibt auf deinem Mac.
+
 ## Lizenz
 
 Bertfinity steht unter der [MIT-Lizenz](LICENSE).
@@ -52,9 +62,13 @@ Mitgelieferte Teile anderer Urheber behalten ihre eigene Lizenz, die jeweils im 
 |---|---|---|
 | Skills better-colors, better-layout, better-typography | Jakub Krehel | MIT |
 | Skill council | Affaan Mustafa | MIT |
-| Skill frontend-design | Anthropic | Apache 2.0 |
+| Skill frontend-design (unverändert aus [anthropics/skills](https://github.com/anthropics/skills)) | Anthropic | Apache 2.0 |
 | three.js (`tools/figures/vendor/three`) | three.js-Autoren | MIT |
 
 Die Skills sind Vorschläge zum Start. Jeder kann sie anpassen, ersetzen oder eigene dazulegen.
 
-Bertfinity ist mit Claude Code entstanden und wird ohne Gewähr bereitgestellt.
+Bertfinity ist mit Claude Code entstanden und wird ohne Gewähr bereitgestellt. Es ist ein kostenloses Hobbyprojekt, die Nutzung erfolgt auf eigenes Risiko.
+
+## Marken
+
+Claude und Claude Code sind Marken von Anthropic. Bertfinity ist ein unabhängiges Projekt und steht in keiner Verbindung zu Anthropic. Bertfinity startet das offizielle, unveränderte Claude Code des Nutzers. macOS und Finder sind Marken von Apple.
