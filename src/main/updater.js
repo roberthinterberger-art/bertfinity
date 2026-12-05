@@ -7,7 +7,7 @@
 const { app, dialog, shell, net } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
-const { execFile, spawn } = require('node:child_process');
+const { execFile, execFileSync, spawn } = require('node:child_process');
 
 const REPO = 'roberthinterberger-art/bertfinity';
 const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
@@ -44,10 +44,22 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
 
   // Pfad der laufenden .app
   const appPath = () => path.resolve(process.execPath, '..', '..', '..');
+  // Version aus der Info.plist der laufenden App, genauso gelesen wie bei der geladenen (verify).
+  let myVersion;
+  const version = () => {
+    if (!myVersion) {
+      try {
+        myVersion = String(execFileSync('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-',
+          path.join(appPath(), 'Contents', 'Info.plist')])).trim();
+      } catch { /* unten */ }
+      myVersion = myVersion || app.getVersion();
+    }
+    return myVersion;
+  };
 
   async function fetchLatest() {
     const res = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': `Bertfinity/${app.getVersion()}` },
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': `Bertfinity/${version()}` },
     });
     if (res.status === 404) return null; // noch kein Release
     if (!res.ok) throw new UpdateError('GitHub antwortet nicht wie erwartet.');
@@ -58,10 +70,10 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
       const u = new URL(asset?.browser_download_url || '');
       if (u.protocol === 'https:' && u.host === 'github.com') zip = u.href;
     } catch { /* kein Anhang */ }
-    const version = String(gh.tag_name || '').replace(/^v/, '');
+    const tag = String(gh.tag_name || '').replace(/^v/, '');
     return {
-      version,
-      title: gh.name || `Bertfinity ${version}`,
+      version: tag,
+      title: gh.name || `Bertfinity ${tag}`,
       notes: String(gh.body || '').trim(),
       page: /^https:\/\/github\.com\//.test(gh.html_url || '') ? gh.html_url : RELEASES_PAGE,
       zip,
@@ -92,7 +104,7 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
     const read = async (key) => (await run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', plist])).stdout.trim();
     if (await read('CFBundleIdentifier') !== BUNDLE_ID) throw new UpdateError('In der Zip ist keine Bertfinity-App.');
     const v = await read('CFBundleShortVersionString');
-    if (!isNewer(v, app.getVersion())) throw new UpdateError(`Die geladene App (Version ${v || '?'}) ist nicht neuer als diese (${app.getVersion()}).`);
+    if (!isNewer(v, version())) throw new UpdateError(`Die geladene App (Version ${v || '?'}) ist nicht neuer als diese (${version()}).`);
     let req;
     try {
       const { stdout, stderr } = await run('/usr/bin/codesign', ['-d', '-r-', appPath()]);
@@ -172,7 +184,7 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
     const win = getWin();
     const why = blocker(r);
     const detail = [
-      `Du hast Version ${app.getVersion()}.`,
+      `Du hast Version ${version()}.`,
       r.notes && `\nNeu:\n${r.notes.length > 1200 ? `${r.notes.slice(0, 1200)} …` : r.notes}`,
       why ? `\n${why}` : '\nBertfinity lädt die neue Version, prüft die Signatur, legt die alte App in den Papierkorb und startet neu. Laufende Sitzungen in den Tabs werden dabei beendet.',
     ].filter(Boolean).join('\n');
@@ -201,8 +213,8 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
     try {
       const r = await fetchLatest();
       writePrefs({ lastCheck: Date.now() });
-      if (r && isNewer(r.version, app.getVersion())) return await offer(r);
-      await dialog.showMessageBox(getWin(), { type: 'info', message: 'Bertfinity ist aktuell', detail: `Du hast die neueste Version (${app.getVersion()}).` });
+      if (r && isNewer(r.version, version())) return await offer(r);
+      await dialog.showMessageBox(getWin(), { type: 'info', message: 'Bertfinity ist aktuell', detail: `Du hast die neueste Version (${version()}).` });
     } catch (e) {
       await dialog.showMessageBox(getWin(), { type: 'warning', message: 'Konnte nicht bei GitHub nachsehen', detail: String(e.message || e) });
     } finally { busy = false; }
@@ -217,7 +229,7 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
     try {
       const r = await fetchLatest();
       writePrefs({ lastCheck: Date.now() });
-      if (!r || !isNewer(r.version, app.getVersion())) return log('aktuell');
+      if (!r || !isNewer(r.version, version())) return log('aktuell');
       log(`Version ${r.version} verfügbar`);
       if (AUTO) return await install(r);
       if (r.version !== p.skipped) await offer(r);
