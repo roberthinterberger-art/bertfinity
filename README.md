@@ -6,7 +6,7 @@ Bertfinity startet Claude Code in Tabs mit echtem Terminal und legt eine freundl
 
 ## Installieren (Nutzer)
 
-Siehe [docs/Anleitung.txt](docs/Anleitung.txt). Diese Anleitung liegt auch im DMG.
+Die neueste Version gibt es unter [Releases](https://github.com/roberthinterberger-art/bertfinity/releases). Siehe [docs/Anleitung.txt](docs/Anleitung.txt), diese Anleitung liegt auch im DMG.
 
 Voraussetzung: Claude Code ist im Terminal installiert und angemeldet.
 
@@ -17,6 +17,7 @@ npm install          # baut node-pty passend zu Electron (postinstall)
 npm start            # Entwicklungsversion starten
 npm run dist         # App bauen → dist/mac-arm64/Bertfinity.app
 npm run dmg          # DMG bauen → dist-neu/
+npm run release      # Release-Paket → dist-release/Bertfinity.zip
 npm run icon         # build/icon.svg → build/icon.icns
 npm run figures      # 3D-Figuren als WebP-Animationen backen (braucht: brew install webp)
 ```
@@ -36,6 +37,7 @@ Die Entwicklungsversion nutzt eigene Daten (`~/Library/Application Support/Bertf
 | Spozfinder | Projekt und Dateien in Spozfinder zeigen, über Spozfinder auf einen Server hochladen (immer mit Rückfrage dort), Dateinamen im Ausgabefeld anklickbar, Claude darf auf freigegebenen Servern lesen (jedes Mal Touch ID) |
 | Geplante Aufgaben | Regelmäßig oder einmalig, laufen über launchd im Hintergrund, Berichte im Postfach |
 | Memory speichern | Claude hält den Stand fest; der Ordner bekommt das orange Finder-Etikett |
+| Updates | Sucht einmal am Tag auf GitHub nach einer neuen Version, lädt sie auf Wunsch, prüft die Signatur und startet neu (abschaltbar im App-Menü) |
 | Browser / Claude Desktop | Chrome mit „Claude in Chrome“ öffnen, Gespräch an Claude Desktop übergeben |
 
 Für Agenten und Entwickler: siehe [AGENTS.md](AGENTS.md).

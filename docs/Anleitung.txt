@@ -15,6 +15,11 @@ im Terminal installiert und angemeldet.
 
 Gut zu wissen:
 
+- Updates: Bertfinity schaut einmal am Tag auf GitHub nach einer neuen
+  Version und fragt dich, ob es sie einspielen soll. Die alte App kommt
+  dabei in den Papierkorb. Von Hand: Menü „Bertfinity“ > „Nach Updates
+  suchen …“. Dort lässt sich das automatische Suchen auch abschalten.
+
 - Eingabefeld: Du schreibst unten in ein Feld. Mit dem Schalter
   „Eingabefeld“ oben rechts wechselst du zum reinen Terminal.
   Einen blassen Vorschlag im Feld übernimmst du mit Pfeil rechts oder Tab.

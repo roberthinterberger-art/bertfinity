@@ -15,6 +15,8 @@ Bertfinity ist eine Electron-App (Electron 45, reines JavaScript ohne Build-Schr
 | Bildschirmfoto ohne Fenster-Fokus | `BF_SNAPSHOT=/tmp/bf.png npm start` (optional `BF_SNAPSHOT_JS='…'` vorher ausführen, `BF_SNAPSHOT_DELAY` in ms) |
 | App bauen | `npm run dist` → `dist/mac-arm64/Bertfinity.app` |
 | DMG bauen | `npm run dmg` → `dist-neu/` |
+| Release-Paket bauen | `npm run release` → `dist-release/Bertfinity.zip` (eigener Ordner, damit `dist/` mit der App des Nutzers unberührt bleibt) |
+| Update-Ablauf testen | Kopie der App außerhalb des Projekts ablegen, in ihrer `Info.plist` die Version senken, mit „Spozfinder Signatur“ neu signieren (`codesign --force --deep --sign`), dann `BF_DATA_DIR=<leerer Ordner> BF_UPDATE_AUTOINSTALL=1 <Kopie>/Contents/MacOS/Bertfinity`: prüft sofort, lädt und tauscht ohne Rückfrage; Ablauf steht in der Konsole („Bertfinity-Update:“) |
 | Icon | `npm run icon` |
 | Figuren backen | `npm run figures` (braucht `img2webp` aus `brew install webp`) |
 
@@ -30,6 +32,7 @@ src/
     tasks.js      geplante Aufgaben: speichern, launchd-Zeitpläne, Postfach
     transcript.js Claudes Gesprächsverlauf (JSONL) für das Ausgabefeld lesen
     fintag.js     oranges Finder-Etikett setzen
+    updater.js    Updates von GitHub-Releases prüfen, laden, Signatur prüfen, App austauschen
   preload/
     preload.js    sichere Brücke Oberfläche ↔ Hauptprozess (contextBridge)
   renderer/     Oberfläche (Browser-Seite)
@@ -68,7 +71,10 @@ docs/           Anleitung.txt (kommt ins DMG)
 - **Entwicklungs- und installierte Version trennen.** `npm start` nutzt „Bertfinity Dev“ als Datenordner. Das nicht ändern, sonst überschreibt die Entwicklung echte Aufgaben und Agenten.
 - **launchd-Einträge aufräumen.** Wer Aufgaben anlegt oder löscht, muss die plist-Datei und den launchd-Eintrag gemeinsam pflegen (`tasks.js`).
 - **Figuren:** Die WebP-Dateien in `src/renderer/figures/` sind erzeugt. Nicht von Hand bearbeiten, sondern `tools/render-figures.js` ändern und `npm run figures` laufen lassen.
-- **Signatur:** ad-hoc (`identity: "-"`), keine Apple-Beglaubigung. Deshalb der Schritt „Dennoch öffnen“ in der Anleitung.
+- **Signatur:** Seit 0.2.0 mit dem eigenen Zertifikat „Spozfinder Signatur“ (dasselbe wie bei Spozfinder und Spozfont), keine Apple-Beglaubigung. Deshalb der Schritt „Dennoch öffnen“ in der Anleitung. Das Zertifikat nicht wechseln oder umbenennen: Der Updater setzt eine neue Version nur ein, wenn sie dieselbe Designated Requirement erfüllt wie die laufende App.
+- **Updates (`src/main/updater.js`):** Fragt beim Start höchstens alle 20 Stunden `api.github.com/repos/roberthinterberger-art/bertfinity/releases/latest` (abschaltbar im App-Menü, Einstellung in `update.json` im Datenordner). Selbst austauschen nur, wenn die geladene App mit `codesign --verify --deep --strict -R=<Anforderung der laufenden App>` besteht, dieselbe Bundle-ID hat und neuer ist. Diese Prüfung nie entfernen oder lockern. Die alte App kommt in den Papierkorb. Selbst gebaute Apps (`dist/mac-arm64` im Projekt) tauschen sich nicht aus. Der Neustart wartet per `/bin/sh -c` mit festem Befehlstext, Prozessnummer und Pfad nur als `$1`/`$2`.
+- **Releases:** Version in `package.json` hochzählen, committen, `npm run release`, dann `gh release create vX.Y.Z dist-release/Bertfinity.zip <DMG>`. Der Anhang muss genau `Bertfinity.zip` heißen (darin `Bertfinity.app` oben, mit `ditto` gepackt, damit die Symlinks im Electron-Framework erhalten bleiben). Die Release-Notizen zeigt die App im Update-Fenster, also kurz und auf Deutsch.
+- **Nie `npm run dist` oder `npm run release` mit Ausgabe nach `dist/` bauen, ohne zu fragen:** Dort liegt die App, mit der der Nutzer arbeitet.
 
 ## Nicht einchecken
 

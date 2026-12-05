@@ -24,6 +24,17 @@ let win;
 // Eigene Agenten und Rat „Mein Team“: zweites Plugin im Datenordner.
 const team = require('./agents')({ ipcMain, dialog, shell, getWin: () => win, dataDir: DATA_DIR });
 
+// Updates von GitHub (Releases), wie in Spozfinder. Siehe updater.js.
+const updater = require('./updater')({
+  dataDir: DATA_DIR,
+  getWin: () => win,
+  quit: () => {
+    allowQuit = true;
+    for (const { proc } of sessions.values()) proc.kill();
+    app.quit();
+  },
+});
+
 const sessions = new Map(); // id -> { proc }
 let nextId = 1;
 
@@ -338,7 +349,22 @@ function buildMenu() {
   const cmd = (c) => () => send('menu', c);
   const tabKeys = Array.from({ length: 9 }, (_, i) => ({ label: `Tab ${i + 1}`, accelerator: `CmdOrCtrl+${i + 1}`, click: cmd(`tab-${i + 1}`), visible: false }));
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { role: 'appMenu' },
+    {
+      role: 'appMenu',
+      submenu: [
+        { role: 'about' },
+        { label: 'Nach Updates suchen …', click: () => updater.checkNow(), enabled: app.isPackaged },
+        { label: 'Automatisch nach Updates suchen', type: 'checkbox', checked: updater.enabled(), enabled: app.isPackaged, click: (item) => updater.setEnabled(item.checked) },
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    },
     {
       label: 'Ablage',
       submenu: [
@@ -369,6 +395,8 @@ app.whenReady().then(() => {
     const note = (message, detail) => dialog.showMessageBox(win, { type: 'info', message, detail });
     if (tempLocation) note('Bitte Bertfinity in den Ordner „Programme“ ziehen', 'Beende Bertfinity, zieh es in den Ordner „Programme“ und starte es von dort. Sonst funktionieren die geplanten Aufgaben nicht.');
     if (!claude) note('Claude Code wurde nicht gefunden', 'Bertfinity braucht Claude Code. Installiere es, melde dich einmal im Terminal mit „claude“ an und starte Bertfinity dann neu.\n\nAnleitung: https://code.claude.com/docs');
+    // Einmal am Tag bei GitHub nach einer neuen Version fragen (abschaltbar im App-Menü).
+    if (!tempLocation) setTimeout(() => updater.checkIfDue(), 4000);
   });
 });
 app.on('window-all-closed', () => {

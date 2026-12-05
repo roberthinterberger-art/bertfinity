@@ -1,7 +1,7 @@
 {
   "name": "bertfinity",
   "productName": "Bertfinity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Terminal-Arbeitsumgebung rund um Claude Code mit Agenten, Skills und Rat",
   "main": "src/main/main.js",
   "private": true,
@@ -12,7 +12,8 @@
     "dist": "electron-builder --mac --dir",
     "dmg": "electron-builder --mac dmg --arm64 -c.directories.output=dist-neu",
     "icon": "electron tools/render-icon.js",
-    "figures": "electron tools/render-figures.js"
+    "figures": "electron tools/render-figures.js",
+    "release": "electron-builder --mac --dir -c.directories.output=dist-release && rm -f dist-release/Bertfinity.zip && ditto -c -k --keepParent dist-release/mac-arm64/Bertfinity.app dist-release/Bertfinity.zip"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
@@ -69,7 +70,7 @@
       ],
       "icon": "build/icon.icns",
       "category": "public.app-category.developer-tools",
-      "identity": "-",
+      "identity": "Spozfinder Signatur",
       "hardenedRuntime": false,
       "extendInfo": {
         "NSAppleEventsUsageDescription": "Bertfinity zeigt Mitteilungen, wenn tägliche Agenten-Aufgaben fertig sind.",
