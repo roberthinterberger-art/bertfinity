@@ -6,6 +6,7 @@ const chatview = (() => {
   const view = $('#chat');
   const list = $('#chatList');
   const busy = $('#chatBusy');
+  const queueBox = $('#chatQueue');
   const toggle = $('#chatToggle');
   const composerToggle = $('#composerToggle');
   let on = localStorage.getItem('chat') !== 'off';
@@ -161,6 +162,7 @@ const chatview = (() => {
   function append(items) {
     let last = list.lastElementChild;
     for (const it of items) {
+      if (it.k === 'queue') continue;
       if (it.k === 'tool') {
         if (!last?.classList.contains('chat-tools')) { last = toolGroup(); list.append(last); }
         addTool(last, it);
@@ -185,12 +187,15 @@ const chatview = (() => {
     if (reading || !tab?.transcript) return;
     reading = true;
     try {
-      if (!tab.chat || tab.chat.file !== tab.transcript) tab.chat = { file: tab.transcript, offset: 0, items: [] };
+      if (!tab.chat || tab.chat.file !== tab.transcript) tab.chat = { file: tab.transcript, offset: 0, items: [], queue: [] };
       const c = tab.chat;
       const r = await bf.transcript(c.file, c.offset);
       if (r.error || tab.chat !== c) return;
-      if (r.offset < c.offset || (r.reset && c.offset)) { c.items = []; if (rendered === tab) { list.textContent = ''; } }
+      if (r.offset < c.offset || (r.reset && c.offset)) { c.items = []; c.queue = []; if (rendered === tab) { list.textContent = ''; } }
       c.offset = r.offset;
+      if (!r.items.length) return;
+      for (const it of r.items) if (it.k === 'queue') queueOp(c.queue, it);
+      r.items = r.items.filter((it) => it.k !== 'queue');
       if (!r.items.length) return;
       c.items.push(...r.items);
       if (c.items.length > 1500) c.items.splice(0, c.items.length - 1500);
@@ -200,6 +205,39 @@ const chatview = (() => {
         if (stick) view.scrollTop = view.scrollHeight;
       }
     } finally { reading = false; }
+  }
+
+  // ---------- Warteschlange ----------
+  function queueOp(q, it) {
+    if (it.op === 'add') q.push({ text: it.text, hidden: it.hidden });
+    else if (it.op === 'shift') q.shift();
+    else if (it.op === 'clear') q.length = 0;
+    else if (it.op === 'remove') {
+      const i = q.findIndex((e) => e.text === it.text);
+      if (i >= 0) q.splice(i, 1);
+    }
+  }
+  let queueKey = '';
+  function renderQueue(tab) {
+    const q = shown && tab?.chat ? tab.chat.queue.filter((e) => !e.hidden) : [];
+    const key = q.map((e) => e.text).join('\u0000');
+    if (key === queueKey) return;
+    queueKey = key;
+    queueBox.textContent = '';
+    queueBox.hidden = !q.length;
+    if (!q.length) return;
+    for (const e of q) {
+      const el = document.createElement('div');
+      el.className = 'chat-user chat-queued';
+      el.textContent = e.text;
+      queueBox.append(el);
+    }
+    const note = document.createElement('div');
+    note.className = 'chat-queued-label';
+    note.textContent = q.length === 1 ? 'Wartet – wird gelesen, sobald Claude so weit ist' : `${q.length} Nachrichten warten – werden gelesen, sobald Claude so weit ist`;
+    queueBox.append(note);
+    const stick = view.scrollHeight - view.scrollTop - view.clientHeight < 160;
+    if (stick) view.scrollTop = view.scrollHeight;
   }
 
   function renderAll(tab) {
@@ -240,6 +278,14 @@ const chatview = (() => {
       if (!on || Date.now() - missingSince > 250) { missingSince = 0; setShown(false); }
     }
     busy.hidden = !(shown && tab?.claudeState === 'active');
+    // Mit Esc abgebrochen: Claude holt Wartendes zurück in die Eingabezeile, ohne es zu vermerken.
+    if (tab?.chat?.queue.length) {
+      if (tab.claudeState === 'off') {
+        tab.chat.idleSince ||= Date.now();
+        if (Date.now() - tab.chat.idleSince > 4000) tab.chat.queue.length = 0;
+      } else tab.chat.idleSince = 0;
+    }
+    renderQueue(tab);
   }
   setInterval(update, 80);
   setInterval(() => { if (on && active?.transcript) pull(active); }, 400);

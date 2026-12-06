@@ -26,7 +26,9 @@ Gut zu wissen:
 - Ausgabefeld: Claudes Antworten erscheinen lesbar wie in der
   Claude-App. Fragt Claude etwas oder braucht eine Freigabe, kommt
   das Terminal von selbst nach vorn. Mit dem Schalter „Ausgabefeld“
-  siehst du wieder das Terminal.
+  siehst du wieder das Terminal. Schickst du etwas, während Claude noch
+  arbeitet, steht es als blasse Nachricht mit „Wartet“ unten, bis
+  Claude es liest.
 - „Memory speichern“ (unten links): Claude hält den Stand des Gesprächs
   fest, damit du später mit „weiter“ anknüpfen kannst. Der Projektordner
   bekommt dabei im Finder das orange Etikett.

@@ -69,7 +69,25 @@ function userText(content) {
 function parse(line) {
   let d;
   try { d = JSON.parse(line); } catch { return []; }
-  if (d.isSidechain || d.isMeta || !d.message) return [];
+  if (d.isSidechain || d.isMeta) return [];
+  // Warteschlange: Nachrichten, die geschickt wurden, während Claude noch arbeitet.
+  // Einträge vom System (z. B. <task-notification>) zählen mit, damit „dequeue“ den richtigen trifft.
+  if (d.type === 'queue-operation') {
+    const text = typeof d.content === 'string' ? d.content : '';
+    if (d.operation === 'enqueue') return [{ k: 'queue', op: 'add', text, hidden: !text.trim() || /^\s*</.test(text) }];
+    if (d.operation === 'remove') return [{ k: 'queue', op: 'remove', text }];
+    if (d.operation === 'dequeue') return [{ k: 'queue', op: 'shift' }];
+    if (/^(clear|popAll)$/.test(d.operation)) return [{ k: 'queue', op: 'clear' }];
+    return [];
+  }
+  // Mitten in Claudes Arbeit übernommene Nachricht: steht nur als Anhang im Verlauf.
+  if (d.type === 'attachment' && d.attachment?.type === 'queued_command') {
+    const a = d.attachment;
+    if (a.origin?.kind && a.origin.kind !== 'human') return [];
+    const text = typeof a.prompt === 'string' ? userText(a.prompt) : null;
+    return text ? [{ k: 'user', text, id: d.uuid }] : [];
+  }
+  if (!d.message) return [];
   const content = d.message.content;
   if (d.type === 'user') {
     if (d.origin && d.origin.kind && d.origin.kind !== 'human') return [];
