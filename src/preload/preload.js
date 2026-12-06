@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('bf', {
     remove: (id) => ipcRenderer.invoke('tasks:delete', id),
     runNow: (id) => ipcRenderer.invoke('tasks:runNow', id),
     isRunning: (id) => ipcRenderer.invoke('tasks:isRunning', id),
+    runningAll: () => ipcRenderer.invoke('tasks:runningAll'),
+    stop: (id) => ipcRenderer.invoke('tasks:stop', id),
     onRunning: (cb) => ipcRenderer.on('tasks:running', (_e, ids) => cb(ids)),
     onChanged: (cb) => ipcRenderer.on('tasks:changed', () => cb()),
   },
@@ -46,6 +48,7 @@ contextBridge.exposeInMainWorld('bf', {
     list: () => ipcRenderer.invoke('inbox:list'),
     read: (file) => ipcRenderer.invoke('inbox:read', file),
     remove: (file) => ipcRenderer.invoke('inbox:delete', file),
+    lesson: (file, index, apply) => ipcRenderer.invoke('inbox:lesson', { file, index, apply }),
     onChanged: (cb) => ipcRenderer.on('inbox:changed', () => cb()),
   },
   spoz: {

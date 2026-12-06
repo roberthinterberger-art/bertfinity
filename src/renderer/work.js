@@ -38,7 +38,19 @@ async function loadWork() {
 }
 bf.inbox.onChanged(loadWork);
 bf.tasks.onChanged(loadWork);
-bf.tasks.onRunning((ids) => { tasksRunning = ids; if (openPopover) renderPopover(openPopover); });
+bf.tasks.onRunning((ids) => { tasksRunning = ids; if (openPopover) renderPopover(openPopover); pollRunning(); });
+
+// Läufe über launchd meldet niemand: solange ein Agenten-Fenster offen ist, nachfragen.
+let launchdRunning = [];
+const isBusy = (id) => tasksRunning.includes(id) || launchdRunning.includes(id);
+async function pollRunning() {
+  if (!openPopover) return;
+  const ids = await bf.tasks.runningAll().catch(() => null);
+  if (!ids || ids.slice().sort().join() === launchdRunning.slice().sort().join()) return;
+  launchdRunning = ids;
+  if (openPopover) renderPopover(openPopover);
+}
+setInterval(pollRunning, 4000);
 
 function refreshMailBadges() {
   for (const a of [CLAUDE_CFG, ...window.BF_AGENTS]) {
@@ -59,8 +71,13 @@ function renderAgentWork(cfg) {
   pop.append(el('div', 'pop-section', 'Postfach'));
   if (!mails.length) pop.append(el('div', 'pop-empty', 'Noch keine Berichte'));
   for (const m of mails) {
+    const waiting = /wartet/i.test(m.jobStatus || '');
+    const open = (m.lessons || []).filter((l) => !l.state).length;
     const row = el('button', 'pop-mail' + (m.read ? '' : ' unread') + (m.ok ? '' : ' failed'));
-    row.append(el('span', 'pm-title', m.title), el('span', 'pm-date', fmtDate(m.created)));
+    const extra = [waiting ? 'wartet auf dein OK' : '', open ? `${open} Lehre${open === 1 ? '' : 'n'} zum Prüfen` : ''].filter(Boolean);
+    const date = el('span', 'pm-date', fmtDate(m.created));
+    if (extra.length) date.append(' · ', el('span', 'pm-flag', extra.join(' · ')));
+    row.append(el('span', 'pm-title', m.title), date);
     row.onclick = () => openReport(m, cfg);
     pop.append(row);
   }
@@ -73,22 +90,25 @@ function renderAgentWork(cfg) {
     const info = el('button', 'pt-info');
     info.title = 'Bearbeiten';
     info.append(
-      el('span', 'pt-when', `${t.time} · ${t.once ? onceText(t.once) : daysText(t.days)}${t.done ? ' · erledigt' : t.missed ? ' · verpasst' : t.enabled ? '' : ' · pausiert'}`),
+      el('span', 'pt-when', `${t.time} · ${t.once ? onceText(t.once) : daysText(t.days)}${t.auftrag ? ' · Auftrag' : ''}${t.done ? ' · erledigt' : t.missed ? ' · verpasst' : t.enabled ? '' : ' · pausiert'}`),
       el('span', 'pt-prompt', t.prompt),
       el('span', 'pt-dir', shortPath(t.cwd)),
     );
     info.onclick = () => openTaskForm(cfg, t);
-    const busy = tasksRunning.includes(t.id);
-    const run = el('button', 'pt-btn' + (busy ? ' busy' : ''), busy ? '' : '▶');
-    run.title = busy ? 'Läuft gerade …' : 'Jetzt ausführen';
-    run.disabled = busy;
-    run.onclick = () => bf.tasks.runNow(t.id);
+    const busy = isBusy(t.id);
+    const run = el('button', 'pt-btn' + (busy ? ' busy' : ''), busy ? '■' : '▶');
+    run.title = busy ? 'Läuft gerade · klicken zum Stoppen' : 'Jetzt ausführen';
+    run.onclick = busy
+      ? () => confirmBox('Den laufenden Durchgang abbrechen? Die Aufgabe bleibt geplant und läuft beim nächsten Termin wieder. Ins Postfach kommt eine Notiz „abgebrochen“.',
+        'Stoppen', async () => { await bf.tasks.stop(t.id).catch(() => {}); setTimeout(pollRunning, 1500); })
+      : () => { bf.tasks.runNow(t.id); setTimeout(pollRunning, 1500); };
     row.append(info, run);
     pop.append(row);
   }
   const add = el('button', 'pop-add', '+ Aufgabe hinzufügen');
   add.onclick = () => openTaskForm(cfg);
   pop.append(add);
+  pollRunning();
 }
 
 // ---------- Modal ----------
@@ -151,6 +171,8 @@ function openTaskForm(cfg, task) {
     </div>
     <label>Projektordner<div class="dir-row"><input name="cwd" spellcheck="false" placeholder="/Pfad/zum/Projekt"><button type="button" class="small" data-act="pick">Ordner wählen …</button><button type="button" class="small" data-act="cur">Aktuelles Projekt</button></div></label>
     <label class="check"><input type="checkbox" name="enabled"> Aktiv</label>
+    <label class="check job-only"><input type="checkbox" name="auftrag"> Als Auftrag ausführen</label>
+    <p class="hint job-only">Mit Auftragsmappe. Bei wichtigen Entscheidungen hält Claude an und wartet auf dein OK im Postfach. Was das Team dabei lernt, kommt als Vorschlag ins Postfach.</p>
     <label class="check warn"><input type="checkbox" name="allowWrite"> Darf Dateien ändern und Befehle ausführen</label>
     <p class="hint warn-text" hidden>Achtung: Der Agent läuft unbeaufsichtigt und liest dabei Webseiten. Eine präparierte Seite könnte ihn zu Befehlen verleiten. Nur für vertrauenswürdige Projekte einschalten.</p>
     <p class="hint">Ohne Häkchen darf der Agent nur im Projektordner lesen und im Web suchen. Läuft auch, wenn Bertfinity geschlossen ist. Schläft der Mac zur Uhrzeit, holt macOS die Aufgabe beim Aufwachen nach. Jeder Lauf verbraucht Claude-Kontingent.</p>
@@ -167,6 +189,8 @@ function openTaskForm(cfg, task) {
   box.cwd.value = t.cwd;
   box.enabled.checked = t.enabled;
   box.allowWrite.checked = !!t.allowWrite;
+  box.auftrag.checked = !!t.auftrag;
+  for (const n of box.querySelectorAll('.job-only')) n.hidden = cfg.id !== 'claude';
   box.once.value = t.once || isoDay(soon);
   // Regelmäßig (Wochentage) oder einmalig (Datum mit Wochentag).
   let once = !!t.once;
@@ -238,6 +262,7 @@ function openTaskForm(cfg, task) {
         cwd,
         enabled: box.enabled.checked,
         allowWrite: box.allowWrite.checked,
+        auftrag: cfg.id === 'claude' && box.auftrag.checked,
       });
       await loadWork();
       if (res.task.enabled && !res.scheduled) return fail('Gespeichert, aber macOS hat den Zeitplan nicht angenommen.');
@@ -252,12 +277,38 @@ async function openReport(meta, cfg) {
   const text = await bf.inbox.read(meta.file);
   const box = el('div', 'modal report');
   const cost = meta.cost != null ? ` · ca. $${meta.cost.toFixed(2)}` : '';
-  const head = el('div', 'report-meta', `${cfg.label} · ${new Date(meta.created).toLocaleString('de-DE')} · ${meta.seconds} s${cost}`);
+  const job = meta.job ? ` · Auftrag: ${meta.jobStatus || 'ohne Status'}` : '';
+  const head = el('div', 'report-meta', `${cfg.label} · ${new Date(meta.created).toLocaleString('de-DE')} · ${meta.seconds} s${cost}${job}`);
   const body = el('div', 'report-body');
   body.innerHTML = markdown(text);
   for (const a of body.querySelectorAll('a')) {
     a.title = a.href; // echtes Ziel zeigen, auch wenn der Linktext etwas anderes sagt
     a.onclick = (e) => { e.preventDefault(); window.open(a.href); };
+  }
+
+  // Lehren aus einem Auftrag: einzeln übernehmen oder verwerfen.
+  const lessons = el('div', 'lessons');
+  if (meta.lessons?.length) {
+    lessons.append(el('h3', 'lessons-head', 'Was das Team gelernt hat'),
+      el('p', 'hint', 'Übernehmen schreibt den Punkt mit Datum ins Agentur-Wissen. Du kannst ihn dort jederzeit ändern oder löschen.'));
+    meta.lessons.forEach((l, i) => {
+      const who = l.target === 'notiz' ? `Notizen ${window.BF_AGENTS.find((a) => a.id === l.agent)?.label || l.agent}` : 'Handbuch';
+      const row = el('div', 'lesson' + (l.state ? ` ${l.state}` : ''));
+      row.append(el('span', 'lesson-text', l.text), el('span', 'lesson-where', `→ ${who}`));
+      if (l.state) row.append(el('span', 'lesson-state', l.state === 'applied' ? 'übernommen' : 'verworfen'));
+      else {
+        const act = async (apply) => {
+          try { await bf.inbox.lesson(meta.file, i, apply); l.state = apply ? 'applied' : 'dismissed'; openReport(meta, cfg); }
+          catch (ex) { noticeBox(String(ex.message || ex).replace(/^.*Error: /, '')); }
+        };
+        const no = el('button', 'small', 'Verwerfen');
+        no.onclick = () => act(false);
+        const yes = el('button', 'small primary', 'Übernehmen');
+        yes.onclick = () => act(true);
+        row.append(no, yes);
+      }
+      lessons.append(row);
+    });
   }
 
   const del = el('button', 'danger', 'Löschen');
@@ -267,11 +318,21 @@ async function openReport(meta, cfg) {
   const cont = el('button', 'primary', 'Im Terminal weitermachen');
   cont.onclick = () => {
     closeModal();
-    pasteToClaude(`Hier ist der Bericht vom ${cfg.label}-Agenten: ${pathRef(meta.file)} – lass uns daran weiterarbeiten. `);
+    pasteToClaude(meta.job
+      ? `Mach bitte mit dem Auftrag in der Mappe „${meta.job}“ weiter (Agentur-Ordner, auftraege/; Bericht: ${pathRef(meta.file)}). Lies sie zuerst und arbeite nach dem Skill bertfinity:auftrag. `
+      : `Hier ist der Bericht vom ${cfg.label}-Agenten: ${pathRef(meta.file)} – lass uns daran weiterarbeiten. `);
   };
   const actions = el('div', 'actions');
-  actions.append(del, el('span', 'spacer'), close, cont);
-  box.append(head, body, actions);
+  actions.append(del);
+  if (meta.job) {
+    const mappe = el('button', '', 'Mappe öffnen');
+    mappe.onclick = () => openJob({ name: meta.job, status: meta.jobStatus });
+    actions.append(mappe);
+  }
+  actions.append(el('span', 'spacer'), close, cont);
+  box.append(head, body);
+  if (meta.lessons?.length) box.append(lessons);
+  box.append(actions);
   showModal(box);
   loadWork(); // als gelesen markiert
 }

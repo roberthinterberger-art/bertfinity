@@ -75,6 +75,26 @@ const team = Array.isArray(cfg.agents) && cfg.agents.length ? cfg.agents
 const agentType = team.find((a) => a.id === task.agent)?.type || `bertfinity:${task.agent}`;
 
 const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+// „Als Auftrag“: Claude arbeitet nach dem Skill auftrag. Mappe und Lehren schreibt nicht Claude
+// (es darf nichts außerhalb des Projekts ändern), sondern gibt sie in festen Blöcken zurück;
+// dieser Läufer legt die Mappe ab und hängt die Lehren als Vorschläge an den Bericht.
+const asJob = task.agent === 'claude' && task.auftrag === true;
+const JOB_FINISH = [
+  'Arbeite das als Auftrag nach dem Skill bertfinity:auftrag ab (Plan, Agenten, QA-Schleife, Haltepunkte).',
+  'Besonderheiten, weil niemand zuschaut:',
+  '- Leg keine Datei für die Mappe an und schreib nichts ins Handbuch oder in die Notizen. Das erledigt Bertfinity aus deiner Antwort.',
+  '- An einem Haltepunkt (veröffentlichen, hochladen, verschicken, löschen, viele Dateien ändern, Geld, Geschmacksfragen):',
+  '  alles bis dorthin fertig machen, dann anhalten und Status „wartet auf OK“. Nicht selbst entscheiden.',
+  '',
+  'Deine Antwort hat genau drei Teile in dieser Reihenfolge:',
+  '1. Der Bericht auf Deutsch in Markdown: erste Zeile eine Überschrift (# …) mit dem Wichtigsten, dann was erledigt ist',
+  '   (mit Dateipfaden), was offen ist. Wartest du auf ein OK, schreib als Letztes „Dein OK nötig:“ und genau, was freizugeben ist.',
+  '2. Die vollständige Auftragsmappe im Aufbau aus dem Skill, mit einer Status-Zeile (fertig, wartet auf OK oder abgebrochen),',
+  '   eingerahmt von den Zeilen <!-- MAPPE --> und <!-- /MAPPE -->.',
+  '3. Höchstens fünf Lehren, die beim nächsten Mal wirklich helfen, eingerahmt von <!-- LEHREN --> und <!-- /LEHREN -->,',
+  '   eine pro Zeile: „- [handbuch] …“ für alle oder „- [notiz:<agent-id>] …“ für einen Agenten (z. B. [notiz:seo]).',
+  '   Ein Satz je Lehre, ohne Datum. Gibt es keine, lass den Block leer.',
+];
 const prompt = [
   `Heute ist ${today}. Dies ist eine geplante, unbeaufsichtigte Aufgabe aus Bertfinity – niemand kann Rückfragen beantworten.`,
   `Projektordner: ${task.cwd}`,
@@ -85,13 +105,15 @@ const prompt = [
     ...team.map((a) => `- ${a.type} – ${a.label}${a.description ? `: ${a.description}` : ''}`),
     '',
   ] : []),
-  `Aufgabe: ${task.prompt}`,
+  `${asJob ? 'Auftrag' : 'Aufgabe'}: ${task.prompt}`,
   '',
-  'Schreib als Ergebnis einen kurzen Bericht auf Deutsch in Markdown:',
-  '- erste Zeile: eine Überschrift (# …), die das Wichtigste in wenigen Worten sagt',
-  '- dann die Funde als Liste, jeweils mit Quelle (URL) und einem Satz, warum es für das Projekt relevant ist',
-  '- am Ende „Vorschlag:“ mit dem sinnvollsten nächsten Schritt',
-  'Wenn es heute nichts wirklich Relevantes gibt, sag das ehrlich in zwei Sätzen statt aufzufüllen.',
+  ...(asJob ? JOB_FINISH : [
+    'Schreib als Ergebnis einen kurzen Bericht auf Deutsch in Markdown:',
+    '- erste Zeile: eine Überschrift (# …), die das Wichtigste in wenigen Worten sagt',
+    '- dann die Funde als Liste, jeweils mit Quelle (URL) und einem Satz, warum es für das Projekt relevant ist',
+    '- am Ende „Vorschlag:“ mit dem sinnvollsten nächsten Schritt',
+    'Wenn es heute nichts wirklich Relevantes gibt, sag das ehrlich in zwei Sätzen statt aufzufüllen.',
+  ]),
 ].join('\n');
 
 const args = [
@@ -127,12 +149,12 @@ let out = '';
 let err = '';
 child.stdout.on('data', (d) => { out += d; });
 child.stderr.on('data', (d) => { err += d; });
-const killer = setTimeout(() => child.kill('SIGTERM'), (task.timeoutMin || (task.agent === 'claude' ? 30 : 15)) * 60_000);
+const killer = setTimeout(() => child.kill('SIGTERM'), (task.timeoutMin || (asJob ? 60 : task.agent === 'claude' ? 30 : 15)) * 60_000);
 
 let finished = false;
 child.on('error', (e) => finish(127, `claude konnte nicht gestartet werden (${e.code || e.message}). Pfad: ${cfg.claudePath || 'claude'}`));
 child.on('close', (code) => finish(code));
-// Aufgabe gelöscht, während sie läuft (bootout oder Bertfinity schickt SIGTERM):
+// Gestoppt oder gelöscht, während sie läuft (Bertfinity bzw. launchd schickt SIGTERM):
 // claude beenden und statt eines Berichts eine Notiz „abgebrochen“ ablegen.
 let cancelled = false;
 process.on('SIGTERM', () => {
@@ -158,8 +180,25 @@ function finish(code, startError) {
   } catch {
     text = out.trim();
   }
-  if (cancelled) { ok = false; text = '# Aufgabe abgebrochen\n\nDie Aufgabe wurde gelöscht, während sie lief. Der Durchgang wurde abgebrochen, ein Ergebnis gibt es nicht.'; }
+  if (cancelled) { ok = false; text = '# Aufgabe abgebrochen\n\nDer Durchgang wurde abgebrochen, während er lief (gestoppt oder Aufgabe gelöscht). Ein Ergebnis gibt es nicht.'; }
   else if (!ok) text = `# Aufgabe fehlgeschlagen\n\n${text || err.trim() || `Exit-Code ${code}`}`;
+
+  // Auftrag: Mappe ablegen, Lehren als Vorschläge herauslösen.
+  let job;
+  let lessons = [];
+  if (asJob && ok) {
+    const block = (name) => {
+      const m = text.match(new RegExp(`<!--\\s*${name}\\s*-->([\\s\\S]*?)<!--\\s*/${name}\\s*-->`, 'i'));
+      if (m) text = text.replace(m[0], '');
+      return m ? m[1].trim() : '';
+    };
+    const mappe = block('MAPPE');
+    lessons = block('LEHREN').split('\n').map((l) => l.match(/^\s*[-*]\s*\[(handbuch|notiz:([a-z][a-z0-9-]{0,40}))\]\s*(.+)$/i))
+      .filter(Boolean).slice(0, 5)
+      .map((m) => ({ target: m[2] ? 'notiz' : 'handbuch', ...(m[2] ? { agent: m[2].toLowerCase() } : {}), text: m[3].trim().slice(0, 400) }));
+    text = text.trim();
+    if (mappe) job = saveJob(mappe);
+  }
 
   if (plannedOnce) retireOnce(); // vor dem Postfach: Bertfinity lädt beim neuen Bericht auch die Aufgaben neu
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -170,13 +209,38 @@ function finish(code, startError) {
     id, taskId: task.id, agent: task.agent, title, ok,
     created: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 1000),
     cost, cwd: task.cwd, read: false,
+    ...(job ? { job: job.name, jobStatus: job.status } : {}),
+    ...(lessons.length ? { lessons } : {}),
   }, null, 2));
 
   // macOS-Mitteilung
   const label = task.agentLabel || task.agent;
-  const msg = ok ? title : cancelled ? 'Aufgabe abgebrochen' : 'Aufgabe fehlgeschlagen';
+  const waiting = /wartet/i.test(job?.status || '');
+  const msg = ok ? (waiting ? `Wartet auf dein OK: ${title}` : title) : cancelled ? 'Aufgabe abgebrochen' : 'Aufgabe fehlgeschlagen';
   execFile('/usr/bin/osascript', [
     '-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title (item 2 of argv)', '-e', 'end run',
     msg, `Bertfinity · ${label}`,
   ], () => bootoutOnce(() => process.exit(ok ? 0 : 1)));
+}
+
+// Mappe als auftraege/JJJJ-MM-TT-titel.md ablegen (nie eine bestehende überschreiben).
+function saveJob(mappe) {
+  if (!cfg.agenturDir) return undefined;
+  try {
+    const dir = path.join(cfg.agenturDir, 'auftraege');
+    fs.mkdirSync(dir, { recursive: true });
+    const title = (mappe.match(/^#\s+(.+)$/m)?.[1] || task.prompt).replace(/^Auftrag:\s*/i, '');
+    const slug = title.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50).replace(/-+$/, '') || 'auftrag';
+    const d = new Date();
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    let name = `${day}-${slug}.md`;
+    for (let i = 2; fs.existsSync(path.join(dir, name)); i++) name = `${day}-${slug}-${i}.md`;
+    fs.writeFileSync(path.join(dir, name), `${mappe}\n`, { flag: 'wx' });
+    const status = mappe.match(/^\*{0,2}Status:\*{0,2}\s*(.+)$/im)?.[1].replace(/\*+/g, '').trim() || '';
+    return { name, status };
+  } catch (e) {
+    console.error('Mappe konnte nicht gespeichert werden:', e.message);
+    return undefined;
+  }
 }

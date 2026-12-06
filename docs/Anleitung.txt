@@ -44,6 +44,13 @@ Gut zu wissen:
   Plan, verteilt die Arbeit an die Agenten, lässt das Ergebnis prüfen
   und berichtet. Vor dem Veröffentlichen, Hochladen oder Verschicken
   fragt Claude immer. Den Stand hält eine Auftragsmappe fest.
+  Aufträge lassen sich auch planen: Klick auf Claude, „+ Aufgabe
+  hinzufügen“ und „Als Auftrag ausführen“ anhaken. Bei wichtigen
+  Entscheidungen wartet der Auftrag dann im Postfach auf dein OK, und
+  was das Team gelernt hat, übernimmst du dort mit „Übernehmen“.
+- Laufende geplante Aufgabe stoppen: Klick auf den Agenten, dann auf ■
+  neben der Aufgabe. Nur dieser Durchgang wird abgebrochen, der
+  Zeitplan bleibt.
 - Agentur-Wissen (Buch-Symbol oben): das Handbuch für alle und die
   Notizen jedes Agenten. Claude trägt dort ein, was das Team aus
   Aufträgen und deinen Rückmeldungen lernt. Du kannst alles lesen und

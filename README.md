@@ -38,7 +38,7 @@ Die Entwicklungsversion nutzt eigene Daten (`~/Library/Application Support/Bertf
 | Auftrag geben | Claude plant als Projektleiter einen größeren Auftrag, führt eine Auftragsmappe, verteilt die Schritte an die Agenten, lässt QA prüfen und fragt vor dem Veröffentlichen, Hochladen oder Verschicken |
 | Spozfinder | Projekt und Dateien in Spozfinder zeigen, über Spozfinder auf einen Server hochladen (immer mit Rückfrage dort), Dateinamen im Ausgabefeld anklickbar, Claude darf auf freigegebenen Servern lesen (jedes Mal Touch ID) |
 | Spozfont | Claude kann deine Schriften abfragen (vorhanden, aktiv, was ein Dokument braucht) und sie aktivieren – nur nach deiner Bestätigung in Spozfont (ab Spozfont 1.2) |
-| Geplante Aufgaben | Regelmäßig oder einmalig, laufen über launchd im Hintergrund, Berichte im Postfach |
+| Geplante Aufgaben | Regelmäßig oder einmalig, laufen über launchd im Hintergrund, Berichte im Postfach, laufender Durchgang lässt sich stoppen. Mit Claude auch als Auftrag: Mappe, Haltepunkte mit OK im Postfach, Lehren als Vorschlag |
 | Memory speichern | Claude hält den Stand fest; der Ordner bekommt das orange Finder-Etikett |
 | Updates | Sucht einmal am Tag auf GitHub nach einer neuen Version, lädt sie auf Wunsch, prüft die Signatur und startet neu (abschaltbar im App-Menü) |
 | Browser / Claude Desktop | Chrome mit „Claude in Chrome“ öffnen, Gespräch an Claude Desktop übergeben |

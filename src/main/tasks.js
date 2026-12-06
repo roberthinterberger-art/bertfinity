@@ -173,6 +173,7 @@ ${intervals}
       cwd,
       enabled: input.enabled !== false,
       allowWrite: input.allowWrite === true,
+      ...(input.agent === 'claude' && input.auftrag === true ? { auftrag: true } : {}),
       ...(input.model ? { model: String(input.model) } : {}),
     };
     if (!validTask(task)) throw new Error('Ungültige Angaben (Uhrzeit, Tage oder Datum prüfen).');
@@ -194,6 +195,23 @@ ${intervals}
   ipcMain.handle('tasks:isRunning', async (_e, id) => {
     if (!TASK_ID_RE.test(String(id))) return false;
     return runningNow.has(id) || !!(await launchdPid(id));
+  });
+  // Alle laufenden Aufgaben, auch die von launchd gestarteten (für den Stopp-Knopf).
+  ipcMain.handle('tasks:runningAll', async () => {
+    let list = [];
+    try { list = load().tasks; } catch { return [...runningNow]; }
+    const pids = await Promise.all(list.filter((t) => t.enabled && !runningNow.has(t.id)).map(async (t) => ((await launchdPid(t.id)) ? t.id : null)));
+    return [...runningNow, ...pids.filter(Boolean)];
+  });
+
+  // Stoppen bricht nur den laufenden Durchgang ab; Aufgabe und Zeitplan bleiben.
+  // Der Läufer fängt SIGTERM ab, beendet claude und schreibt „abgebrochen“ ins Postfach.
+  ipcMain.handle('tasks:stop', async (_e, id) => {
+    if (!TASK_ID_RE.test(String(id))) return false;
+    const child = runChildren.get(id);
+    if (child) { child.kill('SIGTERM'); return true; }
+    if (!(await launchdPid(id))) return false;
+    return launchctl('kill', 'SIGTERM', `gui/${uid}/${labelPrefix}${id}`);
   });
 
   // Löschen bricht einen laufenden Durchgang ab: den von „Jetzt ausführen“ direkt,
@@ -272,6 +290,52 @@ ${intervals}
     } catch { /* egal */ }
     try { return fs.readFileSync(file, 'utf8'); } catch { return ''; }
   });
+  // Lehre aus einem Auftrags-Bericht übernehmen (ins Handbuch oder in die Notizen eines Agenten)
+  // oder verwerfen. Der Text kommt aus der Bericht-Datei, nicht aus der Oberfläche.
+  ipcMain.handle('inbox:lesson', (_e, { file, index, apply }) => {
+    if (!inInbox(file) || !Number.isInteger(index)) return false;
+    const metaFile = file.replace(/\.md$/, '.json');
+    const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+    const lesson = meta.lessons?.[index];
+    if (!lesson || lesson.state) return false;
+    if (apply) {
+      const d = new Date();
+      const line = `- ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}: ${String(lesson.text).replace(/\s+/g, ' ').trim()}`;
+      if (lesson.target === 'notiz') {
+        const agent = team.all().find((a) => a.id === lesson.agent);
+        if (!agent) throw new Error('Diesen Agenten gibt es nicht (mehr).');
+        const notes = path.join(agenturDir, 'notizen', `${agent.id}.md`);
+        fs.mkdirSync(path.dirname(notes), { recursive: true });
+        let text = '';
+        try { text = fs.readFileSync(notes, 'utf8'); } catch { /* neu */ }
+        writeAtomic(notes, `${text ? text.replace(/\s*$/, '\n') : `# Notizen: ${agent.label}\n\n`}${line}\n`);
+      } else {
+        const hb = path.join(agenturDir, 'handbuch.md');
+        const text = fs.readFileSync(hb, 'utf8').replace(/\s*$/, '\n');
+        const head = text.match(/^## Gelernt aus Aufträgen[^\n]*\n/m);
+        let out;
+        if (!head) out = `${text}\n## Gelernt aus Aufträgen\n${line}\n`;
+        else {
+          // Ans Ende dieses Abschnitts, also vor die nächste Überschrift „## “.
+          const start = head.index + head[0].length;
+          const next = text.slice(start).search(/^## /m);
+          const end = next < 0 ? text.length : start + next;
+          const before = text.slice(0, end).replace(/\s*$/, '\n');
+          out = `${before}${line}\n${next < 0 ? '' : `\n${text.slice(end)}`}`;
+        }
+        writeAtomic(hb, out);
+      }
+    }
+    lesson.state = apply ? 'applied' : 'dismissed';
+    writeAtomic(metaFile, JSON.stringify(meta, null, 2));
+    return true;
+  });
+  function writeAtomic(file, body) {
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, body);
+    fs.renameSync(tmp, file);
+  }
+
   ipcMain.handle('inbox:delete', (_e, file) => {
     if (!inInbox(file)) return false;
     for (const f of [file, file.replace(/\.md$/, '.json')]) try { fs.unlinkSync(f); } catch { /* weg */ }

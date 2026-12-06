@@ -198,7 +198,9 @@ button.agent:hover { border-color: #3a3c42; }
 .pt-dir { font: 10.5px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pt-btn { width: 32px; background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--on); }
 .pt-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--on) 10%, transparent); }
-.pt-btn.busy { background: radial-gradient(circle, var(--accent) 3px, transparent 4px); animation: pulse 1s infinite; }
+.pt-btn.busy { color: var(--accent); font-size: 11px; animation: pulse 1s infinite; }
+.pt-btn.busy:hover { animation: none; border-color: var(--accent); }
+.pm-flag { color: var(--accent); }
 .pop-add { width: 100%; margin-top: 6px; padding: 7px; background: none; border: 1px dashed var(--line); border-radius: 7px; color: var(--muted); }
 .pop-add:hover { color: var(--text); border-color: var(--accent); }
 
@@ -258,6 +260,16 @@ button.agent:hover { border-color: #3a3c42; }
 .report-body li { margin: 4px 0; }
 .report-body a { color: #94c0ff; }
 .report-body code { font: 12px var(--mono); background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+/* Lehren aus einem Auftrag */
+.lessons { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.lessons-head { font-size: 14px; margin: 0; }
+.lesson { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border-radius: 6px; background: var(--bg); }
+.lesson .primary { background: var(--accent); border-color: var(--accent); color: #1a1205; font-weight: 600; }
+.lesson-text { flex: 1 1 260px; line-height: 1.4; }
+.lesson-where { font: 11px var(--mono); color: var(--muted); }
+.lesson-state { font-size: 11.5px; color: var(--muted); }
+.lesson.applied .lesson-state { color: var(--on); }
+.lesson.dismissed { opacity: .55; }
 
 .modal input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
 

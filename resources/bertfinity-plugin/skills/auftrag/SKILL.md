@@ -85,6 +85,8 @@ Im Hintergrund (`BERTFINITY_TASK` gesetzt) gibt es niemanden zum Fragen: Mach al
 2. **Nachbesprechung:** Geh die Lehren durch. Übernimm, was beim nächsten Mal hilft, in `notizen/<agent>.md` oder ins Handbuch (Regeln dafür stehen in deinem Agentur-Kontext). Nichts doppelt, Widersprüche ersetzen.
 3. **Bericht an den Nutzer**, kurz: was erledigt ist (mit Dateipfaden), was offen ist, was du ins Agentur-Wissen eingetragen hast, Pfad zur Mappe.
 
-Kannst du die Mappe nicht schreiben (z. B. geplante Aufgabe ohne Schreibrecht), führe sie stattdessen als Abschnitt in deinem Bericht.
+## Als geplante Aufgabe im Hintergrund
+
+Läuft der Auftrag als geplante Aufgabe (`BERTFINITY_TASK` gesetzt), legst du keine Mappe als Datei an und schreibst nichts ins Handbuch oder in die Notizen. Die Aufgabe sagt dir, in welchen Blöcken du Mappe und Lehren zurückgibst. Bertfinity legt die Mappe daraus an und zeigt die Lehren dem Nutzer als Vorschläge, die er einzeln übernimmt. Halte dich genau an das Format aus der Aufgabe.
 
 Antworte auf Deutsch, in einfacher Sprache.
