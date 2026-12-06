@@ -34,6 +34,8 @@ Die Entwicklungsversion nutzt eigene Daten (`~/Library/Application Support/Bertf
 | Agenten-Leiste | Schilder mit Figuren (3D oder Pixel) pro Agent, zeigen „arbeitet“ und „wartet“ |
 | Eigene Agenten | Anlegen, bearbeiten, ausblenden; daraus entsteht der Rat „Mein Team“ |
 | Rat | Mehrere Agenten beraten eine Frage und fassen eine Empfehlung zusammen |
+| Agentur-Wissen | Handbuch für alle und Notizen je Agent; Claude und jeder Agent bekommen sie beim Start, Claude trägt ein, was das Team aus Aufträgen und deinen Rückmeldungen lernt. Lesen und ändern über das Buch-Symbol oben |
+| Auftrag geben | Claude plant als Projektleiter einen größeren Auftrag, führt eine Auftragsmappe, verteilt die Schritte an die Agenten, lässt QA prüfen und fragt vor dem Veröffentlichen, Hochladen oder Verschicken |
 | Spozfinder | Projekt und Dateien in Spozfinder zeigen, über Spozfinder auf einen Server hochladen (immer mit Rückfrage dort), Dateinamen im Ausgabefeld anklickbar, Claude darf auf freigegebenen Servern lesen (jedes Mal Touch ID) |
 | Spozfont | Claude kann deine Schriften abfragen (vorhanden, aktiv, was ein Dokument braucht) und sie aktivieren – nur nach deiner Bestätigung in Spozfont (ab Spozfont 1.2) |
 | Geplante Aufgaben | Regelmäßig oder einmalig, laufen über launchd im Hintergrund, Berichte im Postfach |
@@ -51,7 +53,7 @@ Bertfinity sammelt keine Daten: keine Statistik, keine Konten, keine Werbung. Be
 
 - **Claude Code:** Was du in Bertfinity eingibst, geht über das offizielle Claude Code an Anthropic, unter deinem eigenen Konto. Es gelten die Bedingungen und die Datenschutzerklärung von Anthropic.
 - **Updates:** Einmal am Tag fragt Bertfinity bei GitHub nach einer neuen Version (abschaltbar im App-Menü). Wie bei jedem Abruf einer Webseite sieht GitHub dabei deine IP-Adresse.
-- Alles andere (Agenten, Aufgaben, Einstellungen) bleibt auf deinem Mac.
+- Alles andere (Agenten, Aufgaben, Agentur-Wissen, Auftragsmappen, Einstellungen) bleibt auf deinem Mac. Handbuch und Notizen gehen als Teil der Anweisungen an Claude, also nichts Geheimes hineinschreiben.
 
 ## Lizenz
 

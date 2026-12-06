@@ -39,6 +39,15 @@ Gut zu wissen:
   viel von der aktuellen Sitzung (5 Stunden) und der Woche verbraucht
   ist. Mit der Maus darüber steht, wann es zurückgesetzt wird. Die Werte
   kommen, sobald Claude im Tab einmal geantwortet hat. Nur mit Claude-Abo.
+- „Auftrag geben“ (oben rechts): Für größere Aufgaben, bei denen mehrere
+  Agenten helfen sollen. Claude plant als Projektleiter, zeigt dir den
+  Plan, verteilt die Arbeit an die Agenten, lässt das Ergebnis prüfen
+  und berichtet. Vor dem Veröffentlichen, Hochladen oder Verschicken
+  fragt Claude immer. Den Stand hält eine Auftragsmappe fest.
+- Agentur-Wissen (Buch-Symbol oben): das Handbuch für alle und die
+  Notizen jedes Agenten. Claude trägt dort ein, was das Team aus
+  Aufträgen und deinen Rückmeldungen lernt. Du kannst alles lesen und
+  ändern. Keine Passwörter hineinschreiben.
 - Mit Spozfinder (Dateimanager, freiwillig): Neben dem Projektnamen
   zeigt der Ordner-Knopf das Projekt in Spozfinder, der Wolken-Knopf
   lädt gewählte Dateien über Spozfinder auf deinen Server. Rechtsklick

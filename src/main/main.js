@@ -23,6 +23,8 @@ const DATA_DIR = process.env.BF_DATA_DIR || app.getPath('userData');
 let win;
 // Eigene Agenten und Rat „Mein Team“: zweites Plugin im Datenordner.
 const team = require('./agents')({ ipcMain, dialog, shell, getWin: () => win, dataDir: DATA_DIR });
+// Agentur-Wissen (Handbuch, Notizen je Agent, Auftragsmappen) im Datenordner.
+const wissen = require('./wissen')({ ipcMain, shell, dataDir: DATA_DIR, team });
 
 // Updates von GitHub (Releases), wie in Spozfinder. Siehe updater.js.
 const updater = require('./updater')({
@@ -161,6 +163,7 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd, tab }) => {
       BERTFINITY_NODE: process.execPath, // Node der App für die Statusmeldungen
       BERTFINITY_PLUGIN: PLUGIN_DIR,
       BERTFINITY_TEAM: team.teamDir,
+      BERTFINITY_AGENTUR: wissen.dir,
       ...(isZsh ? { ZDOTDIR: path.join(RES_DIR, 'zsh'), BERTFINITY_USER_ZDOTDIR: process.env.ZDOTDIR || '' } : {}),
       // bash: `claude` lädt in Bertfinity automatisch beide Plugins.
       'BASH_FUNC_claude%%': '() {  command claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" --settings "$BERTFINITY_PLUGIN/statusline-settings.json" "$@"; }',
@@ -339,6 +342,7 @@ const tasks = require('./tasks')({
   dataDir: DATA_DIR,
   pluginDir: PLUGIN_DIR,
   team,
+  agenturDir: wissen.dir,
   runnerPath: path.join(RES_DIR, 'runner', 'run-task.mjs'),
   send,
   labelPrefix: app.isPackaged ? 'com.bertfinity.task.' : 'com.bertfinity.dev.task.',

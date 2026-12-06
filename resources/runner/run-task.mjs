@@ -114,6 +114,8 @@ const args = [
 
 const started = Date.now();
 const env = { ...process.env, PATH: cfg.path || process.env.PATH, BERTFINITY_TASK: task.id };
+// Agentur-Wissen (Handbuch, Notizen) auch für geplante Aufgaben; der Hook läuft mit dem Node der App.
+if (cfg.agenturDir && fs.existsSync(cfg.agenturDir)) Object.assign(env, { BERTFINITY_AGENTUR: cfg.agenturDir, BERTFINITY_NODE: process.execPath });
 delete env.ELECTRON_RUN_AS_NODE; // galt nur für diesen Läufer
 delete env.BERTFINITY_SOCK; // keine Lämpchen-Meldungen aus dem Hintergrund
 const child = spawn(cfg.claudePath || 'claude', args, {

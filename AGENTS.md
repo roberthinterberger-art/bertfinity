@@ -29,6 +29,7 @@ src/
   main/         Hauptprozess (Node)
     main.js       Fenster, Terminal-Prozesse (PTY), IPC, Socket für Hook-Ereignisse
     agents.js     eigene Agenten verwalten, Plugin „mein-team“ und Rat-Skill erzeugen
+    wissen.js     Agentur-Wissen: Handbuch, Notizen je Agent, Auftragsmappen (Datenordner/agentur)
     tasks.js      geplante Aufgaben: speichern, launchd-Zeitpläne, Postfach
     transcript.js Claudes Gesprächsverlauf (JSONL) für das Ausgabefeld lesen
     fintag.js     oranges Finder-Etikett setzen
@@ -45,6 +46,7 @@ src/
     avatars.js    Pixel-Figuren
     figures.js    3D-Figuren (fertige WebP-Animationen aus figures/)
     manage.js     Dialog „Agenten verwalten“
+    wissen.js     Dialog „Agentur-Wissen“ und Knopf „Auftrag geben“
     work.js       geplante Aufgaben und Postfach
 resources/
   bertfinity-plugin/  Claude-Code-Plugin: agents/*.md, skills/, hooks/ (emit.mjs → Socket)
@@ -61,6 +63,7 @@ docs/           Anleitung.txt (kommt ins DMG)
 - Die Hooks des Plugins (`hooks/hooks.json`) rufen `emit.mjs` auf. Das schickt Ereignisse (Sitzungsstart, Eingabe, Subagent-Start/-Ende …) über den Unix-Socket an die App. Daraus leuchten die Agenten-Schilder auf. Ohne `BERTFINITY_SOCK` tut der Hook nichts, das Plugin stört also außerhalb von Bertfinity nicht.
 - Geplante Aufgaben werden als `~/Library/LaunchAgents/com.bertfinity.task.<id>.plist` eingetragen und starten `run-task.mjs`.
 - Eigene Agenten liegen als `agents/*.md` im Plugin „mein-team“ im Datenordner. Die Dateien sind die Quelle.
+- **Agentur-Wissen:** `<Datenordner>/agentur/` enthält `handbuch.md`, `notizen/<agent-id>.md` und `auftraege/*.md`. Terminals und geplante Aufgaben bekommen den Ordner als `BERTFINITY_AGENTUR`. Der Hook `hooks/wissen.mjs` (SessionStart, SubagentStart, synchron) gibt der Hauptsitzung Handbuch, Lernregeln und offene Mappen mit und jedem Agenten Handbuch und eigene Notizen (Rat-Stimmen bekommen nichts, damit sie unbeeinflusst urteilen). Agenten melden „Lehren“, eintragen tut sie nur der Projektleiter (Hauptsitzung). Der Skill `auftrag` regelt Mappe, Übergaben, QA-Schleife und Haltepunkte.
 
 ## Regeln, die man kennen muss
 

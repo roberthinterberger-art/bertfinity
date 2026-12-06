@@ -55,6 +55,12 @@ contextBridge.exposeInMainWorld('bf', {
     pickUpload: (defaultPath) => ipcRenderer.invoke('dialog:pickUpload', defaultPath),
   },
   skills: { list: (projectDir) => ipcRenderer.invoke('skills:list', projectDir) },
+  wissen: {
+    list: () => ipcRenderer.invoke('wissen:list'),
+    read: (kind, id) => ipcRenderer.invoke('wissen:read', { kind, id }),
+    write: (kind, id, text, mtime) => ipcRenderer.invoke('wissen:write', { kind, id, text, mtime }),
+    reveal: (kind, id) => ipcRenderer.invoke('wissen:reveal', { kind, id }),
+  },
   pickDir: (defaultPath) => ipcRenderer.invoke('dialog:openDir', defaultPath),
   pickFiles: (defaultPath) => ipcRenderer.invoke('dialog:openFiles', defaultPath),
   quit: () => ipcRenderer.send('app:quit'),

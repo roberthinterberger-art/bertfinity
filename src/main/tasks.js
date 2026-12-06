@@ -11,7 +11,7 @@ const TASK_ID_RE = /^[a-z][a-z0-9-]*-[a-z0-9]+$/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = setupTasks;
-function setupTasks({ ipcMain, dataDir, pluginDir, team, runnerPath, send, labelPrefix = 'com.bertfinity.task.' }) {
+function setupTasks({ ipcMain, dataDir, pluginDir, team, agenturDir, runnerPath, send, labelPrefix = 'com.bertfinity.task.' }) {
   const tasksFile = path.join(dataDir, 'tasks.json');
   const inbox = path.join(dataDir, 'inbox');
   const logDir = path.join(dataDir, 'logs');
@@ -36,6 +36,7 @@ function setupTasks({ ipcMain, dataDir, pluginDir, team, runnerPath, send, label
   function save(cfg) {
     cfg.pluginDir = pluginDir;
     cfg.teamPluginDir = team.teamDir;
+    cfg.agenturDir = agenturDir;
     // Für den Läufer: welche Agenten es gibt (Leitung verteilt nur an sichtbare).
     cfg.agents = team.active().map(({ id, type, label, description }) => ({ id, type, label, description }));
     if (shellEnv.ok) Object.assign(cfg, { claudePath: shellEnv.claude, path: shellEnv.path });
