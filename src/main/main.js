@@ -23,8 +23,8 @@ const DATA_DIR = process.env.BF_DATA_DIR || app.getPath('userData');
 let win;
 // Eigene Agenten und Rat „Mein Team“: zweites Plugin im Datenordner.
 const team = require('./agents')({ ipcMain, dialog, shell, getWin: () => win, dataDir: DATA_DIR });
-// Agentur-Wissen (Handbuch, Notizen je Agent, Auftragsmappen) im Datenordner.
-const wissen = require('./wissen')({ ipcMain, shell, dataDir: DATA_DIR, team });
+// Agentur-Wissen (Handbuch, Notizen je Agent, Auftragsmappen, Kunden) im Datenordner.
+const wissen = require('./wissen')({ ipcMain, shell, dialog, getWin: () => win, dataDir: DATA_DIR, team });
 
 // Updates von GitHub (Releases), wie in Spozfinder. Siehe updater.js.
 const updater = require('./updater')({

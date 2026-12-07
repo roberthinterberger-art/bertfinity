@@ -21,6 +21,7 @@ Lege eine Auftragsmappe an: `$BERTFINITY_AGENTUR/auftraege/JJJJ-MM-TT-kurzer-tit
 
 **Status:** geplant
 **Projektordner:** <Pfad oder „keiner“>
+**Kunde:** <Name oder „keiner“>
 **Begonnen:** JJJJ-MM-TT
 
 ## Auftrag
@@ -60,14 +61,14 @@ Setze danach den Status auf `in Arbeit`.
 ## 3. Schritte abarbeiten
 
 - **Agenten wählen:** Research für Fakten und Quellen, Redaktion für Texte, Design für alles Visuelle (verteilt selbst an sein Team), Code für Programmieren, SEO für Suchmaschinen, QA zum Prüfen. Eigene Agenten aus `mein-team:` nutzen, wenn sie besser passen. Nur einsetzen, wen der Auftrag wirklich braucht.
-- **Übergabe:** Jeder Agent bekommt einen klaren, abgegrenzten Auftrag mit: dem Pfad zur Mappe („lies sie zuerst“), seinem Schritt, dem, was die Vorgänger herausgefunden haben (Kurzfassung oder Dateipfade), dem erwarteten Ergebnis und dem Projektordner.
+- **Übergabe:** Jeder Agent bekommt einen klaren, abgegrenzten Auftrag mit: dem Pfad zur Mappe („lies sie zuerst“), seinem Schritt, dem, was die Vorgänger herausgefunden haben (Kurzfassung oder Dateipfade), dem erwarteten Ergebnis und dem Projektordner. Gibt es einen Kunden (steht in deinem Agentur-Kontext unter „Aktueller Kunde“), nenne ihn und den Pfad zu seiner `marke.md` und den Unterlagen; der Agent muss sich an die Marke halten.
 - **Parallel**, wo Schritte nicht aufeinander aufbauen (mehrere Agent-Aufrufe in einer Nachricht). **Nacheinander**, wo einer das Ergebnis des anderen braucht.
 - Nach jedem Schritt: Ergebnis kurz in die Mappe, Häkchen setzen, „Lehren“ des Agenten notieren (Abschnitt „Lehren“ der Mappe).
 - Läuft etwas schief (Agent scheitert, Ergebnis passt nicht), probiere es **einmal** mit besserer Anweisung neu. Klappt es wieder nicht, halte an und frag den Nutzer.
 
 ## 4. QA-Schleife
 
-Zum Schluss prüft **bertfinity:qa** das Ergebnis gegen „Fertig, wenn“ (bei reinen Texten oder Gestaltung reicht auch der zuständige Fachagent als Gegenleser). Findet QA Mängel, gehen sie an den zuständigen Agenten zurück. **Höchstens zwei Runden**, danach die restlichen Punkte als „Offene Fragen“ an den Nutzer.
+Zum Schluss prüft **bertfinity:qa** das Ergebnis gegen „Fertig, wenn“ und, wenn es einen Kunden gibt, gegen seine Marke: Farben, Schriften, Logo-Regeln (bei reinen Texten oder Gestaltung reicht auch der zuständige Fachagent als Gegenleser). Findet QA Mängel, gehen sie an den zuständigen Agenten zurück. **Höchstens zwei Runden**, danach die restlichen Punkte als „Offene Fragen“ an den Nutzer.
 
 ## 5. Haltepunkte, immer
 
@@ -82,7 +83,7 @@ Im Hintergrund (`BERTFINITY_TASK` gesetzt) gibt es niemanden zum Fragen: Mach al
 ## 6. Abschluss
 
 1. Status auf `fertig` (oder `wartet auf OK` / `abgebrochen`), Datum dazu.
-2. **Nachbesprechung:** Geh die Lehren durch. Übernimm, was beim nächsten Mal hilft, in `notizen/<agent>.md` oder ins Handbuch (Regeln dafür stehen in deinem Agentur-Kontext). Nichts doppelt, Widersprüche ersetzen.
+2. **Nachbesprechung:** Geh die Lehren durch. Übernimm, was beim nächsten Mal hilft, in `notizen/<agent>.md`, ins Handbuch oder, wenn es nur für den Kunden gilt, in `kunden/<kunde>/marke.md` unter „Gelernt“ (Regeln dafür stehen in deinem Agentur-Kontext). Nichts doppelt, Widersprüche ersetzen.
 3. **Bericht an den Nutzer**, kurz: was erledigt ist (mit Dateipfaden), was offen ist, was du ins Agentur-Wissen eingetragen hast, Pfad zur Mappe.
 
 ## Als geplante Aufgabe im Hintergrund

@@ -57,6 +57,13 @@ Gut zu wissen:
   Notizen jedes Agenten. Claude trägt dort ein, was das Team aus
   Aufträgen und deinen Rückmeldungen lernt. Du kannst alles lesen und
   ändern. Keine Passwörter hineinschreiben.
+- Kunden (im Agentur-Wissen unter „Kunden“): Ein Kunde ist eine Marke.
+  Lege CD-Manual, Logos und Beispiele hinein (hineinziehen oder
+  „Dateien hinzufügen …“) und klicke „Marke zusammenfassen“: Claude
+  schreibt daraus eine Kurzfassung mit Farben, Schriften und
+  Logo-Regeln. In der linken Leiste wählst du bei „Kunde“, für wen
+  ein Tab arbeitet. Claude und die Agenten halten sich dann an die
+  Marke. Bertfinity merkt sich den Kunden je Projektordner.
 - Mit Spozfinder (Dateimanager, freiwillig): Neben dem Projektnamen
   zeigt der Ordner-Knopf das Projekt in Spozfinder, der Wolken-Knopf
   lädt gewählte Dateien über Spozfinder auf deinen Server. Rechtsklick

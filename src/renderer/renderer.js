@@ -63,7 +63,7 @@ function createTab(project) {
   term.open(host);
 
   const tab = {
-    key, term, fit, host, project: null, ptyId: null,
+    key, term, fit, host, project: null, ptyId: null, kunde: null, // kunde: null = nichts gewählt (Hook nimmt den Projektordner), '' = bewusst keiner
     running: new Map(), seenTypes: new Map(), claudeState: 'off',
     claudeRunning: false, lastOutput: 0, lastHook: 0,
   };
@@ -110,6 +110,7 @@ function renderTabs() {
 function activateTab(tab) {
   active = tab;
   currentProject = tab.project;
+  renderKunde();
   for (const t of tabs.values()) t.host.hidden = t !== tab;
   requestAnimationFrame(() => {
     tab.fit.fit();
@@ -174,6 +175,7 @@ async function startShell(tab, cwd, command) {
   resetAgents(tab);
   tab.term.reset();
   tab.fit.fit();
+  await reportKunde(tab); // vor dem Start, damit der Hook den Kunden schon kennt
   tab.ptyId = await bf.pty.create({ cols: tab.term.cols, rows: tab.term.rows, cwd, tab: tab.key });
   ptyToTab.set(tab.ptyId, tab);
   if (command) bf.pty.write(tab.ptyId, command + '\r');
@@ -506,6 +508,9 @@ function renderPopover(chip) {
 // ---------- Projekt / Drop-Zone ----------
 async function openProjectIn(tab, dir) {
   tab.project = dir;
+  // Kunde, der diesem Projektordner zugeordnet ist ('' = bewusst keiner, null = nichts gemerkt).
+  try { tab.kunde = (await bf.kunden.forProject(dir)) ?? null; } catch { tab.kunde = null; }
+  if (tab === active) renderKunde();
   if (tab === active) {
     currentProject = dir;
     renderProjectPanel();
@@ -536,11 +541,73 @@ function renderProjectPanel() {
 $('#projectClose').onclick = () => {
   const tab = active;
   tab.project = null;
+  tab.kunde = null;
+  renderKunde();
   currentProject = null;
   renderProjectPanel();
   renderTabs();
   loadSkills();
   startShell(tab);
+};
+
+// ---------- Kunde je Tab ----------
+// Jeder Tab hat einen Kunden, bewusst keinen ('') oder nichts gewählt (null: der Hook nimmt
+// dann den Kunden des Ordners, in dem Claude startet). Der Hauptprozess schreibt das für den
+// Hook (agentur/.tabs/<tab>.json); wählt der Nutzer selbst, merkt es sich der Projektordner.
+let kundenCache = [];
+const kundeSel = $('#kundeSel');
+const MANAGE = '__verwalten';
+const AUTO = '__auto';
+
+function renderKunde() {
+  const id = active?.kunde ?? null;
+  kundeSel.innerHTML = '';
+  const add = (value, label) => { const o = document.createElement('option'); o.value = value; o.textContent = label; kundeSel.append(o); return o; };
+  // Nichts gewählt: „Automatisch“ (Kunde nach Ordner), „Kein Kunde“ bleibt bewusst wählbar.
+  if (id === null) add(AUTO, 'Automatisch').hidden = true;
+  add('', 'Kein Kunde');
+  for (const k of kundenCache) add(k.id, k.name);
+  const sep = document.createElement('option');
+  sep.disabled = true;
+  sep.textContent = '──────────';
+  kundeSel.append(sep);
+  add(MANAGE, 'Kunden verwalten …');
+  kundeSel.value = id === null ? AUTO : id;
+  $('#kundePick').classList.toggle('set', !!id);
+  const k = kundenCache.find((x) => x.id === id);
+  kundeSel.title = k ? `Dieser Tab arbeitet für ${k.name}.` : id === null ? 'Automatisch: Claude nimmt den Kunden, der dem Ordner zugeordnet ist, sonst keinen.' : 'Bewusst kein Kunde';
+}
+
+async function reportKunde(tab) {
+  try { await bf.kunden.setTab(tab.key, tab.kunde ?? null); } catch (e) { console.warn('Bertfinity: Kunde nicht gemeldet:', e.message); }
+}
+
+// Kunde für einen Tab setzen; remember: auch für den Projektordner merken.
+async function setTabKunde(tab, id, remember) {
+  tab.kunde = id ?? null;
+  if (tab === active) renderKunde();
+  await reportKunde(tab);
+  if (remember && tab.project && tab.kunde !== null) {
+    try { await bf.kunden.setProject(tab.project, tab.kunde); } catch (e) { console.warn('Bertfinity: Zuordnung nicht gespeichert:', e.message); }
+  }
+}
+
+// Kundenliste neu laden (nach Anlegen/Entfernen im Agentur-Wissen).
+async function loadKunden() {
+  try { kundenCache = await bf.kunden.list(); } catch { kundenCache = []; }
+  for (const tab of tabs.values()) {
+    if (tab.kunde && !kundenCache.some((k) => k.id === tab.kunde)) await setTabKunde(tab, null);
+  }
+  renderKunde();
+}
+
+kundeSel.onchange = () => {
+  if (kundeSel.value === MANAGE) {
+    renderKunde();
+    openWissen(active?.kunde ? `marke:${active.kunde}` : 'kunden');
+    return;
+  }
+  if (active) setTabKunde(active, kundeSel.value, true);
 };
 
 // ---------- Spozfinder ----------
@@ -601,6 +668,7 @@ window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) dz.classList
 window.addEventListener('drop', async (e) => {
   e.preventDefault();
   dz.classList.remove('hover');
+  if (!modal.hidden) return; // offener Dialog: nichts ins Terminal einfügen
   const paths = [...e.dataTransfer.files].map((f) => bf.pathForFile(f)).filter(Boolean);
   if (!paths.length) return;
   // Ordner auf der Projekt-Zone (oder solange kein Tab offen ist) öffnet ein Projekt.
@@ -798,6 +866,7 @@ $('#desktopBtn').onclick = () => {
 document.addEventListener('DOMContentLoaded', () => {
   createTab();
   loadAgents();
+  loadKunden();
 });
 
 // Von außen geöffnet (Spozfinder, `open -a Bertfinity`): Ordner wird zum Projekt; bei einer

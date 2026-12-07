@@ -25,6 +25,11 @@
             "command": "[ -z \"$BERTFINITY_SOCK\" ] || ELECTRON_RUN_AS_NODE=1 \"${BERTFINITY_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/hooks/emit.mjs\"",
             "async": true,
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "[ -z \"$BERTFINITY_AGENTUR\" ] || ELECTRON_RUN_AS_NODE=1 \"${BERTFINITY_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/hooks/wissen.mjs\"",
+            "timeout": 5
           }
         ]
       }

@@ -115,8 +115,14 @@ function renderAgentWork(cfg) {
 const modal = el('div', 'modal-back');
 modal.hidden = true;
 document.body.append(modal);
-modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
+// Ein Dialog kann mit onDismiss selbst entscheiden, was beim Wegklicken/Escape passiert
+// (z. B. erst speichern statt Änderungen still zu verwerfen).
+function dismissModal() {
+  const box = modal.firstElementChild;
+  if (box?.onDismiss) box.onDismiss(); else closeModal();
+}
+modal.addEventListener('click', (e) => { if (e.target === modal) dismissModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) dismissModal(); });
 
 function showModal(content) {
   closePopover();

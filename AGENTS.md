@@ -29,7 +29,7 @@ src/
   main/         Hauptprozess (Node)
     main.js       Fenster, Terminal-Prozesse (PTY), IPC, Socket für Hook-Ereignisse
     agents.js     eigene Agenten verwalten, Plugin „mein-team“ und Rat-Skill erzeugen
-    wissen.js     Agentur-Wissen: Handbuch, Notizen je Agent, Auftragsmappen (Datenordner/agentur)
+    wissen.js     Agentur-Wissen: Handbuch, Notizen je Agent, Auftragsmappen, Kunden (Datenordner/agentur)
     tasks.js      geplante Aufgaben: speichern, launchd-Zeitpläne, Postfach
     transcript.js Claudes Gesprächsverlauf (JSONL) für das Ausgabefeld lesen
     fintag.js     oranges Finder-Etikett setzen
@@ -46,7 +46,7 @@ src/
     avatars.js    Pixel-Figuren
     figures.js    3D-Figuren (fertige WebP-Animationen aus figures/)
     manage.js     Dialog „Agenten verwalten“
-    wissen.js     Dialog „Agentur-Wissen“ und Knopf „Auftrag geben“
+    wissen.js     Dialog „Agentur-Wissen“ (auch Kunden) und Knopf „Auftrag geben“
     work.js       geplante Aufgaben und Postfach
 resources/
   bertfinity-plugin/  Claude-Code-Plugin: agents/*.md, skills/, hooks/ (emit.mjs → Socket)
@@ -63,7 +63,9 @@ docs/           Anleitung.txt (kommt ins DMG)
 - Die Hooks des Plugins (`hooks/hooks.json`) rufen `emit.mjs` auf. Das schickt Ereignisse (Sitzungsstart, Eingabe, Subagent-Start/-Ende …) über den Unix-Socket an die App. Daraus leuchten die Agenten-Schilder auf. Ohne `BERTFINITY_SOCK` tut der Hook nichts, das Plugin stört also außerhalb von Bertfinity nicht.
 - Geplante Aufgaben werden als `~/Library/LaunchAgents/com.bertfinity.task.<id>.plist` eingetragen und starten `run-task.mjs`.
 - Eigene Agenten liegen als `agents/*.md` im Plugin „mein-team“ im Datenordner. Die Dateien sind die Quelle.
-- **Agentur-Wissen:** `<Datenordner>/agentur/` enthält `handbuch.md`, `notizen/<agent-id>.md` und `auftraege/*.md`. Terminals und geplante Aufgaben bekommen den Ordner als `BERTFINITY_AGENTUR`. Der Hook `hooks/wissen.mjs` (SessionStart, SubagentStart, synchron) gibt der Hauptsitzung Handbuch, Lernregeln und offene Mappen mit und jedem Agenten Handbuch und eigene Notizen (Rat-Stimmen bekommen nichts, damit sie unbeeinflusst urteilen). Agenten melden „Lehren“, eintragen tut sie nur der Projektleiter (Hauptsitzung). Der Skill `auftrag` regelt Mappe, Übergaben, QA-Schleife und Haltepunkte.
+- **Agentur-Wissen:** `<Datenordner>/agentur/` enthält `handbuch.md`, `notizen/<agent-id>.md` und `auftraege/*.md`. Terminals und geplante Aufgaben bekommen den Ordner als `BERTFINITY_AGENTUR`. Der Hook `hooks/wissen.mjs` (SessionStart, SubagentStart, UserPromptSubmit, synchron) gibt der Hauptsitzung Handbuch, Lernregeln und offene Mappen mit und jedem Agenten Handbuch und eigene Notizen (Rat-Stimmen bekommen nichts, damit sie unbeeinflusst urteilen). Agenten melden „Lehren“, eintragen tut sie nur der Projektleiter (Hauptsitzung). Der Skill `auftrag` regelt Mappe, Übergaben, QA-Schleife und Haltepunkte.
+- **Kunden:** `<Datenordner>/agentur/kunden/<id>/` mit `marke.md` (erste Zeile `# Marke: <Name>`), `unterlagen/` und `beispiele/`. `kunden/zuordnung.json` merkt je Projektordner `"<id>"` oder `""` (bewusst keiner). Die Oberfläche meldet den Kunden jedes Tabs an `main` (`kunden:setTab`), das schreibt `agentur/.tabs/<tab>.json` mit `{ kunde }`: `"<id>"`, `""` = bewusst keiner, `null` = nichts gewählt. `.tabs/<tab>.gemeldet` (was Claude schon weiß) schreibt nur der Hook; beides wird beim App-Start geleert. `wissen.mjs` nimmt den Tab-Kunden, bei `null` die Zuordnung nach `cwd` (längster Pfad; so finden geplante Aufgaben und `cd projekt; claude` ihren Kunden), gibt Projektleiter und Agenten (nicht dem Rat) die Marke mit und meldet einen Kundenwechsel beim nächsten `UserPromptSubmit` genau einmal.
+- **Hook-Kontext höchstens ~9.000 Zeichen je Ausgabe:** Claude Code nimmt maximal 10.000 Zeichen `additionalContext`, darüber sieht Claude nur eine kurze Vorschau. `wissen.mjs` deckelt deshalb Marke (3.000), Dateilisten (10), Kundenliste (15) und Notizen; das Handbuch bekommt den Rest, gekürzt mit Hinweis auf die Datei. Wer dort Text ergänzt, muss das Budget mitdenken.
 
 ## Regeln, die man kennen muss
 

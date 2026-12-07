@@ -562,3 +562,37 @@ button.agent:hover { border-color: #3a3c42; }
 .wissen-job .wj-status { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .wissen-job .wj-status.open { color: var(--accent); }
 .wissen-saved { font-size: 12px; color: var(--on); }
+
+/* ---------- Kunde je Tab (linke Leiste) ---------- */
+.kunde-pick { display: flex; align-items: center; gap: 8px; margin: 0 12px 8px; font-size: 11.5px; color: var(--muted); }
+.kunde-pick select {
+  flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 7px;
+  color: var(--muted); font: 12.5px var(--ui); padding: 4px 6px; outline: none; color-scheme: dark;
+}
+.kunde-pick select:hover { border-color: #3a3c42; color: var(--text); }
+.kunde-pick select:focus-visible { border-color: var(--accent); }
+.kunde-pick.set select { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+
+/* ---------- Kunden im Agentur-Wissen ---------- */
+.modal.wissen .seg { align-self: flex-start; }
+.modal.wissen.kunden-mode textarea.wissen-text { min-height: 220px; }
+.kunde-new { display: flex; gap: 6px; align-items: center; }
+.kunde-new input { flex: 1; min-width: 0; }
+.small.primary-small { background: var(--accent); border-color: var(--accent); color: #1a1205; font-weight: 600; }
+.wissen-info { color: var(--on); }
+.kunde-files { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kf-box {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 110px; padding: 8px 10px;
+  border: 1.5px dashed var(--line); border-radius: 10px; background: var(--bg);
+  transition: border-color .15s, background .15s;
+}
+.kf-box.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
+.kf-head { display: flex; align-items: center; gap: 8px; }
+.kf-head .spacer { flex: 1; }
+.kf-title { font-size: 12px; font-weight: 600; }
+.kf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; max-height: 156px; overflow-y: auto; flex: 1; }
+.kf-list li { display: flex; align-items: center; gap: 2px; font-size: 12px; padding: 2px 0; }
+.kf-list .kf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kf-list .ghost { font-size: 11.5px; flex: none; }
+.kf-list li.kf-empty { flex: 1; justify-content: center; text-align: center; color: var(--muted); font-size: 11.5px; padding: 8px 4px; }
+.kunde-actions { margin-top: 0; }
