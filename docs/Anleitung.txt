@@ -15,6 +15,11 @@ im Terminal installiert und angemeldet.
 
 Gut zu wissen:
 
+- Hilfe: Das Fragezeichen oben rechts (oder ⌘? oder Menü „Hilfe“)
+  öffnet die Hilfe mit allen Themen, kleinen Animationen und Suche.
+  „Zeig's mir“ zeigt die Stelle direkt in der App. Beim ersten Start
+  bietet Bertfinity einmal einen kurzen Rundgang an.
+
 - Updates: Bertfinity schaut einmal am Tag auf GitHub nach einer neuen
   Version und fragt dich, ob es sie einspielen soll. Die alte App kommt
   dabei in den Papierkorb. Von Hand: Menü „Bertfinity“ > „Nach Updates

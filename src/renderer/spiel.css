@@ -1,0 +1,5 @@
+/* Easter Egg (spiel.js): Spiel-Tab ohne Terminal. */
+.spiel-host { background: var(--bg); outline: none; overflow: hidden; }
+.spiel-host canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.spiel-host:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.tab.game .light { background: var(--accent); opacity: .8; }

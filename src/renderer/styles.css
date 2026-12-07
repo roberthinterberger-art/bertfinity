@@ -406,47 +406,47 @@ button.agent:hover { border-color: #3a3c42; }
 .agent.dynamic:not(.active):not(.waiting) .av { opacity: .6; }
 
 /* Arbeitet: ^^-Gesicht, hüpft, Requisit läuft in zwei Frames, Leuchten in der Agentenfarbe */
-.agent.active .av { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--av-tint) 45%, transparent)); }
-.agent.active .av-idle { opacity: 0; }
-.agent.active .av-work { opacity: 1; }
-.agent.active .av-bob { animation: av-hop .6s steps(1) infinite var(--av-delay, 0s); }
+:is(.agent.active, .px-work) .av { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--av-tint) 45%, transparent)); }
+:is(.agent.active, .px-work) .av-idle { opacity: 0; }
+:is(.agent.active, .px-work) .av-work { opacity: 1; }
+:is(.agent.active, .px-work) .av-bob { animation: av-hop .6s steps(1) infinite var(--av-delay, 0s); }
 @keyframes av-hop { 50% { translate: 0 -1px; } }
-.agent.active .fa, .agent.active .fb { animation: av-frame .6s steps(1) infinite var(--av-delay, 0s); }
-.agent.active .fb { animation-name: av-frame-b; }
+:is(.agent.active, .px-work) .fa, :is(.agent.active, .px-work) .fb { animation: av-frame .6s steps(1) infinite var(--av-delay, 0s); }
+:is(.agent.active, .px-work) .fb { animation-name: av-frame-b; }
 @keyframes av-frame { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes av-frame-b { 0% { opacity: 0; } 50% { opacity: 1; } }
 .av .av-arm.fa { opacity: 1; }
-.agent.active .av:not(.av-wave) .av-arm { animation: none; opacity: 0; }
-.agent.active .av:not(.av-wave) .av-arm.fa { opacity: 1; }
+:is(.agent.active, .px-work) .av:not(.av-wave) .av-arm { animation: none; opacity: 0; }
+:is(.agent.active, .px-work) .av:not(.av-wave) .av-arm.fa { opacity: 1; }
 
-.agent.active .av-laptop { opacity: 1; }
-.agent.active .av-lens { animation: av-search 2.4s steps(1) infinite; }
+:is(.agent.active, .px-work) .av-laptop { opacity: 1; }
+:is(.agent.active, .px-work) .av-lens { animation: av-search 2.4s steps(1) infinite; }
 @keyframes av-search { 0% { translate: 0; } 25% { translate: -6px 1px; } 50% { translate: -12px 1px; } 75% { translate: -6px 0; } }
 .av-bug { animation: av-crawl 6s steps(1) infinite var(--av-delay, 0s); }
 @keyframes av-crawl { 0% { translate: 0; } 20% { translate: -1px 0; } 40% { translate: -2px 0; } 60% { translate: -1px 0; } 80% { translate: 0; } }
-.agent.active .av-bug { animation: av-scurry .4s steps(1) infinite; }
+:is(.agent.active, .px-work) .av-bug { animation: av-scurry .4s steps(1) infinite; }
 @keyframes av-scurry { 0% { translate: 0; } 50% { translate: 1px -1px; } }
-.agent.active .av-bulb .m { fill: var(--c-yellow); }
-.agent.active .av-bulb .w { fill: var(--muted); }
-.agent.active .av-lines, .agent.active .av-tick { animation: av-draw 2.4s steps(1) infinite; }
-.agent.active .av-lines.l2, .agent.active .av-tick.t2 { animation-delay: .3s; }
-.agent.active .av-tick.t3 { animation-delay: .6s; }
-.agent.active .av-tick.t4 { animation-delay: .9s; }
+:is(.agent.active, .px-work) .av-bulb .m { fill: var(--c-yellow); }
+:is(.agent.active, .px-work) .av-bulb .w { fill: var(--muted); }
+:is(.agent.active, .px-work) .av-lines, :is(.agent.active, .px-work) .av-tick { animation: av-draw 2.4s steps(1) infinite; }
+:is(.agent.active, .px-work) .av-lines.l2, :is(.agent.active, .px-work) .av-tick.t2 { animation-delay: .3s; }
+:is(.agent.active, .px-work) .av-tick.t3 { animation-delay: .6s; }
+:is(.agent.active, .px-work) .av-tick.t4 { animation-delay: .9s; }
 @keyframes av-draw { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 0; } }
 
 /* Wartet auf Freigabe: große Augen, offener Mund, zappelt, „!“ */
-.agent.waiting .av { filter: none; }
-.agent.waiting .av-idle { opacity: 0; }
-.agent.waiting .av-wait { opacity: 1; }
-.agent.waiting .av-bob { animation: av-fidget .5s steps(1) infinite; }
+:is(.agent.waiting, .px-wait) .av { filter: none; }
+:is(.agent.waiting, .px-wait) .av-idle { opacity: 0; }
+:is(.agent.waiting, .px-wait) .av-wait { opacity: 1; }
+:is(.agent.waiting, .px-wait) .av-bob { animation: av-fidget .5s steps(1) infinite; }
 @keyframes av-fidget { 0% { translate: 0; } 25% { translate: -1px 0; } 50% { translate: 0; } 75% { translate: 1px 0; } }
-.agent.waiting .av-bubble { opacity: 1; animation: av-alert 1s steps(1) infinite; }
+:is(.agent.waiting, .px-wait) .av-bubble { opacity: 1; animation: av-alert 1s steps(1) infinite; }
 @keyframes av-alert { 50% { translate: 0 -1px; } }
 
 @media (prefers-reduced-motion: reduce) {
   .av, .av * { animation: none !important; transition: none !important; }
-  .agent.active .fb, .agent.active .av-fx.fb { opacity: 0; }
-  .agent.active .av-fx.fa, .agent.active .av-tick, .agent.active .av-lines { opacity: 1; }
+  :is(.agent.active, .px-work) .fb, :is(.agent.active, .px-work) .av-fx.fb { opacity: 0; }
+  :is(.agent.active, .px-work) .av-fx.fa, :is(.agent.active, .px-work) .av-tick, :is(.agent.active, .px-work) .av-lines { opacity: 1; }
 }
 
 /* ---------- Eingabefeld ---------- */

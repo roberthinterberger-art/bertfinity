@@ -386,6 +386,14 @@ function buildMenu() {
       submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools' }],
     },
     { role: 'windowMenu' },
+    {
+      role: 'help',
+      label: 'Hilfe',
+      submenu: [
+        { label: 'Bertfinity-Hilfe', accelerator: 'CmdOrCtrl+?', click: cmd('help') },
+        { label: 'Rundgang starten', click: cmd('tour') },
+      ],
+    },
   ]));
 }
 

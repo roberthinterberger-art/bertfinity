@@ -91,6 +91,7 @@ function createTab(project) {
 }
 
 function tabLabel(tab) {
+  if (tab.game) return '🥚 Easter Egg';
   return tab.project ? tab.project.split('/').pop() : 'Terminal';
 }
 
@@ -98,7 +99,7 @@ function renderTabs() {
   renderHandoff();
   for (const tab of tabs.values()) {
     tab.btn.querySelector('.tab-name').textContent = tabLabel(tab);
-    tab.btn.title = tab.project || 'Terminal';
+    tab.btn.title = tab.project || tabLabel(tab);
     tab.btn.classList.toggle('on', tab === active);
     const busy = tab.claudeState !== 'off' || tab.running.size > 0;
     tab.btn.classList.toggle('busy', busy);
@@ -112,6 +113,7 @@ function activateTab(tab) {
   currentProject = tab.project;
   renderKunde();
   for (const t of tabs.values()) t.host.hidden = t !== tab;
+  for (const t of tabs.values()) t.game?.setActive(t === tab); // Spiel-Tab (spiel.js) pausiert im Hintergrund
   requestAnimationFrame(() => {
     tab.fit.fit();
     if (tab.ptyId) bf.pty.resize(tab.ptyId, tab.term.cols, tab.term.rows);
@@ -164,7 +166,17 @@ function requestQuit() {
   confirmBox(`Claude arbeitet noch in ${busy.length === 1 ? `„${tabLabel(busy[0])}“` : `${busy.length} Tabs`}. Bertfinity trotzdem beenden?`, 'Beenden', () => bf.quit());
 }
 
+// Starts laufen nacheinander: Ein zweiter Aufruf wartet, bis der erste fertig ist, sonst
+// bekäme ein Tab zwei Shells (z. B. createTab() und gleich danach ensureClaude()).
 async function startShell(tab, cwd, command) {
+  if (tab.game) return; // Spiel-Tab: keine Shell
+  while (tab.starting) await tab.starting.catch(() => {});
+  const run = startShellNow(tab, cwd, command);
+  tab.starting = run;
+  try { await run; } finally { if (tab.starting === run) tab.starting = null; }
+}
+
+async function startShellNow(tab, cwd, command) {
   if (tab.ptyId) {
     // Alte Shell sofort abkoppeln, damit ihre letzte Ausgabe nicht im neuen Terminal landet.
     ptyToTab.delete(tab.ptyId);
@@ -205,6 +217,7 @@ function pathRef(p) {
 
 // Sorgt dafür, dass im Tab Claude läuft.
 async function ensureClaude(tab) {
+  if (tab.starting) await tab.starting.catch(() => {}); // Shell startet gerade noch
   if (!tab.claudeRunning) {
     if (!tab.ptyId) await startShell(tab, tab.project);
     bf.pty.write(tab.ptyId, (await bf.claudeCmd()) + '\r');
@@ -219,6 +232,7 @@ async function ensureClaude(tab) {
 
 // Sorgt dafür, dass im aktiven Tab Claude läuft, und fügt dann Text ein.
 async function pasteToClaude(text, direct) {
+  if (active?.game) createTab(); // aus dem Spiel-Tab: Claude in einem neuen Tab
   const tab = active;
   if (!tab) return;
   await ensureClaude(tab);
@@ -524,7 +538,7 @@ async function openProjectIn(tab, dir) {
 function openProject(dir) {
   const same = [...tabs.values()].find((t) => t.project === dir);
   if (same) { activateTab(same); return; }
-  if (active && !active.project) openProjectIn(active, dir);
+  if (active && !active.project && !active.game) openProjectIn(active, dir);
   else createTab(dir);
 }
 
@@ -574,6 +588,7 @@ function renderKunde() {
   add(MANAGE, 'Kunden verwalten …');
   kundeSel.value = id === null ? AUTO : id;
   $('#kundePick').classList.toggle('set', !!id);
+  kundeSel.disabled = !!active?.game; // im Spiel-Tab arbeitet niemand für einen Kunden
   const k = kundenCache.find((x) => x.id === id);
   kundeSel.title = k ? `Dieser Tab arbeitet für ${k.name}.` : id === null ? 'Automatisch: Claude nimmt den Kunden, der dem Ordner zugeordnet ist, sonst keinen.' : 'Bewusst kein Kunde';
 }
@@ -706,7 +721,13 @@ function renderSkills() {
       b.innerHTML = '<span class="skill-name"></span><span class="skill-desc"></span>';
       b.querySelector('.skill-name').textContent = '/' + s.command;
       b.querySelector('.skill-desc').textContent = s.description;
-      b.onclick = () => paste(`/${s.command} `);
+      b.onclick = async () => {
+        if (!active?.game) return paste(`/${s.command} `);
+        createTab(); // aus dem Spiel-Tab: in einem neuen Tab mit Claude
+        const tab = active;
+        await ensureClaude(tab);
+        if (tab === active) paste(`/${s.command} `);
+      };
       box.append(b);
     }
   }
@@ -747,6 +768,7 @@ let openingBrowser = false;
 async function openBrowser(tab) {
   if (tab.handoff) return noticeBox('Das Gespräch wird gerade an Claude Desktop übergeben.');
   if (tab.composerSending) return;
+  if (tab.starting) await tab.starting.catch(() => {});
   if (!tab.claudeRunning && tab.ptyId && !await bf.pty.atShell(tab.ptyId)) return noticeBox('In diesem Tab läuft gerade etwas anderes. Bitte danach noch einmal klicken.');
   await ensureClaude(tab);
   // Nie in eine Rückfrage oder einen Entwurf hinein absenden.
@@ -771,6 +793,7 @@ async function openBrowser(tab) {
 }
 $('#browserBtn').onclick = async () => {
   if (!active || openingBrowser) return;
+  if (active.game) createTab();
   openingBrowser = true;
   try { await openBrowser(active); } finally { openingBrowser = false; }
 };

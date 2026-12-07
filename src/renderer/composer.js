@@ -96,6 +96,14 @@ const composer = (() => {
   async function submit() {
     const tab = shown;
     const value = input.value;
+    // Kleines Geheimnis: „easter egg“ geht nicht an Claude, sondern öffnet das Spiel (spiel.js).
+    if (/^easter ?egg$/i.test(value.trim()) && typeof openEasterEgg === 'function') {
+      input.value = '';
+      tab.composerDraft = '';
+      grow();
+      openEasterEgg();
+      return;
+    }
     const f = find(tab);
     // Nie in eine Rückfrage hinein absenden.
     if (!value.trim() || !f || f.draft || tab.composerSending) return;

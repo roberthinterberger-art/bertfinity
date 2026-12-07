@@ -47,7 +47,9 @@ src/
     figures.js    3D-Figuren (fertige WebP-Animationen aus figures/)
     manage.js     Dialog „Agenten verwalten“
     wissen.js     Dialog „Agentur-Wissen“ (auch Kunden) und Knopf „Auftrag geben“
+    hilfe.js      Hilfe (⌘?, Menü „Hilfe“): Themen mit Mini-Karte der App und Pixel-Szenen, „Zeig's mir“-Spot-Rundgang; Stile in hilfe.css
     work.js       geplante Aufgaben und Postfach
+    spiel.js      Easter Egg: Jump-and-Run im eigenen Tab ohne PTY („easter egg“ im Eingabefeld), Stile in spiel.css
 resources/
   bertfinity-plugin/  Claude-Code-Plugin: agents/*.md, skills/, hooks/ (emit.mjs → Socket)
   runner/run-task.mjs führt eine geplante Aufgabe aus (von launchd aufgerufen)
@@ -75,6 +77,7 @@ docs/           Anleitung.txt (kommt ins DMG)
 - **Erkennen von Claudes Terminal-Zustand ist fragil** (`composer.js`, `chatview.js`). Erkennt eine neue Claude-Code-Version etwas nicht, muss die App aufs reine Terminal zurückfallen, nie hängen bleiben.
 - **Entwicklungs- und installierte Version trennen.** `npm start` nutzt „Bertfinity Dev“ als Datenordner. Das nicht ändern, sonst überschreibt die Entwicklung echte Aufgaben und Agenten.
 - **launchd-Einträge aufräumen.** Wer Aufgaben anlegt oder löscht, muss die plist-Datei und den launchd-Eintrag gemeinsam pflegen (`tasks.js`).
+- **Hilfe aktuell halten:** Wer Bedienelemente umbenennt, verschiebt oder neu einführt, passt die Themen in `hilfe.js` an (Texte, `show`-Selektoren für „Zeig's mir“, Rundgang `TOUR`, Karte `R`/`drawMini`). Die Hilfe-Figuren sind die Pixel-Figuren aus `avatars.js` (Zustand über `.px-work`/`.px-wait`, nicht über `.agent`, sonst greift `refreshLights()` sie an).
 - **Figuren:** Die WebP-Dateien in `src/renderer/figures/` sind erzeugt. Nicht von Hand bearbeiten, sondern `tools/render-figures.js` ändern und `npm run figures` laufen lassen.
 - **Signatur:** Seit 0.2.0 mit dem eigenen Zertifikat „Spozfinder Signatur“ (dasselbe wie bei Spozfinder und Spozfont), keine Apple-Beglaubigung. Deshalb der Schritt „Dennoch öffnen“ in der Anleitung. Das Zertifikat nicht wechseln oder umbenennen: Der Updater setzt eine neue Version nur ein, wenn sie dieselbe Designated Requirement erfüllt wie die laufende App.
 - **Updates (`src/main/updater.js`):** Fragt beim Start höchstens alle 20 Stunden `api.github.com/repos/roberthinterberger-art/bertfinity/releases/latest` (abschaltbar im App-Menü, Einstellung in `update.json` im Datenordner). Selbst austauschen nur, wenn die geladene App mit `codesign --verify --deep --strict -R=<Anforderung der laufenden App>` besteht, dieselbe Bundle-ID hat und neuer ist. Diese Prüfung nie entfernen oder lockern. Die alte App kommt in den Papierkorb. Selbst gebaute Apps (`dist/mac-arm64` im Projekt) tauschen sich nicht aus. Der Neustart wartet per `/bin/sh -c` mit festem Befehlstext, Prozessnummer und Pfad nur als `$1`/`$2`.
