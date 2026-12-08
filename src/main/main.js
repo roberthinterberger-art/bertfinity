@@ -221,6 +221,33 @@ ipcMain.handle('fs:isDir', (_e, p) => {
 
 ipcMain.handle('fs:tagOrange', (_e, dir) => require('./fintag').tagOrange(dir));
 
+// ---------- Projektstand im Projektordner ----------
+// „Memory speichern“ lässt Claude den Projektstand auch in <Projekt>/.bertfinity/stand.md anhängen.
+// So hat ihn jeder, der den Ordner hat (Cloud, zweiter Mac). Der Hook wissen.mjs gibt ihn beim Start mit.
+// .bertfinity/.gitignore („*“) hält den Ordner aus Git heraus, Spozfinder lädt ihn nie hoch.
+// Nicht im Benutzerordner selbst oder darüber: Dort gehört kein Projektstand hin.
+const userName = (() => {
+  try { return require('node:child_process').execFileSync('/usr/bin/id', ['-F'], { encoding: 'utf8', timeout: 2000 }).trim() || os.userInfo().username; }
+  catch { try { return os.userInfo().username; } catch { return ''; } }
+})();
+ipcMain.handle('stand:prepare', (_e, dir) => {
+  try {
+    if (typeof dir !== 'string' || !path.isAbsolute(dir)) return null;
+    const root = path.resolve(dir);
+    const home = os.homedir();
+    if (root === home || home.startsWith(root + path.sep) || root === path.sep) return null;
+    if (!fs.statSync(root).isDirectory()) return null;
+    const d = path.join(root, '.bertfinity');
+    fs.mkdirSync(d, { recursive: true });
+    const once = (f, text) => { try { fs.writeFileSync(path.join(d, f), text, { flag: 'wx' }); } catch { /* gibt es schon */ } };
+    once('.gitignore', '# Von Bertfinity: Projektstand nicht in Git und nicht ins Repo.\n*\n');
+    once('stand.md', `# Projektstand: ${path.basename(root)}\n\n`
+      + 'Von Bertfinity („Memory speichern“). Neue Einträge kommen unten dazu, mit Datum und Namen.\n'
+      + 'Nur Dinge zum Projekt, nichts Persönliches. Diesen Ordner nicht auf einen Webserver hochladen.\n');
+    return { file: path.join(d, 'stand.md'), name: userName };
+  } catch { return null; }
+});
+
 // ---------- Spozfinder (Dateimanager) ----------
 // Bertfinity schickt nur Pfade über die Adresse spozfinder://. Server-Zugänge und Passwörter
 // bleiben in Spozfinder, und das Hochladen bestätigt der Nutzer immer dort.

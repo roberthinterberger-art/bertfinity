@@ -750,10 +750,23 @@ $('#councilBtn').onclick = () => {
 const MEMORY_PROMPT = 'Speichere bitte den aktuellen Stand dieser Sitzung in deinem Memory: was erledigt ist, '
   + 'welche Entscheidungen ich getroffen habe, was noch offen ist und was der nächste Schritt wäre – '
   + 'so, dass du in einer neuen Sitzung (auch im normalen Terminal) mit „weiter“ direkt anknüpfen kannst.';
+// Mit Projektordner: zusätzlich den Projektstand in <Projekt>/.bertfinity/stand.md anhängen (siehe main.js,
+// „stand:prepare“). Den bekommt jeder, der den Ordner hat; Persönliches bleibt im privaten Memory.
+async function memoryPrompt(tab) {
+  if (!tab?.project) return MEMORY_PROMPT;
+  let s = null;
+  try { s = await bf.fs.prepareStand(tab.project); } catch { /* ohne Projektdatei */ }
+  if (!s?.file) return MEMORY_PROMPT;
+  const day = new Date().toLocaleDateString('sv-SE'); // JJJJ-MM-TT
+  return `${MEMORY_PROMPT} Hänge außerdem den Projektstand unten an die Datei ${s.file} an (vorher frisch lesen, nie Bestehendes überschreiben): `
+    + `eine Überschrift „## ${day} – ${s.name || 'unbekannt'}“, darunter kurz erledigt, Entscheidungen zum Projekt, offen, nächster Schritt. `
+    + 'Diese Datei liegt im Projektordner und ist für alle, die damit arbeiten: nur Sachliches zum Projekt, nichts Persönliches über mich, keine Passwörter oder Zugangsdaten. '
+    + 'Hat sie mehr als etwa 150 Zeilen, fasse die ältesten Einträge oben zu einem kurzen Abschnitt „## Früher“ zusammen.';
+}
 $('#memoryBtn').onclick = async () => {
   // Oranges Finder-Etikett: zeigt, welche Ordner mit Bertfinity bearbeitet wurden.
   if (active?.project) bf.fs.tagOrange(active.project);
-  await pasteToClaude(MEMORY_PROMPT, true);
+  await pasteToClaude(await memoryPrompt(active), true);
   setTimeout(() => { if (active?.ptyId) bf.pty.write(active.ptyId, '\r'); }, 300); // gleich absenden
 };
 
@@ -853,7 +866,7 @@ async function handOver(tab) {
     } finally { tab.composerSending = false; }
   };
   const run = async () => {
-    if (!await say(MEMORY_PROMPT)) return 'Der Speicher-Auftrag kam nicht bei Claude an.';
+    if (!await say(await memoryPrompt(tab))) return 'Der Speicher-Auftrag kam nicht bei Claude an.';
     if (!await until(() => h.submitted, 8000)) return 'Claude hat den Speicher-Auftrag nicht angenommen.';
     // Esc löst kein Stop aus; dann setzt die Rückfall-Regel claudeState auf „off“.
     const idle = () => !h.stopped && tab.claudeState === 'off';

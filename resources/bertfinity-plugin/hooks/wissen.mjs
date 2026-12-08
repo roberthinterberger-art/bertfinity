@@ -14,8 +14,11 @@
 // Gemeinsames Wissen: agentur/gemeinsam.json (schreibt die App) legt Handbuch, Kunden und/oder
 //   Notizen in einen geteilten Ordner (OneDrive, Netzlaufwerk …). Pfade wie src/main/wissen.js;
 //   .tabs/, auftraege/ und kunden/zuordnung.json bleiben immer im lokalen Ordner.
+// Projektstand: <Projekt>/.bertfinity/stand.md (Claude hängt dort bei „Memory speichern“ an, siehe
+//   renderer.js memoryPrompt). Der Projektleiter bekommt beim Start den neuesten Teil (MAX_STAND).
 // Ohne BERTFINITY_AGENTUR (also außerhalb von Bertfinity) tut das Script nichts.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const dir = process.env.BERTFINITY_AGENTUR;
@@ -26,6 +29,7 @@ const MAX_NOTES = 5000;
 const MAX_MARKE = 3000;
 const MAX_FILES = 10;
 const MAX_KUNDEN = 15;
+const MAX_STAND = 2500;
 const ID_RE = /^[a-z][a-z0-9-]{0,40}$/;
 const TAB_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const read = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
@@ -69,7 +73,7 @@ process.stdin.on('end', () => {
   if (ev.hook_event_name === 'UserPromptSubmit') context = switched(ev.cwd);
   else if (ev.hook_event_name === 'SessionStart') {
     const kunde = currentKunde(ev.cwd);
-    context = leader(kunde);
+    context = leader(kunde, standFile(ev.cwd));
     remember(kunde);
   } else if (ev.hook_event_name === 'SubagentStart') context = member(String(ev.agent_type || ''), currentKunde(ev.cwd));
   if (!context) process.exit(0);
@@ -205,18 +209,58 @@ const fill = (frame, room) => frame.replace(HB, () => handbuchIn(room));
 
 const MIN_HANDBUCH = 1800; // Platz fürs Handbuch samt Kürz-Hinweis (≈ 1.500 Zeichen Text)
 
-function leader(kunde) {
+// ---------- Projektstand ----------
+// Stand-Datei im Arbeitsordner oder einem Ordner darüber (nie im Benutzerordner selbst oder höher).
+function standFile(cwd) {
+  if (typeof cwd !== 'string' || !path.isAbsolute(cwd)) return '';
+  const home = os.homedir();
+  let d = path.resolve(cwd);
+  for (let i = 0; i < 8; i++) {
+    if (d === home || home.startsWith(d + path.sep) || d === path.dirname(d)) return '';
+    const f = path.join(d, '.bertfinity', 'stand.md');
+    try { if (fs.statSync(f).isFile()) return f; } catch { /* weiter oben suchen */ }
+    d = path.dirname(d);
+  }
+  return '';
+}
+
+// Neuester Teil (das Ende) der Datei, an einer Zeilengrenze beginnend.
+function tail(text, max, file) {
+  if (text.length <= max) return text;
+  const note = `[… ältere Einträge: lies ${file}]\n\n`;
+  let body = text.slice(text.length - (max - note.length));
+  // Am liebsten an einem ganzen Eintrag („## …“) beginnen, sonst an einer Zeilengrenze.
+  const entry = body.search(/\n##\s/);
+  const nl = body.indexOf('\n');
+  if (entry >= 0 && entry < body.length * 0.6) body = body.slice(entry + 1);
+  else if (nl >= 0 && nl < body.length * 0.4) body = body.slice(nl + 1);
+  return note + body;
+}
+
+function standText(file, max) {
+  if (!file || max <= 0) return '';
+  const text = read(file);
+  if (!/^##\s/m.test(text)) return ''; // nur die Kopfzeilen, noch kein Eintrag
+  return `
+## Projektstand (aus dem Projektordner)
+${file} – gemeinsamer Stand dieses Projekts. Wer den Ordner hat (Cloud, Kollegen, zweiter Mac), hat ihn auch. Sagt der Nutzer „weiter“, knüpfe am neuesten Eintrag an; ist dein eigenes Memory neuer, nimm das und sag es kurz. Bei „Memory speichern“ hängst du dort unten an, mit Datum und Namen, nur Sachliches zum Projekt.
+
+${tail(text, max, file)}
+`;
+}
+
+function leader(kunde, stand) {
   const kunden = allKunden();
-  // Zu wenig Platz fürs Handbuch? Erst die Kundenliste kürzen, nie die Marke des aktiven Kunden.
+  // Zu wenig Platz fürs Handbuch? Erst die Kundenliste kürzen, dann den Projektstand, nie die Marke des aktiven Kunden.
   let frame = '';
-  for (const max of [MAX_KUNDEN, 8, 4, 0]) {
-    frame = leaderFrame(kunde, kunden, max);
+  for (const [max, ms] of [[MAX_KUNDEN, MAX_STAND], [8, MAX_STAND], [4, 1500], [0, 1500], [0, 800]]) {
+    frame = leaderFrame(kunde, kunden, max, standText(stand, ms));
     if (LIMIT - (frame.length - HB.length) >= MIN_HANDBUCH) break;
   }
   return fill(frame, LIMIT - (frame.length - HB.length));
 }
 
-function leaderFrame(kunde, kunden, maxKunden) {
+function leaderFrame(kunde, kunden, maxKunden, stand = '') {
   const jobs = openJobs();
   return `# Bertfinity: du bist der Projektleiter der Agentur
 
@@ -237,7 +281,7 @@ ${sharedNote()}
 
 ## Größere Aufträge
 Braucht eine Aufgabe mehrere Fachgebiete (z. B. Recherche, Text, Gestaltung, Prüfung), arbeite sie mit dem Skill bertfinity:auftrag ab oder schlage ihn vor.
-${jobs.length ? `\n## Offene Auftragsmappen\n${jobs.join('\n')}\n` : ''}${kundenText(kunden, kunde, maxKunden)}
+${jobs.length ? `\n## Offene Auftragsmappen\n${jobs.join('\n')}\n` : ''}${stand}${kundenText(kunden, kunde, maxKunden)}
 ## Agentur-Handbuch
 ${HB}
 `;

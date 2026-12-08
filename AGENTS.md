@@ -86,6 +86,7 @@ docs/           Anleitung.txt (kommt ins DMG)
 - **Releases:** Version in `package.json` hochzählen, committen, `npm run release`, dann `gh release create vX.Y.Z dist-release/Bertfinity.zip <DMG>`. Der Anhang muss genau `Bertfinity.zip` heißen (darin `Bertfinity.app` oben, mit `ditto` gepackt, damit die Symlinks im Electron-Framework erhalten bleiben). Die Release-Notizen zeigt die App im Update-Fenster, also kurz und auf Deutsch.
 - **Nie `npm run dist` oder `npm run release` mit Ausgabe nach `dist/` bauen, ohne zu fragen:** Dort liegt die App, mit der der Nutzer arbeitet.
 
+- **Projektstand:** „Memory speichern“ (und die Übergabe an Claude Desktop) ruft `memoryPrompt(tab)` in `renderer.js`: Hat der Tab einen Projektordner, legt `stand:prepare` (`main.js`) `<Projekt>/.bertfinity/` mit `.gitignore` (`*`) und `stand.md` an (nie im Benutzerordner oder darüber, nie überschreiben), und Claude hängt dort einen Eintrag `## JJJJ-MM-TT – Name` an (Name aus `id -F`). `hooks/wissen.mjs` sucht die Datei ab `cwd` aufwärts und gibt dem Projektleiter beim SessionStart das Ende (`MAX_STAND`, wird bei Platzmangel gekürzt). Spozfinder lässt `.bertfinity` beim Hochladen aus (`RemoteClient.skipOnUpload`).
 - **Spendenwand:** GitHub-Discussion Nr. 1 (Rubrik „Show and tell“), Adresse fest in `main.js` (`app:openSpendenwand`). Geld geht nie an Robert: keine Spendenknöpfe, Bezahlfunktionen oder GitHub Sponsors einbauen (Bertfinity bleibt nicht-kommerziell). Der Hinweis bleibt selten und abschaltbar.
 
 ## Nicht einchecken

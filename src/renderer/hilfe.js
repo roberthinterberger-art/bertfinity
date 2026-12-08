@@ -183,10 +183,11 @@
       steps: [
         'Klick unten links auf „Memory speichern“.',
         'Claude hält fest, was erledigt ist, was du entschieden hast und was als Nächstes kommt.',
+        'Den Projektstand legt Claude auch im Projektordner ab (versteckter Ordner .bertfinity). Liegt der Ordner in der Cloud, können Kollegen und dein zweiter Mac damit weitermachen. Persönliches bleibt privat.',
         'Später, auch in einer neuen Sitzung, sagst du einfach „weiter“.',
         'Der Projektordner bekommt dabei im Finder das orange Etikett.',
       ],
-      k: 'memory gedächtnis speichern weiter stand etikett orange finder',
+      k: 'memory gedächtnis speichern weiter stand projektstand cloud kollegen bertfinity etikett orange finder',
       show: [{ sel: '#memoryBtn', title: 'Memory speichern', text: 'Ein Klick, und Claude schreibt den Stand für „weiter“ auf.' }],
       focus: { x: 0, y: 140, w: 220, h: 130 },
       scene: () => [

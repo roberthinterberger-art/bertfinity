@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('bf', {
     isDir: (p) => ipcRenderer.invoke('fs:isDir', p),
     list: (dir) => ipcRenderer.invoke('fs:list', dir),
     tagOrange: (dir) => ipcRenderer.invoke('fs:tagOrange', dir),
+    prepareStand: (dir) => ipcRenderer.invoke('stand:prepare', dir),
     existing: (paths) => ipcRenderer.invoke('fs:existing', paths),
   },
   onMenu: (cb) => ipcRenderer.on('menu', (_e, c) => cb(c)),
