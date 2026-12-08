@@ -71,7 +71,7 @@ const denied = [...SECRETS, ...(task.allowWrite ? [] : ['Write', 'Edit', 'Bash',
 
 // Agentenliste stammt aus Bertfinity (tasks.json); ältere Dateien haben noch keine.
 const team = Array.isArray(cfg.agents) && cfg.agents.length ? cfg.agents
-  : ['design', 'code', 'seo', 'redaktion', 'research', 'qa'].map((id) => ({ id, type: `bertfinity:${id}`, label: id }));
+  : ['design', 'code', 'seo', 'redaktion', 'research', 'qa', 'video'].map((id) => ({ id, type: `bertfinity:${id}`, label: id }));
 const agentType = team.find((a) => a.id === task.agent)?.type || `bertfinity:${task.agent}`;
 
 const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });

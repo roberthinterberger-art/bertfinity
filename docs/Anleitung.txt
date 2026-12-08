@@ -115,12 +115,16 @@ Video-Agent (Skills motion-design-skills von iart.ai und video-director
 von win4r, beide MIT-Lizenz; das Prüf-Skript braucht Python mit numpy
 und Pillow, Schnitt und Rendern brauchen ffmpeg):
 
+(Gleichnamige Skills, die du schon hast, werden dabei überschrieben.)
+
 mkdir -p ~/.claude/skills
 curl -L https://github.com/iart-ai/motion-design-skills/archive/HEAD.tar.gz | tar xz -C ~/.claude/skills --strip-components 2 '*/skills/*'
 curl -L https://github.com/win4r/video-director/archive/HEAD.tar.gz | tar xz -C ~/.claude/skills --strip-components 1 '*/video-director/*'
 
-Premiere Pro und After Effects steuert der Video-Agent über die Brücke
-Flue (https://github.com/SFKislev/Flue), wenn sie eingerichtet ist.
+Premiere Pro, After Effects und Audition steuert der Video-Agent über die
+Brücke Flue (https://github.com/SFKislev/Flue), wenn sie eingerichtet ist;
+die Einrichtung steht auf der Flue-Seite (sie ergänzt dabei deine
+persönliche CLAUDE.md).
 Immer mit einer Kopie des Projekts arbeiten. Was der Agent bearbeitet,
 geht an Claude: bei vertraulichem Kundenmaterial vorher klären. Der
 Skill remotion-video nutzt Remotion, das nur für Einzelpersonen und

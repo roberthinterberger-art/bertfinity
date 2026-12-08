@@ -42,7 +42,7 @@ src/
     renderer.js   Tabs, Terminals, Agenten-Leiste, Projekt, Skills, Rat
     composer.js   Eingabefeld über Claudes Eingabezeile
     chatview.js   Ausgabefeld
-    agents.js     eingebaute Agenten: Aussehen, Teams, Zuordnung von Subagent-Typen (neuer eingebauter Agent: auch main/agents.js BUILTIN, avatars.js, styles.css --av-tint, hilfe.js TINT/CHIPS, work.js, tools/figures + render-figures.js KINDS hinten anhängen, wissen.mjs, Skill auftrag)
+    agents.js     eingebaute Agenten: Aussehen, Teams, Zuordnung von Subagent-Typen (neuer eingebauter Agent: auch main/agents.js BUILTIN, avatars.js, styles.css --av-tint, hilfe.js TINT/CHIPS, work.js, tools/figures + render-figures.js KINDS hinten anhängen, wissen.mjs, Skill auftrag, runner/run-task.mjs, Hilfe-focus mit y: 0; ein eigener Agent mit dem neuen Kurznamen wird von migrateReserved umbenannt)
     avatars.js    Pixel-Figuren
     figures.js    3D-Figuren (fertige WebP-Animationen aus figures/)
     manage.js     Dialog „Agenten verwalten“

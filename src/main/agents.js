@@ -90,7 +90,38 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
     ].join('\n');
   }
 
+  // Eigene Agenten, deren Kurzname später für einen eingebauten Agenten reserviert wurde
+  // (z. B. ein eigener „Video“ vor 0.2.10), bekommen einen freien Kurznamen, statt zu verschwinden.
+  function migrateReserved() {
+    let files = [];
+    try { files = fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md')); } catch { return; }
+    const ids = new Set(files.map((f) => f.slice(0, -3)));
+    for (const f of files) {
+      const file = path.join(agentsDir, f);
+      let txt;
+      try { txt = fs.readFileSync(file, 'utf8'); } catch { continue; }
+      const fm = txt.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+      const name = fm?.[1].match(/^name:\s*(\S+)\s*$/m)?.[1];
+      if (!name || !RESERVED.has(name) || name === 'claude') continue;
+      let id = `${name}-team`.slice(0, 31);
+      for (let n = 2, base = id; ids.has(id); n++) id = `${base.slice(0, 28)}-${n}`;
+      const builtin = BUILTIN.find((a) => a.id === name);
+      let head = fm[1].replace(/^name:.*$/m, `name: ${id}`);
+      const label = head.match(/^label:\s*(.*)$/m)?.[1];
+      const plain = label ? label.replace(/^"|"$/g, '') : name.replace(/^\w/, (c) => c.toUpperCase());
+      const fixed = plain.toLowerCase() === builtin.label.toLowerCase() ? `${plain} (eigener)` : plain;
+      head = label ? head.replace(/^label:.*$/m, `label: ${JSON.stringify(fixed)}`) : head.replace(/^name:.*$/m, `$&\nlabel: ${JSON.stringify(fixed)}`);
+      try {
+        fs.writeFileSync(path.join(agentsDir, `${id}.md`), txt.replace(fm[1], () => head));
+        if (`${id}.md` !== f) fs.rmSync(file);
+        ids.add(id);
+        console.log(`Eigener Agent „${name}“ heißt jetzt „${id}“ (Kurzname ist jetzt eingebaut).`);
+      } catch (e) { console.warn('Agent umbenennen fehlgeschlagen:', e.message); }
+    }
+  }
+
   function customAgents() {
+    migrateReserved();
     let files = [];
     try { files = fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md')).sort(); } catch { /* noch keiner */ }
     const seen = new Set();

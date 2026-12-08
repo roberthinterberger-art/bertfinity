@@ -245,7 +245,7 @@
       ],
       k: 'agent agenten figuren leuchten lämpchen grün team arbeitet wartet freigabe',
       show: [{ sel: '#agents', title: 'Dein Team', text: 'Grün heißt: arbeitet. Bernstein bei Claude heißt: wartet auf dich. Klick auf eine Figur für mehr.' }],
-      focus: { x: 80, y: 0, w: 184, h: 36 },
+      focus: { x: 80, y: 0, w: 206, h: 36 },
       scene: () => [
         chip('design', 'work', 'on'),
         chip('code', 'work', 'on2', 'x2'),
