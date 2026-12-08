@@ -152,11 +152,12 @@ function markeBlock(id) {
   const d = path.join(kundenDir, id);
   const file = path.join(d, 'marke.md');
   const marke = cut(read(file) || '(noch leer)', MAX_MARKE, file, 'hier steht nur der Anfang');
+  // Ordner nur einmal voll nennen: Cloud-Pfade sind lang und kosten sonst Platz fürs Handbuch.
   return `Ordner des Kunden: ${d}
-- Marke (Kurzfassung): ${file}
-- CD-Manual und Unterlagen: ${path.join(d, 'unterlagen')}
+- marke.md – Marke (Kurzfassung)
+- unterlagen/ – CD-Manual und Unterlagen
 ${fileList(path.join(d, 'unterlagen'))}
-- Beispiele (Vorbilder): ${path.join(d, 'beispiele')}
+- beispiele/ – Beispiele (Vorbilder)
 ${fileList(path.join(d, 'beispiele'))}
 
 ${marke}`;
@@ -202,9 +203,22 @@ const handbuchIn = (room) => cut(read(handbuchFile) || '(noch leer)', Math.max(0
 const HB = '\u0000HANDBUCH\u0000';
 const fill = (frame, room) => frame.replace(HB, () => handbuchIn(room));
 
+const MIN_HANDBUCH = 1800; // Platz fürs Handbuch samt Kürz-Hinweis (≈ 1.500 Zeichen Text)
+
 function leader(kunde) {
+  const kunden = allKunden();
+  // Zu wenig Platz fürs Handbuch? Erst die Kundenliste kürzen, nie die Marke des aktiven Kunden.
+  let frame = '';
+  for (const max of [MAX_KUNDEN, 8, 4, 0]) {
+    frame = leaderFrame(kunde, kunden, max);
+    if (LIMIT - (frame.length - HB.length) >= MIN_HANDBUCH) break;
+  }
+  return fill(frame, LIMIT - (frame.length - HB.length));
+}
+
+function leaderFrame(kunde, kunden, maxKunden) {
   const jobs = openJobs();
-  const frame = `# Bertfinity: du bist der Projektleiter der Agentur
+  return `# Bertfinity: du bist der Projektleiter der Agentur
 
 In Bertfinity bist du (die Hauptsitzung) der Projektleiter. Die Agenten von Bertfinity (bertfinity:design, bertfinity:code, bertfinity:redaktion, bertfinity:research, bertfinity:seo, bertfinity:qa, eigene unter mein-team:…) sind dein Team.
 
@@ -215,19 +229,18 @@ Das Agentur-Wissen:
 - ${kundenDir}/<kunde>/ – je Kunde (eine Marke): marke.md (Kurzfassung der Marke), unterlagen/ (CD-Manual, Logos, Schriftmuster), beispiele/ (Vorbilder).
 ${sharedNote()}
 ## So lernt das Team
-- Agenten schließen ihren Bericht mit „Lehren:“. Übernimm davon nur, was beim nächsten Mal wirklich hilft und noch nicht drinsteht: Fachliches für einen Agenten in notizen/<agent>.md, was für alle gilt ins Handbuch unter „Gelernt aus Aufträgen“.
+- Agenten schließen ihren Bericht mit „Lehren:“. Übernimm davon nur, was beim nächsten Mal wirklich hilft und noch nicht drinsteht: Fachliches für einen Agenten in ${notesDir}/<agent>.md, was für alle gilt ins Handbuch unter „Gelernt aus Aufträgen“.
 - Rückmeldungen des Nutzers zu Vorlieben („gefällt mir nicht“, „mach das immer so“) gehören ins Handbuch unter „Vorlieben“ oder in die Notizen des zuständigen Agenten.
-- Was nur für einen Kunden gilt (Vorlieben des Kunden, Regeln seiner Marke, Korrekturen), gehört in kunden/<kunde>/marke.md unter „Gelernt“. Allgemeines bleibt im Handbuch.
+- Was nur für einen Kunden gilt (Vorlieben des Kunden, Regeln seiner Marke, Korrekturen), gehört in ${kundenDir}/<kunde>/marke.md unter „Gelernt“. Allgemeines bleibt im Handbuch.
 - Kurze Punkte mit Datum (JJJJ-MM-TT). Wenn etwas Neues einer alten Regel widerspricht, ersetze die alte, statt anzuhängen. Keine Passwörter, Zugangsdaten oder privaten Daten Dritter.
 - Sag dem Nutzer danach in einem Satz, was du eingetragen hast. Der Nutzer kann alles in Bertfinity unter „Agentur-Wissen“ lesen und ändern.
 
 ## Größere Aufträge
 Braucht eine Aufgabe mehrere Fachgebiete (z. B. Recherche, Text, Gestaltung, Prüfung), arbeite sie mit dem Skill bertfinity:auftrag ab oder schlage ihn vor.
-${jobs.length ? `\n## Offene Auftragsmappen\n${jobs.join('\n')}\n` : ''}${kundenText(allKunden(), kunde)}
+${jobs.length ? `\n## Offene Auftragsmappen\n${jobs.join('\n')}\n` : ''}${kundenText(kunden, kunde, maxKunden)}
 ## Agentur-Handbuch
 ${HB}
 `;
-  return fill(frame, LIMIT - (frame.length - HB.length));
 }
 
 // Hinweis für den Projektleiter, wenn Teile des Wissens im gemeinsamen Ordner liegen.
@@ -235,16 +248,16 @@ function sharedNote() {
   if (!cfg) return '';
   const names = { handbuch: 'Handbuch', kunden: 'Kunden', notizen: 'Notizen' };
   const teile = cfg.teile.map((t) => names[t]).join(', ');
-  if (!reachable) return `\nAchtung: ${teile} liegen in einem gemeinsamen Ordner (${cfg.ordner}), der gerade nicht erreichbar ist (Cloud nicht angemeldet oder Netzlaufwerk nicht verbunden). Trag dort nichts ein und sag es dem Nutzer, wenn du etwas daraus brauchst.\n`;
-  if (sharedReadOnly) return `\nGemeinsames Wissen: ${teile} teilt dieser Mac mit Kollegen, hier aber nur zum Lesen. Trag dort nichts ein. Gelerntes für diese Teile schlägst du dem Nutzer stattdessen vor, damit er es an die Person weitergibt, die das gemeinsame Wissen pflegt.\n`;
-  return `\nGemeinsames Wissen: ${teile} teilt dieser Mac mit Kollegen (Ordner ${cfg.ordner}). Was du dort einträgst, sehen alle: nur allgemein Gültiges, kurz und sachlich, nichts Persönliches über den Nutzer. Lies eine Datei direkt vor dem Ändern neu, ein Kollege kann sie gerade geändert haben.\n`;
+  if (!reachable) return `\nAchtung, gemeinsames Wissen (${teile}): Der gemeinsame Ordner ${cfg.ordner} ist gerade nicht erreichbar (Cloud nicht angemeldet oder Netzlaufwerk nicht verbunden). Trag dort nichts ein und sag es dem Nutzer, wenn du etwas daraus brauchst.\n`;
+  if (sharedReadOnly) return `\nGemeinsames Wissen (${teile}): Dieser Mac teilt es mit Kollegen, hier aber nur zum Lesen. Trag dort nichts ein. Gelerntes dafür schlägst du dem Nutzer stattdessen vor, damit er es an die Person weitergibt, die das gemeinsame Wissen pflegt.\n`;
+  return `\nGemeinsames Wissen (${teile}): Dieser Mac teilt es mit Kollegen (Ordner ${cfg.ordner}). Was du dort einträgst, sehen alle: nur allgemein Gültiges, kurz und sachlich, nichts Persönliches über den Nutzer. Lies eine Datei direkt vor dem Ändern neu, ein Kollege kann sie gerade geändert haben.\n`;
 }
 
-function kundenText(list, kunde) {
+function kundenText(list, kunde, max = MAX_KUNDEN) {
   if (!list.length) return '';
-  const more = list.length > MAX_KUNDEN ? `\n- … und ${list.length - MAX_KUNDEN} weitere in ${kundenDir}` : '';
-  const names = list.slice(0, MAX_KUNDEN).map((k) => `- ${k.name} → ${path.join(kundenDir, k.id)}`).join('\n') + more;
-  const intro = `\n## Kunden der Agentur\nSagt der Nutzer „für Kunde X“, findest du die Marke hier:\n${names}\n`;
+  const more = list.length > max ? `\n- … und ${list.length - max} weitere (Ordnernamen in ${kundenDir})` : '';
+  const names = list.slice(0, max).map((k) => `- ${k.name} → ${k.id}/`).join('\n') + more;
+  const intro = `\n## Kunden der Agentur\nSagt der Nutzer „für Kunde X“, findest du die Marke in ${kundenDir}/<Ordner>/marke.md:\n${names}\n`;
   if (!kunde) return `${intro}\nIn diesem Tab ist gerade kein Kunde gewählt.\n`;
   return `${intro}
 ## Aktueller Kunde: ${kundeName(kunde)}

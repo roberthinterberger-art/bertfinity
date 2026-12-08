@@ -74,8 +74,10 @@ Gut zu wissen:
   z. B. in OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud
   oder auf einem Netzlaufwerk. Dann wählen, was geteilt wird:
   Kunden, Handbuch, Notizen der Agenten. Jeder Kollege wählt in
-  seinem Bertfinity denselben Ordner. „Nur lesen“ stellt ein, dass
-  auf diesem Mac niemand etwas daran ändert. Auftragsmappen bleiben
+  seinem Bertfinity denselben Ordner. „Nur lesen“ sperrt auf diesem
+  Mac das Bearbeiten und bittet Claude, nichts einzutragen. Wirklich
+  sicher ist nur, den Ordner in der Cloud bloß mit Leserecht zu
+  teilen; das erkennt Bertfinity von selbst. Auftragsmappen bleiben
   immer auf dem eigenen Mac. Tipp: In OneDrive und iCloud den Ordner
   auf „Immer auf diesem Gerät behalten“ stellen.
 - Mit Spozfinder (Dateimanager, freiwillig): Neben dem Projektnamen

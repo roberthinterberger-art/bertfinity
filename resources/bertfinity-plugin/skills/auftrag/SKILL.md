@@ -83,7 +83,7 @@ Im Hintergrund (`BERTFINITY_TASK` gesetzt) gibt es niemanden zum Fragen: Mach al
 ## 6. Abschluss
 
 1. Status auf `fertig` (oder `wartet auf OK` / `abgebrochen`), Datum dazu.
-2. **Nachbesprechung:** Geh die Lehren durch. Übernimm, was beim nächsten Mal hilft, in `notizen/<agent>.md`, ins Handbuch oder, wenn es nur für den Kunden gilt, in `kunden/<kunde>/marke.md` unter „Gelernt“ (Regeln dafür stehen in deinem Agentur-Kontext). Nichts doppelt, Widersprüche ersetzen.
+2. **Nachbesprechung:** Geh die Lehren durch. Übernimm, was beim nächsten Mal hilft, in die Notizen des Agenten (`<agent>.md`), ins Handbuch oder, wenn es nur für den Kunden gilt, in die `marke.md` des Kunden unter „Gelernt“. Wo diese Dateien liegen und welche Regeln gelten, steht in deinem Agentur-Kontext (sie können in einem gemeinsamen Ordner liegen). Nichts doppelt, Widersprüche ersetzen.
 3. **Bericht an den Nutzer**, kurz: was erledigt ist (mit Dateipfaden), was offen ist, was du ins Agentur-Wissen eingetragen hast, Pfad zur Mappe.
 
 ## Als geplante Aufgabe im Hintergrund

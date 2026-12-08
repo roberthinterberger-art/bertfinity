@@ -122,7 +122,13 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
     for (const d of [dir, jobsDir, path.join(dir, 'kunden'), tabsDir]) fs.mkdirSync(d, { recursive: true });
     if (!whyReadOnly('notizen')) fs.mkdirSync(notesDir, { recursive: true });
     if (!whyReadOnly('kunden')) fs.mkdirSync(kundenDir, { recursive: true });
-    if (!whyReadOnly('handbuch') && !fs.existsSync(handbuchFile)) fs.writeFileSync(handbuchFile, HANDBUCH);
+    // Vorlage nur lokal; im gemeinsamen Ordner legt sie gemeinsam:save einmal an (sonst könnte ein
+    // noch nicht fertig geladener Cloud-Ordner das echte Handbuch eines Kollegen überdecken).
+    if (!shared('handbuch')) writeNew(handbuchFile, HANDBUCH);
+  }
+  // Datei nur anlegen, wenn es sie noch nicht gibt (nie überschreiben).
+  function writeNew(file, body) {
+    try { fs.writeFileSync(file, body, { flag: 'wx' }); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; }
   }
   try { ensure(); } catch (e) { console.error('Agentur-Wissen:', e.message); }
   // Tab-Kunden gelten nur, solange die App läuft: alte Dateien vom letzten Start weg.
@@ -158,8 +164,17 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
   };
   const artDir = (id, art) => {
     if (!ARTEN.includes(art)) throw new Error('Unbekannte Ablage.');
-    return path.join(kundeDir(id), art);
+    return inKunden(path.join(kundeDir(id), art));
   };
+  // Liegt p (nach Auflösen von Verknüpfungen) wirklich im Kundenordner? Im gemeinsamen Ordner
+  // könnte sonst eine Verknüpfung nach draußen zeigen.
+  function inKunden(p) {
+    let real; let base;
+    try { base = fs.realpathSync(kundenDir); } catch { return p; }
+    try { real = fs.realpathSync(p); } catch { real = path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); }
+    if (real !== base && !real.startsWith(`${base}/`)) throw new Error('Dieser Ordner zeigt aus dem Kundenordner hinaus (Verknüpfung). Bitte im Finder prüfen.');
+    return p;
+  }
   const kundeName = (id) => readText(path.join(kundenDir, id, 'marke.md')).slice(0, 2000)
     .match(/^#\s+(?:Marke:\s*)?(.+)$/m)?.[1].trim() || id;
   function filesOf(d) {
@@ -255,7 +270,7 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
     if (!safeName(name)) throw new Error('Ungültiger Dateiname.');
     const f = path.join(artDir(id, art), name);
     if (!stat(f)?.isFile()) throw new Error('Die Datei gibt es nicht mehr.');
-    return f;
+    return inKunden(f);
   }
 
   function jobs() {
@@ -448,7 +463,7 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
   function ortName(p) {
     if (p === ICLOUD || p.startsWith(`${ICLOUD}/`)) return 'iCloud Drive';
     if (p.startsWith(`${CLOUD}/`)) return dienstName(p.slice(CLOUD.length + 1).split('/')[0]);
-    if (p.startsWith('/Volumes/')) return `Netzlaufwerk ${p.split('/')[2]}`;
+    if (p.startsWith('/Volumes/')) return `Laufwerk ${p.split('/')[2]}`;
     if (p.startsWith(`${HOME}/`)) {
       const top = p.slice(HOME.length + 1).split('/')[0];
       if (DIENSTE.some(([re]) => re.test(top))) return dienstName(top);
@@ -496,13 +511,17 @@ Anweisung an Claude.
 
   // Bisheriges Wissen dieses Macs mitnehmen: nur, was im gemeinsamen Ordner noch fehlt.
   async function mitnehmen(next) {
+    // Gleichzeitig vom Kollegen angelegt oder kaputte Verknüpfung: zählt als „gibt es schon“.
+    const copyNew = async (from, to) => {
+      try { await fs.promises.copyFile(from, to, fs.constants.COPYFILE_EXCL); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; }
+    };
+    const exists = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
     const kopiert = [];
     const vorhanden = [];
     const local = { handbuch: path.join(dir, 'handbuch.md'), notizen: path.join(dir, 'notizen'), kunden: path.join(dir, 'kunden') };
     if (next.handbuch && stat(local.handbuch)?.isFile()) {
       const to = path.join(next.ordner, 'handbuch.md');
-      if (fs.existsSync(to)) vorhanden.push('Handbuch');
-      else { await fs.promises.copyFile(local.handbuch, to, fs.constants.COPYFILE_EXCL); kopiert.push('Handbuch'); }
+      if (!exists(to) && await copyNew(local.handbuch, to)) kopiert.push('Handbuch'); else vorhanden.push('Handbuch');
     }
     if (next.notizen) {
       const to = path.join(next.ordner, 'notizen');
@@ -510,8 +529,8 @@ Anweisung an Claude.
       let n = 0;
       for (const f of (() => { try { return fs.readdirSync(local.notizen); } catch { return []; } })()) {
         if (!/^[a-z][a-z0-9-]{0,40}\.md$/.test(f)) continue;
-        if (fs.existsSync(path.join(to, f))) { vorhanden.push(`Notizen ${f.replace(/\.md$/, '')}`); continue; }
-        await fs.promises.copyFile(path.join(local.notizen, f), path.join(to, f), fs.constants.COPYFILE_EXCL);
+        if (!stat(path.join(local.notizen, f))?.isFile()) continue;
+        if (exists(path.join(to, f)) || !await copyNew(path.join(local.notizen, f), path.join(to, f))) { vorhanden.push(`Notizen ${f.replace(/\.md$/, '')}`); continue; }
         n++;
       }
       if (n) kopiert.push(n === 1 ? 'Notizen eines Agenten' : `Notizen von ${n} Agenten`);
@@ -523,9 +542,15 @@ Anweisung an Claude.
         const src = path.join(local.kunden, id);
         if (!ID_RE.test(id) || !stat(src)?.isDirectory()) continue;
         const name = readText(path.join(src, 'marke.md')).match(/^#\s+(?:Marke:\s*)?(.+)$/m)?.[1].trim() || id;
-        if (fs.existsSync(path.join(to, id))) { vorhanden.push(name); continue; }
-        await fs.promises.cp(src, path.join(to, id), { recursive: true, errorOnExist: true, force: false });
-        kopiert.push(name);
+        if (exists(path.join(to, id))) { vorhanden.push(name); continue; }
+        try {
+          // Verknüpfungen nicht mitnehmen: Sie zeigten auf Pfade dieses Macs.
+          await fs.promises.cp(src, path.join(to, id), {
+            recursive: true, errorOnExist: true, force: false,
+            filter: (p) => { try { return !fs.lstatSync(p).isSymbolicLink(); } catch { return false; } },
+          });
+          kopiert.push(name);
+        } catch (e) { if (e.code === 'ERR_FS_CP_EEXIST' || e.code === 'EEXIST') vorhanden.push(name); else throw e; }
       }
     }
     return { kopiert, vorhanden };
@@ -562,8 +587,12 @@ Anweisung an Claude.
     const next = { ordner, handbuch: arg.handbuch === true, kunden: arg.kunden === true, notizen: arg.notizen === true, nurLesen: arg.nurLesen === true };
     if (!TEILE.some((t) => next[t])) throw new Error('Bitte mindestens einen Teil zum Teilen anhaken.');
     if ([path.parse(ordner).root, HOME].includes(ordner)) throw new Error('Bitte einen eigenen Ordner wählen, nicht die ganze Festplatte oder den Benutzerordner.');
+    // Verknüpfungen auflösen und ohne Groß/klein vergleichen (macOS unterscheidet das meist nicht).
+    const real = (p) => { try { return fs.realpathSync(p); } catch { return path.join(real(path.dirname(p)), path.basename(p)); } };
+    const low = (p) => real(p).toLowerCase();
     const inside = (a, b) => a === b || a.startsWith(`${b}/`);
-    if (inside(ordner, dataDir) || inside(dataDir, ordner)) throw new Error('Der gemeinsame Ordner darf nicht im Datenordner von Bertfinity liegen.');
+    if ([path.parse(ordner).root, HOME].map(low).includes(low(ordner))) throw new Error('Bitte einen eigenen Ordner wählen, nicht die ganze Festplatte oder den Benutzerordner.');
+    if (inside(low(ordner), low(dataDir)) || inside(low(dataDir), low(ordner))) throw new Error('Der gemeinsame Ordner darf nicht im Datenordner von Bertfinity liegen.');
     if (!fs.existsSync(ordner)) {
       if (!fs.existsSync(path.dirname(ordner))) throw new Error('Diesen Ordner gibt es nicht (mehr). Ist die Cloud angemeldet oder das Netzlaufwerk verbunden?');
       fs.mkdirSync(ordner);
@@ -574,7 +603,15 @@ Anweisung an Claude.
     let bericht = null;
     if (canWrite && !next.nurLesen) {
       if (!fs.existsSync(path.join(ordner, 'LIES MICH.txt'))) { try { fs.writeFileSync(path.join(ordner, 'LIES MICH.txt'), LIESMICH); } catch { /* egal */ } }
-      if (arg.mitnehmen) bericht = await mitnehmen(next);
+      // mitnehmen: true = alle geteilten Teile, oder { handbuch, kunden, notizen } = nur diese.
+      const m = arg.mitnehmen;
+      const teile = m === true ? next : m && typeof m === 'object' ? { ...next, handbuch: next.handbuch && m.handbuch === true, kunden: next.kunden && m.kunden === true, notizen: next.notizen && m.notizen === true } : null;
+      if (teile && TEILE.some((t) => teile[t])) {
+        try { bericht = await mitnehmen(teile); } catch (e) {
+          throw new Error(`Beim Kopieren in den gemeinsamen Ordner ging etwas schief (${e.code || e.message}). Die Einstellung wurde nicht geändert; was schon kopiert ist, bleibt dort.`);
+        }
+      }
+      if (next.handbuch) { try { writeNew(path.join(ordner, 'handbuch.md'), HANDBUCH); } catch { /* egal */ } }
     }
     writeAtomic(configFile, JSON.stringify(next, null, 2) + '\n');
     cfg = readConfig();

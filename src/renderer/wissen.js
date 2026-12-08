@@ -36,12 +36,12 @@ async function openWissen(start) {
   const g = st.gemeinsam || { aktiv: false };
   const TEIL_OF = { handbuch: 'handbuch', notiz: 'notizen', marke: 'kunden' };
   const locked = (teil) => !!(g.aktiv && g[teil] && g.gesperrt);
-  const ortRow = el('div', 'wissen-ort' + (g.aktiv ? ' on' : ''));
+  const ortRow = el('div', 'wissen-ort' + (!g.aktiv ? '' : !g.erreichbar ? ' on weg' : g.gesperrt ? ' on ro' : ' on'));
   const ortText = el('span', 'wo-text');
   if (!g.aktiv) ortText.textContent = 'Gespeichert nur auf diesem Mac.';
   else {
     const teile = [g.handbuch && 'Handbuch', g.kunden && 'Kunden', g.notizen && 'Notizen'].filter(Boolean).join(', ');
-    ortText.textContent = `Gemeinsam (${g.ort}): ${teile}${g.gesperrt ? ' · nur lesen' : ''}`;
+    ortText.textContent = `Gemeinsam (${g.ort}): ${teile}${!g.erreichbar ? ' · nicht erreichbar' : g.gesperrt ? ' · nur lesen' : ''}`;
     ortText.title = g.ordner;
   }
   const ortBtn = el('button', 'small', g.aktiv ? 'Einstellen …' : 'Gemeinsam nutzen …');
@@ -286,13 +286,15 @@ async function openWissen(start) {
     const k = m === 'kunden';
     segWissen.classList.toggle('on', !k);
     segKunden.classList.toggle('on', k);
+    segWissen.setAttribute('aria-pressed', String(!k));
+    segKunden.setAttribute('aria-pressed', String(k));
     box.classList.toggle('kunden-mode', k);
     hint.textContent = k ? KUNDEN_HINT : WISSEN_HINT;
     pick.hidden = k;
     jobsHead.hidden = k;
     jobs.hidden = k;
     const none = k && !kunden.length;
-    if (none && locked('kunden')) kempty.textContent = 'Im gemeinsamen Ordner gibt es noch keine Kunden.';
+    if (none && locked('kunden')) kempty.textContent = g.erreichbar ? 'Im gemeinsamen Ordner gibt es noch keine Kunden.' : 'Die Kunden liegen im gemeinsamen Ordner, und der ist gerade nicht erreichbar.';
     kpick.hidden = !k || none;
     kempty.hidden = !none;
     newRow.hidden = !none || locked('kunden');
@@ -431,6 +433,7 @@ async function openGemeinsam(g) {
     showOrdner();
     // Ordner wird schon genutzt (Kollege hat ihn eingerichtet): nichts hineinkopieren vorschlagen.
     mit.checked = !r.schonGenutzt;
+    updateMit();
     mitInfo.textContent = r.schonGenutzt ? 'In diesem Ordner liegt schon Wissen, vermutlich von einem Kollegen. Es wird übernommen.' : '';
     err.hidden = true;
   };
@@ -470,9 +473,9 @@ async function openGemeinsam(g) {
   const cbNotes = check('Notizen der Agenten', '– was jeder Agent dazugelernt hat', g.aktiv ? !!g.notizen : false);
 
   body.append(el('div', 'manage-section', 'Auf diesem Mac'));
-  const cbRo = check('Nur lesen', '– du und Claude ändern das gemeinsame Wissen hier nicht', !!g.nurLesen);
-  body.append(el('p', 'hint', 'Wer wirklich nichts ändern darf, bekommt den Ordner in der Cloud oder auf dem Server nur mit Leserecht geteilt. Bertfinity erkennt das von selbst.'));
-  const mit = check('Mein bisheriges Wissen mitnehmen', '– kopiert, was im Ordner noch fehlt; überschreibt nichts', !g.aktiv);
+  const cbRo = check('Nur lesen', '– Bertfinity sperrt hier das Bearbeiten und bittet Claude, nichts einzutragen', !!g.nurLesen);
+  body.append(el('p', 'hint', 'Wirklich sicher ist nur ein Leserecht: Wer nichts ändern darf, bekommt den Ordner in der Cloud oder auf dem Server nur zum Lesen geteilt. Bertfinity erkennt das von selbst.'));
+  const mit = check('Mein bisheriges Wissen mitnehmen', '– kopiert, was im Ordner noch fehlt; überschreibt nichts', true);
   const mitInfo = el('p', 'hint');
   body.append(mitInfo);
   const mitRow = mit.closest('label');
@@ -488,14 +491,24 @@ async function openGemeinsam(g) {
     an = v;
     segAus.classList.toggle('on', !v);
     segAn.classList.toggle('on', v);
+    segAus.setAttribute('aria-pressed', String(!v));
+    segAn.setAttribute('aria-pressed', String(v));
     body.hidden = !v;
     err.hidden = true;
   };
   segAus.onclick = () => setAn(false);
   segAn.onclick = () => setAn(true);
   setAn(g.aktiv);
-  if (g.aktiv) mitRow.hidden = true; // beim Ändern nichts erneut kopieren
-  cbRo.onchange = () => { mitRow.hidden = g.aktiv || cbRo.checked; };
+  // Mitnehmen anbieten, wenn etwas Neues geteilt wird: anderer Ordner oder neu angehakter Teil.
+  const teilCbs = { kunden: cbKunden, handbuch: cbHand, notizen: cbNotes };
+  const neueTeile = () => {
+    const neu = {};
+    for (const [t, cb] of Object.entries(teilCbs)) neu[t] = cb.checked && (!g.aktiv || !wahl || wahl.ordner !== g.ordner || !g[t]);
+    return neu;
+  };
+  const updateMit = () => { mitRow.hidden = cbRo.checked || !Object.values(neueTeile()).some(Boolean); };
+  updateMit();
+  for (const cb of [cbRo, ...Object.values(teilCbs)]) cb.addEventListener('change', updateMit);
 
   const actions = el('div', 'actions');
   const cancel = el('button', '', 'Abbrechen');
@@ -515,7 +528,7 @@ async function openGemeinsam(g) {
         ok.textContent = 'Einen Moment …';
         r = await bf.gemeinsam.save({
           ordner: wahl.ordner, kunden: cbKunden.checked, handbuch: cbHand.checked, notizen: cbNotes.checked,
-          nurLesen: cbRo.checked, mitnehmen: !mitRow.hidden && mit.checked,
+          nurLesen: cbRo.checked, mitnehmen: !mitRow.hidden && mit.checked ? neueTeile() : false,
         });
       }
     } catch (e) {

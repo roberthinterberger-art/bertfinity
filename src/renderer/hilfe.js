@@ -371,7 +371,7 @@
         'Tipp: In OneDrive und iCloud den Ordner auf „Immer auf diesem Gerät behalten“ stellen. Meldet Bertfinity eine Konfliktkopie, haben zwei gleichzeitig geschrieben: Übernimm, was fehlt, und wirf die Kopie weg.',
       ],
       k: 'teilen gemeinsam kollegen team firma cloud onedrive dropbox google drive icloud nextcloud synology server netzlaufwerk smb webdav ordner nur lesen konflikt',
-      show: [{ sel: '#wissenBtn', title: 'Agentur-Wissen', text: 'Hier oben steht, wo das Wissen liegt. „Gemeinsam nutzen …“ richtet den geteilten Ordner ein.' }],
+      show: [{ sel: '#wissenBtn', title: 'Agentur-Wissen', text: 'Hier öffnest du das Agentur-Wissen. Oben im Dialog steht, wo es liegt, und „Gemeinsam nutzen …“ richtet den geteilten Ordner ein.' }],
       focus: { x: 150, y: 0, w: 210, h: 128 },
       scene: () => [
         cur(307, 17),
