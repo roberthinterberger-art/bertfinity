@@ -1,6 +1,6 @@
 // Figuren für die Agenten-Schilder: knuffige Pixel-Wesen auf einem 24er-Raster (2 px pro Pixel).
 // Alle teilen denselben runden Körper mit Pausbäckchen; Klischee-Kostüm und Requisit zeigen den Beruf:
-// Leitung Krone, Design Baskenmütze + Ringelshirt + Palette, Code Kapuzenpulli + Brille + Kaffee + Laptop,
+// Leitung Krone + Zepter, Design Baskenmütze + Ringelshirt + Palette, Code Kapuzenpulli + Brille + Kaffee + Laptop,
 // SEO Detektivhut + Lupe + Ranking-Balken, Redaktion Dutt + Lesebrille + Notizblock,
 // Research Wuschelhaar + Laborkittel + Kolben + Glühbirne, QA Bauhelm + Warnweste + Klemmbrett + Käfer.
 // Farben kommen über Klassen aus styles.css („Figuren“): b = Agentenfarbe, s = Schatten, l = Licht,
@@ -71,8 +71,13 @@
       ${BUBBLE}
     </svg>`;
 
+  // Zepter der Leitung: kleines Goldkreuz mit rotem Stein auf einem Goldstab, links neben dem Arm.
+  const SCEPTER = ['.y......................', 'yey.....................', '.y......................',
+    ...Array(8).fill('.y......................')];
+
   const FIGURES = {
-    // Leitung: Krone mit Edelsteinen, roter Königsmantel, winkt, Funkeln bei der Arbeit.
+    // Leitung: Krone mit Edelsteinen, goldenes Zepter in der Hand (hebt es beim Winken mit an), Funkeln bei der Arbeit.
+    // Das Zepter trägt die Klassen der Arme (av-arm fa/fb), damit es überall genau mit ihnen wechselt (auch im Spiel).
     claude: () => wrap('claude', 'var(--accent)', `
       ${face()}
       ${g('av-hat', 3, [
@@ -83,13 +88,10 @@
         '........yyyyyyyy........',
       ])}
       ${g('av-fx fa', 1, ['..y.................y...', '.yyy....................', '..y.....................'])}
-      ${g('av-fx fb', 2, ['.....................y..', '....................yyy.', '.....................y..'])}`, {
+      ${g('av-fx fb', 2, ['.....................y..', '....................yyy.', '.....................y..'])}
+      ${g('av-arm av-scepter fa', 8, SCEPTER)}
+      ${g('av-arm av-scepter fb', 4, SCEPTER)}`, {
       wave: true,
-      back: g('av-cape', 10, [
-        '........................', '...e................e...', '..ee................ee..', '..ee................ee..',
-        '..ee................ee..', '..ee................ee..', '..ee................ee..', '..eee..............eee..',
-        '...eee............eee...', '....eeeeeeeeeeeeeeee....',
-      ]),
     }),
 
     // Design: rote Baskenmütze, Ringelshirt, Farbpalette links, Pinsel rechts, Farbkleckse bei der Arbeit.
