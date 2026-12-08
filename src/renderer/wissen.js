@@ -31,7 +31,34 @@ async function openWissen(start) {
   const segKunden = el('button', '', 'Kunden');
   for (const b of [segWissen, segKunden]) b.type = 'button';
   seg.append(segWissen, segKunden);
-  box.append(seg, hint);
+
+  // Speicherort: nur auf diesem Mac oder (teilweise) im gemeinsamen Ordner.
+  const g = st.gemeinsam || { aktiv: false };
+  const TEIL_OF = { handbuch: 'handbuch', notiz: 'notizen', marke: 'kunden' };
+  const locked = (teil) => !!(g.aktiv && g[teil] && g.gesperrt);
+  const ortRow = el('div', 'wissen-ort' + (g.aktiv ? ' on' : ''));
+  const ortText = el('span', 'wo-text');
+  if (!g.aktiv) ortText.textContent = 'Gespeichert nur auf diesem Mac.';
+  else {
+    const teile = [g.handbuch && 'Handbuch', g.kunden && 'Kunden', g.notizen && 'Notizen'].filter(Boolean).join(', ');
+    ortText.textContent = `Gemeinsam (${g.ort}): ${teile}${g.gesperrt ? ' · nur lesen' : ''}`;
+    ortText.title = g.ordner;
+  }
+  const ortBtn = el('button', 'small', g.aktiv ? 'Einstellen …' : 'Gemeinsam nutzen …');
+  ortBtn.type = 'button';
+  ortBtn.onclick = async () => { if (await save()) openGemeinsam(g); };
+  ortRow.append(ortText, ortBtn);
+  box.append(seg, ortRow, hint);
+  if (g.aktiv && g.gesperrt) box.append(el('p', 'hint wissen-lock', g.gesperrt));
+  if (g.konflikte?.length) {
+    const warn = el('div', 'wissen-konflikt');
+    warn.append(el('span', '', `Konfliktkopie im gemeinsamen Ordner: ${g.konflikte.slice(0, 3).join(', ')}${g.konflikte.length > 3 ? ' …' : ''}. Da haben zwei Macs gleichzeitig geschrieben. Übernimm, was fehlt, und lege die Kopie in den Papierkorb.`));
+    const show = el('button', 'small', 'Zeigen');
+    show.type = 'button';
+    show.onclick = () => bf.gemeinsam.reveal(g.konflikte[0]);
+    warn.append(show);
+    box.append(warn);
+  }
 
   // Auswahl: Handbuch oder Notizen eines Agenten.
   const pick = el('div', 'wissen-pick');
@@ -74,11 +101,13 @@ async function openWissen(start) {
   // Dateien des Kunden: zwei Ablagen mit Ziehen & Ablegen.
   const files = el('div', 'kunde-files');
   const lists = {};
+  const addBtns = {};
   for (const a of ARTEN) {
     const zone = el('div', 'kf-box');
     const head = el('div', 'kf-head');
     const add = el('button', 'small', 'Dateien hinzufügen …');
     add.type = 'button';
+    addBtns[a.art] = add;
     head.append(el('span', 'kf-title', a.title), el('span', 'spacer'), add);
     const ul = el('ul', 'kf-list');
     zone.append(head, ul);
@@ -95,6 +124,7 @@ async function openWissen(start) {
       e.stopPropagation();
       zone.classList.remove('over');
       const k = curKunde();
+      if (locked('kunden')) return showErr(g.gesperrt);
       const paths = [...e.dataTransfer.files].map((f) => bf.pathForFile(f)).filter(Boolean);
       if (k && paths.length) await addFiles(k, a.art, paths);
     });
@@ -163,6 +193,11 @@ async function openWissen(start) {
     const r = await bf.wissen.read(kind, id);
     cur = { kind, id, mtime: r.mtime, saved: r.text };
     text.value = r.text;
+    // Gemeinsames Wissen, das hier nur gelesen werden darf: nicht bearbeitbar.
+    const ro = locked(TEIL_OF[kind]);
+    text.readOnly = ro;
+    ok.disabled = ro;
+    for (const b of [knew, kdel, summ, ...Object.values(addBtns)]) b.disabled = locked('kunden');
     text.placeholder = kind === 'notiz' ? 'Noch keine Notizen. Claude trägt hier ein, was dieser Agent gelernt hat. Du kannst auch selbst etwas schreiben, z. B. „Logos immer zuerst in Schwarz-Weiß zeigen.“' : '';
     err.hidden = true;
     info.hidden = true;
@@ -172,7 +207,7 @@ async function openWissen(start) {
 
   async function save() {
     if (!cur) return true;
-    if (!dirty()) return true;
+    if (!dirty() || text.readOnly) return true;
     let r;
     try { r = await bf.wissen.write(cur.kind, cur.id, text.value, cur.mtime); } catch (e) {
       showErr(e);
@@ -180,7 +215,9 @@ async function openWissen(start) {
       return false;
     }
     if (!r.ok) {
-      err.textContent = 'Die Datei wurde inzwischen geändert, vermutlich von Claude. Kopiere deine Änderung, wähle den Eintrag neu und füge sie wieder ein.';
+      err.textContent = g.aktiv && g[TEIL_OF[cur.kind]]
+        ? 'Die Datei wurde inzwischen geändert, von Claude oder einem Kollegen. Kopiere deine Änderung, wähle den Eintrag neu und füge sie wieder ein.'
+        : 'Die Datei wurde inzwischen geändert, vermutlich von Claude. Kopiere deine Änderung, wähle den Eintrag neu und füge sie wieder ein.';
       err.hidden = false;
       return false;
     }
@@ -211,6 +248,7 @@ async function openWissen(start) {
         show.onclick = () => bf.kunden.reveal(k.id, art, name);
         const del = el('button', 'ghost', 'entfernen');
         del.type = 'button';
+        del.disabled = locked('kunden');
         del.title = 'In den Papierkorb legen';
         del.onclick = async () => {
           try { await bf.kunden.trashFile(k.id, art, name); } catch (e) { return showErr(e); }
@@ -254,9 +292,10 @@ async function openWissen(start) {
     jobsHead.hidden = k;
     jobs.hidden = k;
     const none = k && !kunden.length;
+    if (none && locked('kunden')) kempty.textContent = 'Im gemeinsamen Ordner gibt es noch keine Kunden.';
     kpick.hidden = !k || none;
     kempty.hidden = !none;
-    newRow.hidden = !none;
+    newRow.hidden = !none || locked('kunden');
     newCancel.hidden = none;
     text.hidden = none;
     files.hidden = !k || none;
@@ -324,7 +363,7 @@ async function openWissen(start) {
   kdel.onclick = async () => {
     const k = curKunde();
     if (!k || !await save()) return;
-    confirmTrash(k);
+    confirmTrash({ ...k, shared: !!(g.aktiv && g.kunden) });
   };
 
   summ.onclick = async () => {
@@ -353,6 +392,166 @@ async function openWissen(start) {
   } else newName.focus();
 }
 
+// ---------- Gemeinsam nutzen: Handbuch, Kunden und Notizen in einem geteilten Ordner ----------
+const GEMEINSAM_HINT = 'Mehrere Kollegen können dasselbe Handbuch, dieselben Kunden und Notizen nutzen. Dazu wählt jeder in Bertfinity '
+  + 'denselben geteilten Ordner: OneDrive, Dropbox, Google Drive, iCloud Drive, Box, ein Netzlaufwerk oder ein eigener Server '
+  + '(Nextcloud, Synology, WebDAV, SMB). Alles, was am Mac als Ordner erscheint, geht. Auftragsmappen bleiben immer auf diesem Mac.';
+
+async function openGemeinsam(g) {
+  const box = el('div', 'modal gemeinsam');
+  box.append(el('h2', '', 'Wissen gemeinsam nutzen'), el('p', 'hint', GEMEINSAM_HINT));
+
+  const seg = el('div', 'seg');
+  const segAus = el('button', '', 'Nur auf diesem Mac');
+  const segAn = el('button', '', 'Gemeinsamer Ordner');
+  for (const b of [segAus, segAn]) b.type = 'button';
+  seg.append(segAus, segAn);
+  box.append(seg);
+
+  const body = el('div', 'gm-body');
+  // Ordner
+  let wahl = g.aktiv ? { ordner: g.ordner, ort: g.ort } : null;
+  body.append(el('div', 'manage-section', 'Ordner'));
+  const ordnerRow = el('div', 'gm-ordner');
+  const ordnerText = el('span', 'gm-pfad');
+  const showOrdner = () => {
+    ordnerText.textContent = wahl ? `${wahl.ort}: ${wahl.ordner}` : 'Noch kein Ordner gewählt.';
+    ordnerText.classList.toggle('leer', !wahl);
+  };
+  showOrdner();
+  ordnerRow.append(ordnerText);
+  body.append(ordnerRow);
+  const orte = el('div', 'gm-orte');
+  body.append(orte, el('p', 'hint', 'Ein Klick öffnet die Auswahl in diesem Ort. Wählst du den ganzen Ort, legt Bertfinity darin den Ordner „Bertfinity Wissen“ an. '
+    + 'Kollegen wählen später genau diesen Ordner, nachdem du ihn in der Cloud mit ihnen geteilt hast. Eigener Server: im Finder mit „Gehe zu › Mit Server verbinden …“ verbinden oder den Sync-Client (Nextcloud, Synology Drive …) installieren, dann erscheint er hier.'));
+  const pick = async (start) => {
+    const r = await bf.gemeinsam.pick(start);
+    if (!r) return;
+    wahl = r;
+    showOrdner();
+    // Ordner wird schon genutzt (Kollege hat ihn eingerichtet): nichts hineinkopieren vorschlagen.
+    mit.checked = !r.schonGenutzt;
+    mitInfo.textContent = r.schonGenutzt ? 'In diesem Ordner liegt schon Wissen, vermutlich von einem Kollegen. Es wird übernommen.' : '';
+    err.hidden = true;
+  };
+  const addOrt = (name, p) => {
+    const b = el('button', 'small', name);
+    b.type = 'button';
+    b.title = p;
+    b.onclick = () => pick(p);
+    orte.insertBefore(b, other);
+  };
+  const other = el('button', 'small', 'Anderer Ordner …');
+  other.type = 'button';
+  other.onclick = () => pick(wahl?.ordner);
+  const suche = el('span', 'hint', 'Suche Cloud-Ordner …');
+  orte.append(suche, other);
+  bf.gemeinsam.orte().then((list) => {
+    suche.textContent = list.length ? '' : 'Keine Cloud-Ordner gefunden.';
+    if (list.length) suche.remove();
+    for (const o of list) addOrt(o.name, o.path);
+  }).catch(() => suche.remove());
+
+  // Was geteilt wird
+  body.append(el('div', 'manage-section', 'Was teilen'));
+  const check = (label, desc, on) => {
+    const l = el('label', 'check');
+    const cb = el('input');
+    cb.type = 'checkbox';
+    cb.checked = on;
+    const t = el('span');
+    t.append(document.createTextNode(label), el('small', '', ` ${desc}`));
+    l.append(cb, t);
+    body.append(l);
+    return cb;
+  };
+  const cbKunden = check('Kunden', '– Marken mit CD-Manual und Beispielen', g.aktiv ? !!g.kunden : true);
+  const cbHand = check('Handbuch', '– wie gearbeitet wird, Vorlieben, Gelerntes', g.aktiv ? !!g.handbuch : true);
+  const cbNotes = check('Notizen der Agenten', '– was jeder Agent dazugelernt hat', g.aktiv ? !!g.notizen : false);
+
+  body.append(el('div', 'manage-section', 'Auf diesem Mac'));
+  const cbRo = check('Nur lesen', '– du und Claude ändern das gemeinsame Wissen hier nicht', !!g.nurLesen);
+  body.append(el('p', 'hint', 'Wer wirklich nichts ändern darf, bekommt den Ordner in der Cloud oder auf dem Server nur mit Leserecht geteilt. Bertfinity erkennt das von selbst.'));
+  const mit = check('Mein bisheriges Wissen mitnehmen', '– kopiert, was im Ordner noch fehlt; überschreibt nichts', !g.aktiv);
+  const mitInfo = el('p', 'hint');
+  body.append(mitInfo);
+  const mitRow = mit.closest('label');
+  body.append(el('p', 'hint', 'Tipp für OneDrive, iCloud und Google Drive: Rechtsklick auf den Ordner › „Immer auf diesem Gerät behalten“. Sonst muss Claude beim Start erst warten, bis die Dateien geladen sind.'));
+  box.append(body);
+
+  const err = el('p', 'error');
+  err.hidden = true;
+  box.append(err);
+
+  let an = g.aktiv;
+  const setAn = (v) => {
+    an = v;
+    segAus.classList.toggle('on', !v);
+    segAn.classList.toggle('on', v);
+    body.hidden = !v;
+    err.hidden = true;
+  };
+  segAus.onclick = () => setAn(false);
+  segAn.onclick = () => setAn(true);
+  setAn(g.aktiv);
+  if (g.aktiv) mitRow.hidden = true; // beim Ändern nichts erneut kopieren
+  cbRo.onchange = () => { mitRow.hidden = g.aktiv || cbRo.checked; };
+
+  const actions = el('div', 'actions');
+  const cancel = el('button', '', 'Abbrechen');
+  cancel.type = 'button';
+  cancel.onclick = () => openWissen();
+  box.onDismiss = cancel.onclick;
+  const ok = el('button', 'primary', 'Übernehmen');
+  ok.type = 'button';
+  ok.onclick = async () => {
+    err.hidden = true;
+    let r;
+    try {
+      if (!an) r = await bf.gemeinsam.save(null);
+      else {
+        if (!wahl) { err.textContent = 'Bitte zuerst einen Ordner wählen.'; err.hidden = false; return; }
+        ok.disabled = true;
+        ok.textContent = 'Einen Moment …';
+        r = await bf.gemeinsam.save({
+          ordner: wahl.ordner, kunden: cbKunden.checked, handbuch: cbHand.checked, notizen: cbNotes.checked,
+          nurLesen: cbRo.checked, mitnehmen: !mitRow.hidden && mit.checked,
+        });
+      }
+    } catch (e) {
+      ok.disabled = false;
+      ok.textContent = 'Übernehmen';
+      err.textContent = String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+      err.hidden = false;
+      return;
+    }
+    if (typeof loadKunden === 'function') loadKunden();
+    const msg = [];
+    if (!an) msg.push(g.aktiv ? 'Das Wissen liegt wieder nur auf diesem Mac, mit dem Stand von vor dem Teilen. Der gemeinsame Ordner bleibt, wie er ist.' : '');
+    else {
+      msg.push('Das gemeinsame Wissen ist eingerichtet.');
+      if (r.bericht?.kopiert.length) msg.push(`Mitgenommen: ${r.bericht.kopiert.slice(0, 8).join(', ')}${r.bericht.kopiert.length > 8 ? ' …' : ''}.`);
+      if (r.bericht?.vorhanden.length) msg.push(`Gab es dort schon, nicht überschrieben: ${r.bericht.vorhanden.slice(0, 8).join(', ')}${r.bericht.vorhanden.length > 8 ? ' …' : ''}.`);
+      if (r.nurLesbar) msg.push('Für diesen Ordner hast du nur Leserechte, deshalb ist das Wissen hier nur zum Lesen.');
+    }
+    msg.push('Es gilt für Claude-Sitzungen, die ab jetzt starten. In einem laufenden Tab: /exit und claude neu starten.');
+    const done = el('div', 'modal confirm');
+    done.append(el('p', 'confirm-text', msg.filter(Boolean).join(' ')));
+    const a = el('div', 'actions');
+    const back = el('button', 'primary', 'OK');
+    back.onclick = () => openWissen();
+    a.append(el('span', 'spacer'), back);
+    done.append(a);
+    done.onDismiss = back.onclick;
+    showModal(done);
+    back.focus();
+  };
+  actions.append(el('span', 'spacer'), cancel, ok);
+  box.append(actions);
+  showModal(box);
+  ok.focus();
+}
+
 // Auftrag an Claude: aus den Unterlagen die Kurzfassung der Marke schreiben.
 function markePrompt(k) {
   const d = k.dir;
@@ -367,7 +566,7 @@ function markePrompt(k) {
 // Rückfrage vor dem Entfernen. „Abbrechen“ führt zurück zum Kunden.
 function confirmTrash(k) {
   const box = el('div', 'modal confirm');
-  box.append(el('p', 'confirm-text', `„${k.name}“ mit allen Unterlagen und Beispielen in den Papierkorb legen? Projekte, die diesem Kunden zugeordnet sind, haben danach keinen Kunden mehr.`));
+  box.append(el('p', 'confirm-text', `„${k.name}“ mit allen Unterlagen und Beispielen in den Papierkorb legen? Projekte, die diesem Kunden zugeordnet sind, haben danach keinen Kunden mehr.${k.shared ? ' Der Kunde liegt im gemeinsamen Ordner: Er verschwindet damit für alle Kollegen.' : ''}`));
   const actions = el('div', 'actions');
   const cancel = el('button', '', 'Abbrechen');
   cancel.onclick = () => openWissen(`marke:${k.id}`);

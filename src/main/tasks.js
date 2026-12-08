@@ -11,7 +11,7 @@ const TASK_ID_RE = /^[a-z][a-z0-9-]*-[a-z0-9]+$/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = setupTasks;
-function setupTasks({ ipcMain, dataDir, pluginDir, team, agenturDir, runnerPath, send, labelPrefix = 'com.bertfinity.task.' }) {
+function setupTasks({ ipcMain, dataDir, pluginDir, team, agenturDir, wissen, runnerPath, send, labelPrefix = 'com.bertfinity.task.' }) {
   const tasksFile = path.join(dataDir, 'tasks.json');
   const inbox = path.join(dataDir, 'inbox');
   const logDir = path.join(dataDir, 'logs');
@@ -304,13 +304,15 @@ ${intervals}
       if (lesson.target === 'notiz') {
         const agent = team.all().find((a) => a.id === lesson.agent);
         if (!agent) throw new Error('Diesen Agenten gibt es nicht (mehr).');
-        const notes = path.join(agenturDir, 'notizen', `${agent.id}.md`);
+        wissen?.mustWrite('notizen');
+        const notes = path.join(wissen ? wissen.paths().notizen : path.join(agenturDir, 'notizen'), `${agent.id}.md`);
         fs.mkdirSync(path.dirname(notes), { recursive: true });
         let text = '';
         try { text = fs.readFileSync(notes, 'utf8'); } catch { /* neu */ }
         writeAtomic(notes, `${text ? text.replace(/\s*$/, '\n') : `# Notizen: ${agent.label}\n\n`}${line}\n`);
       } else {
-        const hb = path.join(agenturDir, 'handbuch.md');
+        wissen?.mustWrite('handbuch');
+        const hb = wissen ? wissen.paths().handbuch : path.join(agenturDir, 'handbuch.md');
         const text = fs.readFileSync(hb, 'utf8').replace(/\s*$/, '\n');
         const head = text.match(/^## Gelernt aus Aufträgen[^\n]*\n/m);
         let out;

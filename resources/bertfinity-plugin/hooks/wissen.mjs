@@ -11,6 +11,9 @@
 //   Was Claude zuletzt gesagt bekam, steht in .tabs/<tab>.gemeldet; die schreibt nur dieser Hook.
 // Claude Code nimmt höchstens 10.000 Zeichen Zusatz-Kontext, sonst nur eine Vorschau. Deshalb
 // bleibt jede Ausgabe unter LIMIT: Marke und Listen sind gedeckelt, das Handbuch bekommt den Rest.
+// Gemeinsames Wissen: agentur/gemeinsam.json (schreibt die App) legt Handbuch, Kunden und/oder
+//   Notizen in einen geteilten Ordner (OneDrive, Netzlaufwerk …). Pfade wie src/main/wissen.js;
+//   .tabs/, auftraege/ und kunden/zuordnung.json bleiben immer im lokalen Ordner.
 // Ohne BERTFINITY_AGENTUR (also außerhalb von Bertfinity) tut das Script nichts.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,9 +28,24 @@ const MAX_FILES = 10;
 const MAX_KUNDEN = 15;
 const ID_RE = /^[a-z][a-z0-9-]{0,40}$/;
 const TAB_RE = /^[A-Za-z0-9_-]{1,40}$/;
-const kundenDir = path.join(dir, 'kunden');
-const handbuchFile = path.join(dir, 'handbuch.md');
 const read = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
+
+// Gemeinsamer Ordner: welche Teile dort liegen, und ob dieser Mac dort schreiben darf.
+const cfg = (() => {
+  try {
+    const c = JSON.parse(fs.readFileSync(path.join(dir, 'gemeinsam.json'), 'utf8'));
+    if (!c || typeof c.ordner !== 'string' || !path.isAbsolute(c.ordner)) return null;
+    const teile = ['handbuch', 'kunden', 'notizen'].filter((t) => c[t] === true);
+    return teile.length ? { ordner: path.resolve(c.ordner), teile, nurLesen: c.nurLesen === true } : null;
+  } catch { return null; }
+})();
+const shared = (t) => !!cfg?.teile.includes(t);
+const reachable = (() => { try { return !!cfg && fs.statSync(cfg.ordner).isDirectory(); } catch { return false; } })();
+const sharedReadOnly = !!cfg && (cfg.nurLesen || !reachable || (() => { try { fs.accessSync(cfg.ordner, fs.constants.W_OK); return false; } catch { return true; } })());
+const kundenDir = path.join(shared('kunden') ? cfg.ordner : dir, 'kunden');
+const notesDir = path.join(shared('notizen') ? cfg.ordner : dir, 'notizen');
+const handbuchFile = path.join(shared('handbuch') ? cfg.ordner : dir, 'handbuch.md');
+const zuordnungFile = path.join(dir, 'kunden', 'zuordnung.json');
 
 // Auf max Zeichen kürzen, mit Hinweis, wo der volle Text steht. Bleibt immer gültiger Text.
 function cut(text, max, file, hint = 'bitte zusammenfassen und aufräumen') {
@@ -76,7 +94,7 @@ function tabKunde() {
 function byFolder(cwd) {
   if (typeof cwd !== 'string' || !path.isAbsolute(cwd)) return '';
   let z = {};
-  try { z = JSON.parse(fs.readFileSync(path.join(kundenDir, 'zuordnung.json'), 'utf8')) || {}; } catch { return ''; }
+  try { z = JSON.parse(fs.readFileSync(zuordnungFile, 'utf8')) || {}; } catch { return ''; }
   let best = '';
   let bestLen = -1;
   for (const [p, id] of Object.entries(z)) {
@@ -190,12 +208,12 @@ function leader(kunde) {
 
 In Bertfinity bist du (die Hauptsitzung) der Projektleiter. Die Agenten von Bertfinity (bertfinity:design, bertfinity:code, bertfinity:redaktion, bertfinity:research, bertfinity:seo, bertfinity:qa, eigene unter mein-team:…) sind dein Team.
 
-Das Agentur-Wissen liegt in ${dir}:
-- handbuch.md – gilt für alle, steht unten. Jeder Agent bekommt es beim Start automatisch.
-- notizen/<agent>.md – Notizen je Agent (z. B. notizen/design.md). Der Agent bekommt seine beim Start automatisch.
-- auftraege/ – Auftragsmappen für größere Aufträge (Skill bertfinity:auftrag).
-- kunden/<kunde>/ – je Kunde (eine Marke): marke.md (Kurzfassung der Marke), unterlagen/ (CD-Manual, Logos, Schriftmuster), beispiele/ (Vorbilder).
-
+Das Agentur-Wissen:
+- ${handbuchFile} – Handbuch, gilt für alle, steht unten. Jeder Agent bekommt es beim Start automatisch.
+- ${notesDir}/<agent>.md – Notizen je Agent (z. B. design.md). Der Agent bekommt seine beim Start automatisch.
+- ${path.join(dir, 'auftraege')}/ – Auftragsmappen für größere Aufträge (Skill bertfinity:auftrag).
+- ${kundenDir}/<kunde>/ – je Kunde (eine Marke): marke.md (Kurzfassung der Marke), unterlagen/ (CD-Manual, Logos, Schriftmuster), beispiele/ (Vorbilder).
+${sharedNote()}
 ## So lernt das Team
 - Agenten schließen ihren Bericht mit „Lehren:“. Übernimm davon nur, was beim nächsten Mal wirklich hilft und noch nicht drinsteht: Fachliches für einen Agenten in notizen/<agent>.md, was für alle gilt ins Handbuch unter „Gelernt aus Aufträgen“.
 - Rückmeldungen des Nutzers zu Vorlieben („gefällt mir nicht“, „mach das immer so“) gehören ins Handbuch unter „Vorlieben“ oder in die Notizen des zuständigen Agenten.
@@ -210,6 +228,16 @@ ${jobs.length ? `\n## Offene Auftragsmappen\n${jobs.join('\n')}\n` : ''}${kunden
 ${HB}
 `;
   return fill(frame, LIMIT - (frame.length - HB.length));
+}
+
+// Hinweis für den Projektleiter, wenn Teile des Wissens im gemeinsamen Ordner liegen.
+function sharedNote() {
+  if (!cfg) return '';
+  const names = { handbuch: 'Handbuch', kunden: 'Kunden', notizen: 'Notizen' };
+  const teile = cfg.teile.map((t) => names[t]).join(', ');
+  if (!reachable) return `\nAchtung: ${teile} liegen in einem gemeinsamen Ordner (${cfg.ordner}), der gerade nicht erreichbar ist (Cloud nicht angemeldet oder Netzlaufwerk nicht verbunden). Trag dort nichts ein und sag es dem Nutzer, wenn du etwas daraus brauchst.\n`;
+  if (sharedReadOnly) return `\nGemeinsames Wissen: ${teile} teilt dieser Mac mit Kollegen, hier aber nur zum Lesen. Trag dort nichts ein. Gelerntes für diese Teile schlägst du dem Nutzer stattdessen vor, damit er es an die Person weitergibt, die das gemeinsame Wissen pflegt.\n`;
+  return `\nGemeinsames Wissen: ${teile} teilt dieser Mac mit Kollegen (Ordner ${cfg.ordner}). Was du dort einträgst, sehen alle: nur allgemein Gültiges, kurz und sachlich, nichts Persönliches über den Nutzer. Lies eine Datei direkt vor dem Ändern neu, ein Kollege kann sie gerade geändert haben.\n`;
 }
 
 function kundenText(list, kunde) {
@@ -251,7 +279,7 @@ Hast du bei dieser Arbeit etwas gelernt, das dir oder dem Team beim nächsten Ma
   let withNotes = frame;
   if (id) {
     // Notizen bekommen bis zu 40 % des freien Platzes, das Handbuch den Rest.
-    const notesFile = path.join(dir, 'notizen', `${id}.md`);
+    const notesFile = path.join(notesDir, `${id}.md`);
     const notes = cut(read(notesFile) || '(noch keine)', Math.min(MAX_NOTES, Math.floor(room * 0.4)), notesFile);
     withNotes = frame.replace(NO, () => notes);
     room -= notes.length;

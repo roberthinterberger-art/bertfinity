@@ -7,8 +7,16 @@
 // kunden/zuordnung.json merkt sich je Projektordner den Kunden. agentur/.tabs/<tab>.json sagt
 // dem Hook, welchen Kunden ein Tab gerade hat ({ kunde }: "<id>", "" = bewusst keiner, null =
 // automatisch nach Projektordner). .tabs/<tab>.gemeldet schreibt nur der Hook. Beim App-Start geleert.
+//
+// Gemeinsames Wissen (freiwillig): agentur/gemeinsam.json { ordner, handbuch, kunden, notizen, nurLesen }.
+// Ist ein Teil geteilt, liegt er im gemeinsamen Ordner (OneDrive, Dropbox, iCloud, Nextcloud,
+// Netzlaufwerk … – alles, was am Mac als Ordner erscheint) statt im Datenordner. Auftragsmappen,
+// .tabs/ und kunden/zuordnung.json (Pfade dieses Macs) bleiben immer lokal. Der Hook liest
+// dieselbe Datei; die Pfade bestimmt er genauso (paths()).
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { execFile } = require('node:child_process');
 
 const ID_RE = /^[a-z][a-z0-9-]{0,40}$/;
 const JOB_RE = /^[\w.,()äöüÄÖÜß-]{1,120}\.md$/;
@@ -67,18 +75,56 @@ Dieses Handbuch lesen der Projektleiter und alle Agenten von Bertfinity zu Begin
 
 module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir, team }) {
   const dir = path.join(dataDir, 'agentur');
-  const handbuchFile = path.join(dir, 'handbuch.md');
-  const notesDir = path.join(dir, 'notizen');
   const jobsDir = path.join(dir, 'auftraege');
-  const kundenDir = path.join(dir, 'kunden');
-  const zuordnungFile = path.join(kundenDir, 'zuordnung.json');
+  const zuordnungFile = path.join(dir, 'kunden', 'zuordnung.json'); // immer lokal
   const tabsDir = path.join(dir, '.tabs');
+  const configFile = path.join(dir, 'gemeinsam.json');
+  const TEILE = ['handbuch', 'kunden', 'notizen'];
+
+  // ---------- Gemeinsamer Ordner ----------
+  function readConfig() {
+    try {
+      const c = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+      if (!c || typeof c.ordner !== 'string' || !path.isAbsolute(c.ordner)) return null;
+      if (!TEILE.some((t) => c[t] === true)) return null;
+      return { ordner: path.resolve(c.ordner), handbuch: c.handbuch === true, kunden: c.kunden === true, notizen: c.notizen === true, nurLesen: c.nurLesen === true };
+    } catch { return null; }
+  }
+  let cfg = readConfig();
+  const shared = (teil) => !!cfg?.[teil];
+  const reachable = () => { try { return !!cfg && fs.statSync(cfg.ordner).isDirectory(); } catch { return false; } };
+  const writable = () => { try { fs.accessSync(cfg.ordner, fs.constants.W_OK); return true; } catch { return false; } };
+
+  // Pfade je Teil: geteilt im gemeinsamen Ordner, sonst im Datenordner.
+  let handbuchFile; let notesDir; let kundenDir;
+  function applyPaths() {
+    handbuchFile = path.join(shared('handbuch') ? cfg.ordner : dir, 'handbuch.md');
+    notesDir = path.join(shared('notizen') ? cfg.ordner : dir, 'notizen');
+    kundenDir = path.join(shared('kunden') ? cfg.ordner : dir, 'kunden');
+  }
+  applyPaths();
+
+  // Darf dieser Teil hier geändert werden? Geteilt: nur, wenn der Ordner da ist, beschreibbar
+  // ist und dieser Mac nicht auf „nur lesen“ steht.
+  function whyReadOnly(teil) {
+    if (!shared(teil)) return '';
+    if (!reachable()) return 'Der gemeinsame Ordner ist gerade nicht erreichbar (Cloud nicht angemeldet oder Netzlaufwerk nicht verbunden).';
+    if (cfg.nurLesen) return 'Das gemeinsame Wissen ist auf diesem Mac nur zum Lesen eingestellt.';
+    if (!writable()) return 'Für den gemeinsamen Ordner hast du nur Leserechte.';
+    return '';
+  }
+  function mustWrite(teil) {
+    const why = whyReadOnly(teil);
+    if (why) throw new Error(why);
+  }
 
   function ensure() {
-    for (const d of [dir, notesDir, jobsDir, kundenDir, tabsDir]) fs.mkdirSync(d, { recursive: true });
-    if (!fs.existsSync(handbuchFile)) fs.writeFileSync(handbuchFile, HANDBUCH);
+    for (const d of [dir, jobsDir, path.join(dir, 'kunden'), tabsDir]) fs.mkdirSync(d, { recursive: true });
+    if (!whyReadOnly('notizen')) fs.mkdirSync(notesDir, { recursive: true });
+    if (!whyReadOnly('kunden')) fs.mkdirSync(kundenDir, { recursive: true });
+    if (!whyReadOnly('handbuch') && !fs.existsSync(handbuchFile)) fs.writeFileSync(handbuchFile, HANDBUCH);
   }
-  ensure();
+  try { ensure(); } catch (e) { console.error('Agentur-Wissen:', e.message); }
   // Tab-Kunden gelten nur, solange die App läuft: alte Dateien vom letzten Start weg.
   try {
     for (const n of fs.readdirSync(tabsDir)) if (/\.(json|gemeldet|tmp)$/.test(n)) fs.rmSync(path.join(tabsDir, n), { force: true });
@@ -134,7 +180,7 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
   function createKunde(rawName) {
     const name = String(rawName ?? '').replace(/[\0-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
     if (!name) throw new Error('Bitte einen Namen eingeben.');
-    ensure();
+    fs.mkdirSync(kundenDir, { recursive: true });
     const same = kunden().find((k) => k.name.toLocaleLowerCase('de') === name.toLocaleLowerCase('de'));
     if (same) return { exists: true, id: same.id, name: same.name };
     const base = slug(name);
@@ -154,7 +200,7 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
     } catch { return {}; }
   }
   function writeZuordnung(z) {
-    ensure();
+    fs.mkdirSync(path.dirname(zuordnungFile), { recursive: true });
     writeAtomic(zuordnungFile, JSON.stringify(z, null, 2) + '\n');
   }
   const projectKey = (p) => {
@@ -225,10 +271,11 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
   }
 
   function list() {
-    ensure();
+    try { ensure(); } catch { /* gemeinsamer Ordner gerade nicht beschreibbar */ }
     const agents = team.active().filter((a) => !a.id.startsWith('rat-'));
     return {
       dir,
+      gemeinsam: status(),
       notes: agents.map((a) => {
         const s = stat(path.join(notesDir, `${a.id}.md`));
         return { id: a.id, label: a.label, size: s?.size || 0 };
@@ -245,22 +292,26 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
     return { text: readText(file), mtime: stat(file)?.mtimeMs || 0 };
   });
 
-  // Speichern nur, wenn die Datei seit dem Lesen nicht geändert wurde (z. B. von Claude).
+  const TEIL_OF = { handbuch: 'handbuch', notiz: 'notizen', marke: 'kunden' };
+
+  // Speichern nur, wenn die Datei seit dem Lesen nicht geändert wurde (z. B. von Claude
+  // oder, beim gemeinsamen Ordner, von einem Kollegen).
   ipcMain.handle('wissen:write', (_e, { kind, id, text, mtime }) => {
     if (kind === 'auftrag') throw new Error('Auftragsmappen schreibt der Projektleiter.');
+    if (TEIL_OF[kind]) mustWrite(TEIL_OF[kind]);
     const file = fileOf(kind, id);
     const now = stat(file)?.mtimeMs || 0;
     if (mtime != null && now && Math.abs(now - mtime) > 1) {
       return { ok: false, reason: 'changed' };
     }
     const body = String(text ?? '').slice(0, MAX_TEXT);
-    ensure();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     writeAtomic(file, body.endsWith('\n') || !body ? body : body + '\n');
     return { ok: true, mtime: stat(file)?.mtimeMs || 0 };
   });
 
   ipcMain.handle('wissen:reveal', (_e, arg) => {
-    ensure();
+    try { ensure(); } catch { /* egal */ }
     let file = null;
     try { if (arg?.kind) file = fileOf(arg.kind, arg.id); } catch { /* Ordner zeigen */ }
     if (file && fs.existsSync(file)) shell.showItemInFolder(file);
@@ -269,11 +320,12 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
   });
 
   // ---------- Kunden: IPC ----------
-  ipcMain.handle('kunden:list', () => { ensure(); return kunden(); });
-  ipcMain.handle('kunden:create', (_e, name) => createKunde(name));
+  ipcMain.handle('kunden:list', () => kunden());
+  ipcMain.handle('kunden:create', (_e, name) => { mustWrite('kunden'); return createKunde(name); });
 
   // Ganzer Kunde in den Papierkorb (nie endgültig löschen); Zuordnungen auf ihn fallen weg.
   ipcMain.handle('kunden:trash', async (_e, id) => {
+    mustWrite('kunden');
     const d = kundeDir(id);
     await shell.trashItem(d);
     const z = readZuordnung();
@@ -283,8 +335,8 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
     return true;
   });
 
-  ipcMain.handle('kunden:addFiles', (_e, { id, art, paths }) => addFiles(id, art, paths));
-  ipcMain.handle('kunden:trashFile', async (_e, { id, art, name }) => { await shell.trashItem(fileIn(id, art, name)); return true; });
+  ipcMain.handle('kunden:addFiles', (_e, { id, art, paths }) => { mustWrite('kunden'); return addFiles(id, art, paths); });
+  ipcMain.handle('kunden:trashFile', async (_e, { id, art, name }) => { mustWrite('kunden'); await shell.trashItem(fileIn(id, art, name)); return true; });
   ipcMain.handle('kunden:reveal', (_e, { id, art, name }) => {
     if (art && name) shell.showItemInFolder(fileIn(id, art, name));
     else if (art) shell.openPath(artDir(id, art));
@@ -335,10 +387,214 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
       if (typeof id !== 'string' || !ID_RE.test(id)) throw new Error('Unbekannter Kunde.');
       kundeDir(id); kunde = id;
     }
-    ensure();
+    fs.mkdirSync(tabsDir, { recursive: true });
     writeAtomic(path.join(tabsDir, `${tab}.json`), JSON.stringify({ kunde }));
     return true;
   });
 
-  return { dir };
+  // ---------- Gemeinsamer Ordner: Status, Orte, Einstellung ----------
+  // Konfliktkopien, die Cloud-Dienste anlegen, wenn zwei Macs gleichzeitig schreiben
+  // („handbuch 2.md“, „handbuch (Konfliktkopie …).md“, „design-Roberts MacBook.md“).
+  function konflikte() {
+    if (!cfg || !reachable()) return [];
+    const out = [];
+    const add = (rel) => { if (out.length < 20) out.push(rel); };
+    const ls = (d) => { try { return fs.readdirSync(d).filter((n) => !n.startsWith('.')); } catch { return []; } };
+    if (shared('handbuch')) for (const n of ls(cfg.ordner)) if (/\.md$/i.test(n) && n !== 'handbuch.md' && /^handbuch/i.test(n)) add(n);
+    if (shared('notizen')) for (const n of ls(path.join(cfg.ordner, 'notizen'))) if (/\.md$/i.test(n) && !/^[a-z][a-z0-9-]{0,40}\.md$/.test(n)) add(`notizen/${n}`);
+    if (shared('kunden')) {
+      for (const id of ls(kundenDir)) {
+        const d = path.join(kundenDir, id);
+        if (!stat(d)?.isDirectory()) continue;
+        if (!ID_RE.test(id)) { add(`kunden/${id}`); continue; }
+        for (const n of ls(d)) if (/\.md$/i.test(n) && n !== 'marke.md') add(`kunden/${id}/${n}`);
+      }
+    }
+    return out;
+  }
+
+  function status() {
+    if (!cfg) return { aktiv: false };
+    const ok = reachable();
+    return {
+      aktiv: true,
+      ordner: cfg.ordner,
+      ort: ortName(cfg.ordner),
+      handbuch: cfg.handbuch, kunden: cfg.kunden, notizen: cfg.notizen,
+      nurLesen: cfg.nurLesen,
+      erreichbar: ok,
+      beschreibbar: ok && writable(),
+      gesperrt: whyReadOnly(TEILE.find((t) => shared(t))),
+      konflikte: konflikte(),
+    };
+  }
+
+  // Wie heißt der Ort, in dem ein Ordner liegt? „OneDrive (Firma)“, „iCloud Drive“, „Netzlaufwerk“ …
+  const HOME = os.homedir();
+  const CLOUD = path.join(HOME, 'Library', 'CloudStorage');
+  const ICLOUD = path.join(HOME, 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
+  const DIENSTE = [
+    [/^OneDrive/i, 'OneDrive'], [/^Dropbox/i, 'Dropbox'], [/^GoogleDrive/i, 'Google Drive'], [/^Box/i, 'Box'],
+    [/^Nextcloud/i, 'Nextcloud'], [/^ownCloud/i, 'ownCloud'], [/^SynologyDrive/i, 'Synology Drive'],
+    [/^pCloud/i, 'pCloud'], [/^Seafile/i, 'Seafile'], [/^Tresorit/i, 'Tresorit'], [/^MEGA/i, 'MEGA'],
+    [/^LeitzCloud/i, 'Leitz Cloud'], [/^ProtonDrive/i, 'Proton Drive'],
+  ];
+  function dienstName(folder) {
+    const hit = DIENSTE.find(([re]) => re.test(folder));
+    const base = hit ? hit[1] : folder;
+    const extra = folder.replace(/^[^-]+-?/, '').replace(/[-_]+/g, ' ').trim();
+    return hit && extra && extra.toLowerCase() !== base.toLowerCase().replace(/\s/g, '') ? `${base} (${extra})` : base;
+  }
+  function ortName(p) {
+    if (p === ICLOUD || p.startsWith(`${ICLOUD}/`)) return 'iCloud Drive';
+    if (p.startsWith(`${CLOUD}/`)) return dienstName(p.slice(CLOUD.length + 1).split('/')[0]);
+    if (p.startsWith('/Volumes/')) return `Netzlaufwerk ${p.split('/')[2]}`;
+    if (p.startsWith(`${HOME}/`)) {
+      const top = p.slice(HOME.length + 1).split('/')[0];
+      if (DIENSTE.some(([re]) => re.test(top))) return dienstName(top);
+    }
+    return `Ordner „${path.basename(p)}“`;
+  }
+
+  // Cloud-Ordner und verbundene Netzlaufwerke dieses Macs, als Startpunkte für die Auswahl.
+  async function orte() {
+    const out = [];
+    const isDir = (p) => stat(p)?.isDirectory();
+    for (const n of (() => { try { return fs.readdirSync(CLOUD); } catch { return []; } })()) {
+      const p = path.join(CLOUD, n);
+      if (!n.startsWith('.') && isDir(p)) out.push({ name: dienstName(n), path: p });
+    }
+    if (isDir(ICLOUD)) out.push({ name: 'iCloud Drive', path: ICLOUD });
+    for (const n of ['Dropbox', 'Nextcloud', 'ownCloud', 'SynologyDrive', 'Seafile', 'pCloud Drive', 'Tresorit', 'MEGA']) {
+      const p = path.join(HOME, n);
+      if (isDir(p) && !out.some((o) => o.name.startsWith(dienstName(n)))) out.push({ name: dienstName(n), path: p });
+    }
+    // Netzlaufwerke (SMB, AFP, WebDAV, NFS), die gerade verbunden sind.
+    const mounts = await new Promise((resolve) => {
+      execFile('/sbin/mount', [], { timeout: 3000 }, (err, stdout) => resolve(err ? '' : String(stdout)));
+    });
+    for (const line of mounts.split('\n')) {
+      const m = line.match(/ on (\/Volumes\/.+?) \((smbfs|afpfs|webdav|nfs)\b/);
+      if (m) out.push({ name: `Netzlaufwerk ${path.basename(m[1])}`, path: m[1], art: m[2] });
+    }
+    return out;
+  }
+
+  const LIESMICH = `Bertfinity – gemeinsames Agentur-Wissen
+
+Dieser Ordner wird von Bertfinity genutzt. Wer ihn in Bertfinity unter
+„Agentur-Wissen“ › „Gemeinsam nutzen …“ auswählt, arbeitet mit demselben
+Handbuch, denselben Kunden und Notizen.
+
+- handbuch.md: gilt für alle (wie gearbeitet wird, Vorlieben, Gelerntes)
+- kunden/<kunde>/: Marke (marke.md), CD-Manual und Unterlagen, Beispiele
+- notizen/<agent>.md: was jeder Agent dazugelernt hat
+
+Bitte keine Passwörter oder Zugangsdaten hineinlegen: Der Text geht als
+Anweisung an Claude.
+`;
+
+  // Bisheriges Wissen dieses Macs mitnehmen: nur, was im gemeinsamen Ordner noch fehlt.
+  async function mitnehmen(next) {
+    const kopiert = [];
+    const vorhanden = [];
+    const local = { handbuch: path.join(dir, 'handbuch.md'), notizen: path.join(dir, 'notizen'), kunden: path.join(dir, 'kunden') };
+    if (next.handbuch && stat(local.handbuch)?.isFile()) {
+      const to = path.join(next.ordner, 'handbuch.md');
+      if (fs.existsSync(to)) vorhanden.push('Handbuch');
+      else { await fs.promises.copyFile(local.handbuch, to, fs.constants.COPYFILE_EXCL); kopiert.push('Handbuch'); }
+    }
+    if (next.notizen) {
+      const to = path.join(next.ordner, 'notizen');
+      fs.mkdirSync(to, { recursive: true });
+      let n = 0;
+      for (const f of (() => { try { return fs.readdirSync(local.notizen); } catch { return []; } })()) {
+        if (!/^[a-z][a-z0-9-]{0,40}\.md$/.test(f)) continue;
+        if (fs.existsSync(path.join(to, f))) { vorhanden.push(`Notizen ${f.replace(/\.md$/, '')}`); continue; }
+        await fs.promises.copyFile(path.join(local.notizen, f), path.join(to, f), fs.constants.COPYFILE_EXCL);
+        n++;
+      }
+      if (n) kopiert.push(n === 1 ? 'Notizen eines Agenten' : `Notizen von ${n} Agenten`);
+    }
+    if (next.kunden) {
+      const to = path.join(next.ordner, 'kunden');
+      fs.mkdirSync(to, { recursive: true });
+      for (const id of (() => { try { return fs.readdirSync(local.kunden); } catch { return []; } })()) {
+        const src = path.join(local.kunden, id);
+        if (!ID_RE.test(id) || !stat(src)?.isDirectory()) continue;
+        const name = readText(path.join(src, 'marke.md')).match(/^#\s+(?:Marke:\s*)?(.+)$/m)?.[1].trim() || id;
+        if (fs.existsSync(path.join(to, id))) { vorhanden.push(name); continue; }
+        await fs.promises.cp(src, path.join(to, id), { recursive: true, errorOnExist: true, force: false });
+        kopiert.push(name);
+      }
+    }
+    return { kopiert, vorhanden };
+  }
+
+  ipcMain.handle('gemeinsam:orte', () => orte());
+  ipcMain.handle('gemeinsam:pick', async (_e, start) => {
+    const r = await dialog.showOpenDialog(getWin(), {
+      title: 'Ordner für das gemeinsame Wissen',
+      message: 'Wähle einen Ordner, den alle Kollegen sehen, oder lege einen neuen an (z. B. „Bertfinity Wissen“).',
+      buttonLabel: 'Diesen Ordner nehmen',
+      defaultPath: typeof start === 'string' && path.isAbsolute(start) ? start : undefined,
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    let p = path.resolve(r.filePaths[0]);
+    // Ganze Cloud oder ganzes Netzlaufwerk gewählt: eigenen Unterordner nehmen.
+    const roots = (await orte()).map((o) => o.path);
+    if (roots.includes(p)) p = path.join(p, 'Bertfinity Wissen');
+    return { ordner: p, ort: ortName(p), neu: !fs.existsSync(p), schonGenutzt: fs.existsSync(path.join(p, 'handbuch.md')) || fs.existsSync(path.join(p, 'kunden')) };
+  });
+
+  // Einstellung speichern. null: wieder nur auf diesem Mac.
+  ipcMain.handle('gemeinsam:save', async (_e, arg) => {
+    if (!arg) {
+      fs.rmSync(configFile, { force: true });
+      cfg = null;
+      applyPaths();
+      try { ensure(); } catch { /* egal */ }
+      return { ok: true };
+    }
+    const ordner = typeof arg.ordner === 'string' && path.isAbsolute(arg.ordner) && !/[\0\r\n]/.test(arg.ordner) ? path.resolve(arg.ordner) : '';
+    if (!ordner) throw new Error('Bitte zuerst einen Ordner wählen.');
+    const next = { ordner, handbuch: arg.handbuch === true, kunden: arg.kunden === true, notizen: arg.notizen === true, nurLesen: arg.nurLesen === true };
+    if (!TEILE.some((t) => next[t])) throw new Error('Bitte mindestens einen Teil zum Teilen anhaken.');
+    if ([path.parse(ordner).root, HOME].includes(ordner)) throw new Error('Bitte einen eigenen Ordner wählen, nicht die ganze Festplatte oder den Benutzerordner.');
+    const inside = (a, b) => a === b || a.startsWith(`${b}/`);
+    if (inside(ordner, dataDir) || inside(dataDir, ordner)) throw new Error('Der gemeinsame Ordner darf nicht im Datenordner von Bertfinity liegen.');
+    if (!fs.existsSync(ordner)) {
+      if (!fs.existsSync(path.dirname(ordner))) throw new Error('Diesen Ordner gibt es nicht (mehr). Ist die Cloud angemeldet oder das Netzlaufwerk verbunden?');
+      fs.mkdirSync(ordner);
+    }
+    if (!stat(ordner)?.isDirectory()) throw new Error('Das ist kein Ordner.');
+    let canWrite = true;
+    try { fs.accessSync(ordner, fs.constants.W_OK); } catch { canWrite = false; }
+    let bericht = null;
+    if (canWrite && !next.nurLesen) {
+      if (!fs.existsSync(path.join(ordner, 'LIES MICH.txt'))) { try { fs.writeFileSync(path.join(ordner, 'LIES MICH.txt'), LIESMICH); } catch { /* egal */ } }
+      if (arg.mitnehmen) bericht = await mitnehmen(next);
+    }
+    writeAtomic(configFile, JSON.stringify(next, null, 2) + '\n');
+    cfg = readConfig();
+    applyPaths();
+    try { ensure(); } catch { /* gemeinsamer Ordner nur lesbar */ }
+    return { ok: true, bericht, nurLesbar: !canWrite };
+  });
+
+  ipcMain.handle('gemeinsam:reveal', (_e, rel) => {
+    if (!cfg) return false;
+    const p = typeof rel === 'string' && rel ? path.resolve(cfg.ordner, rel) : cfg.ordner;
+    if (p !== cfg.ordner && !p.startsWith(`${cfg.ordner}/`)) return false;
+    if (p === cfg.ordner) shell.openPath(p); else shell.showItemInFolder(p);
+    return true;
+  });
+
+  return {
+    dir,
+    // Aktuelle Pfade (für Lehren aus dem Postfach) und Schreibschutz des gemeinsamen Wissens.
+    paths: () => ({ handbuch: handbuchFile, notizen: notesDir, kunden: kundenDir }),
+    mustWrite,
+  };
 };

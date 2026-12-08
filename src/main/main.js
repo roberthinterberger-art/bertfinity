@@ -343,6 +343,7 @@ const tasks = require('./tasks')({
   pluginDir: PLUGIN_DIR,
   team,
   agenturDir: wissen.dir,
+  wissen,
   runnerPath: path.join(RES_DIR, 'runner', 'run-task.mjs'),
   send,
   labelPrefix: app.isPackaged ? 'com.bertfinity.task.' : 'com.bertfinity.dev.task.',

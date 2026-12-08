@@ -1,6 +1,6 @@
 /* Bertfinity – Hilfe (hilfe.js): Hilfe-Zentrale, Mini-Bertfinity-Bühne, Rundgang mit Spot.
-   Stilmittel: Pixel. Bewegung läuft in Stufen (steps), wie bei den Pixel-Figuren; Ecken und
-   Fortschrittspunkte sind eckig. Farben nur aus den App-Tokens, Bernstein markiert, was zählt. */
+   Stilmittel: Pixel. Auftauchen und Blinken in Stufen (steps), wie bei den Pixel-Figuren; Kamera
+   und Bewegungen laufen fließend, sonst wirkt es ruckelig. Ecken und Fortschrittspunkte sind eckig. Farben nur aus den App-Tokens, Bernstein markiert, was zählt. */
 
 /* ---------- Knopf in der Kopfleiste ---------- */
 .help-btn {
@@ -21,7 +21,7 @@
   display: grid; grid-template-columns: 252px minmax(0, 1fr);
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
   box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
-  animation: hilfe-in .24s steps(4, jump-none) both;
+  animation: hilfe-in .2s ease-out both;
 }
 @keyframes hilfe-in { from { opacity: 0; transform: scale(.985); } }
 .hilfe button { font: inherit; }
@@ -90,7 +90,7 @@
 /* ---------- Bühne: Mini-Bertfinity (480 × 270, per JS skaliert) ---------- */
 .h-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
 .h-wrap { position: absolute; left: 0; top: 0; width: 480px; height: 270px; transform-origin: 0 0; }
-.h-mini { position: absolute; inset: 0; transform-origin: 0 0; transition: transform 1s steps(12, jump-none); }
+.h-mini { position: absolute; inset: 0; transform-origin: 0 0; transition: transform .9s cubic-bezier(.45, .05, .25, 1); }
 .m { position: absolute; box-sizing: border-box; overflow: hidden; white-space: nowrap; font: 5px/1 var(--ui); color: var(--muted); }
 .m-top { background: var(--panel); border-bottom: .6px solid var(--line); }
 .m-brand { font: 600 7px/1 var(--mono); color: var(--text); overflow: visible; }
@@ -160,15 +160,15 @@
 }
 .h-actors.play .h-a { animation-play-state: running; }
 .a-in1 { animation-name: h-in1; } .a-in2 { animation-name: h-in2; } .a-in3 { animation-name: h-in3; } .a-in4 { animation-name: h-in4; }
-.a-move { animation-name: h-move; animation-timing-function: steps(14, jump-none); }
-.a-move2 { animation-name: h-move2; animation-timing-function: steps(14, jump-none); }
-.a-pop { animation-name: h-pop; }
+.a-move { animation-name: h-move; animation-timing-function: ease-in-out; }
+.a-move2 { animation-name: h-move2; animation-timing-function: ease-in-out; }
+.a-pop { animation-name: h-pop; animation-timing-function: ease-out; }
 .a-glow { animation-name: h-glow; }
 .a-on { animation-name: h-on; } .a-off { animation-name: h-off; opacity: 0; }
 .a-on2 { animation-name: h-on2; } .a-off2 { animation-name: h-off2; opacity: 0; }
-.a-grow { animation-name: h-grow; transform-origin: 0 50%; animation-timing-function: steps(10, jump-none); }
-.a-grow2 { animation-name: h-grow2; transform-origin: 0 50%; animation-timing-function: steps(10, jump-none); }
-.a-click { animation-name: h-click; animation-timing-function: steps(12, jump-none); }
+.a-grow { animation-name: h-grow; transform-origin: 0 50%; animation-timing-function: ease-out; }
+.a-grow2 { animation-name: h-grow2; transform-origin: 0 50%; animation-timing-function: ease-out; }
+.a-click { animation-name: h-click; animation-timing-function: ease-in-out; }
 .a-press { animation-name: h-press; } .a-press2 { animation-name: h-press2; }
 
 @keyframes h-in1 { 0%, 12% { opacity: 0; } 20%, 86% { opacity: 1; } 94%, 100% { opacity: 0; } }

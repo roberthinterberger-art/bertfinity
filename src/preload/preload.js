@@ -64,6 +64,13 @@ contextBridge.exposeInMainWorld('bf', {
     write: (kind, id, text, mtime) => ipcRenderer.invoke('wissen:write', { kind, id, text, mtime }),
     reveal: (kind, id) => ipcRenderer.invoke('wissen:reveal', { kind, id }),
   },
+  // Gemeinsamer Ordner fürs Agentur-Wissen (OneDrive, Dropbox, Netzlaufwerk …).
+  gemeinsam: {
+    orte: () => ipcRenderer.invoke('gemeinsam:orte'),
+    pick: (start) => ipcRenderer.invoke('gemeinsam:pick', start),
+    save: (settings) => ipcRenderer.invoke('gemeinsam:save', settings),
+    reveal: (rel) => ipcRenderer.invoke('gemeinsam:reveal', rel),
+  },
   // Kunden (Marken) im Agentur-Wissen. marke.md lesen/schreiben über wissen.read/write('marke', id).
   kunden: {
     list: () => ipcRenderer.invoke('kunden:list'),

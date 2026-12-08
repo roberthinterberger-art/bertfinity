@@ -1,7 +1,8 @@
 // Bertfinity – Hilfe: Hilfe-Zentrale (Themen, Suche, kleine Szenen) und „Zeig's mir“-Rundgang.
 // Idee: Eine verkleinerte Karte der App („Mini-Bertfinity“). Die Startseite ist eine klickbare
 // Landkarte; öffnet man ein Thema, fährt die Karte zur passenden Stelle und die Pixel-Figuren
-// (avatars.js) spielen dort vor, wie es geht. Bewegung läuft in Pixel-Stufen (steps, hilfe.css).
+// (avatars.js) spielen dort vor, wie es geht. Kamera und Bewegungen laufen fließend, Auftauchen in
+// kleinen Pixel-Stufen (hilfe.css).
 // „Zeig's mir“ hebt danach das echte Element in der App hervor (Spot-Rundgang).
 // Nutzt aus avatars.js: avatarFor; aus renderer.js (falls vorhanden): closePopover, focusTerminal; aus preload: bf.onMenu.
 // Bietet: window.hilfe = { open(themaId?), close(), tour(), show(themaId) }.
@@ -323,8 +324,9 @@
         'Das Handbuch gilt für alle: wie gearbeitet wird und was dir gefällt. Jeder Agent hat dazu eigene Notizen.',
         'Nach Aufträgen schlägt das Team Lehren vor, Claude trägt sie ein. Du kannst alles lesen, ändern oder löschen.',
         'Keine Passwörter hineinschreiben: Der Text geht als Anweisung an Claude.',
+        'Mit Kollegen teilen: „Gemeinsam nutzen …“ legt Kunden, Handbuch und Notizen in einen geteilten Ordner (OneDrive, Dropbox, iCloud, Nextcloud, Netzlaufwerk …). Wer dort nichts ändern soll, stellt „Nur lesen“ ein.',
       ],
-      k: 'wissen handbuch notizen lernen lehren regeln vorlieben gedächtnis mappe',
+      k: 'wissen handbuch notizen lernen lehren regeln vorlieben gedächtnis mappe gemeinsam teilen kollegen team cloud onedrive dropbox icloud nextcloud server netzlaufwerk',
       show: [{ sel: '#wissenBtn', title: 'Agentur-Wissen', text: 'Handbuch, Notizen der Agenten, Auftragsmappen und Kunden.' }],
       focus: { x: 170, y: 0, w: 210, h: 130 },
       scene: () => [
@@ -356,6 +358,31 @@
         box(104, 90, 30, 14, 'txt aa', 'in1', 'Aa'),
         box(20.5, 80, 61.5, 10, 'sel', 'on', 'Bäckerei Huber'),
         ring(R.kunde, 'glow'),
+      ],
+    },
+    {
+      id: 'teilen', g: 'team', t: 'Wissen mit Kollegen teilen', map: ['wissen'],
+      s: 'Mehrere Kollegen können dieselben Kunden, dasselbe Handbuch und dieselben Notizen nutzen. Freiwillig: Ohne Einstellung bleibt alles auf deinem Mac.',
+      steps: [
+        'Öffne das Agentur-Wissen (Buch-Symbol oben) und klick auf „Gemeinsam nutzen …“.',
+        'Wähl „Gemeinsamer Ordner“ und dann einen Ordner, den alle sehen: OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud, Synology oder ein Netzlaufwerk. Ein eigener Server geht auch, wenn er im Finder als Ordner erscheint.',
+        'Hak an, was geteilt wird: Kunden, Handbuch, Notizen der Agenten. Auftragsmappen bleiben immer auf deinem Mac.',
+        'Jeder Kollege wählt in seinem Bertfinity denselben Ordner. Wer nichts ändern soll, stellt „Nur lesen“ ein oder bekommt den Ordner nur mit Leserecht geteilt.',
+        'Tipp: In OneDrive und iCloud den Ordner auf „Immer auf diesem Gerät behalten“ stellen. Meldet Bertfinity eine Konfliktkopie, haben zwei gleichzeitig geschrieben: Übernimm, was fehlt, und wirf die Kopie weg.',
+      ],
+      k: 'teilen gemeinsam kollegen team firma cloud onedrive dropbox google drive icloud nextcloud synology server netzlaufwerk smb webdav ordner nur lesen konflikt',
+      show: [{ sel: '#wissenBtn', title: 'Agentur-Wissen', text: 'Hier oben steht, wo das Wissen liegt. „Gemeinsam nutzen …“ richtet den geteilten Ordner ein.' }],
+      focus: { x: 150, y: 0, w: 210, h: 128 },
+      scene: () => [
+        cur(307, 17),
+        box(216, 40, 76, 30, 'cloud', 'in1', 'Gemeinsamer Ordner'),
+        box(160, 84, 56, 38, 'card', 'in1', 'Dein Mac'),
+        fig('design', 'work', 176, 96, 20, 'in1'),
+        box(292, 84, 56, 38, 'card', 'in2', 'Kollege'),
+        fig('redaktion', 'idle', 312, 93, 16, 'in2'),
+        box(238, 56, 32, 10, 'pill', 'move', 'Marke', [-56, 38]),
+        box(304, 72, 32, 10, 'pill', 'move2', 'Marke', [-66, -16]),
+        box(298, 111, 44, 8, 'pill lesson', 'in4', 'nur lesen'),
       ],
     },
     {

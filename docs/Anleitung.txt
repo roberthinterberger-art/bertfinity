@@ -69,6 +69,15 @@ Gut zu wissen:
   Logo-Regeln. In der linken Leiste wählst du bei „Kunde“, für wen
   ein Tab arbeitet. Claude und die Agenten halten sich dann an die
   Marke. Bertfinity merkt sich den Kunden je Projektordner.
+- Wissen mit Kollegen teilen (freiwillig): Im Agentur-Wissen auf
+  „Gemeinsam nutzen …“ klicken und einen geteilten Ordner wählen,
+  z. B. in OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud
+  oder auf einem Netzlaufwerk. Dann wählen, was geteilt wird:
+  Kunden, Handbuch, Notizen der Agenten. Jeder Kollege wählt in
+  seinem Bertfinity denselben Ordner. „Nur lesen“ stellt ein, dass
+  auf diesem Mac niemand etwas daran ändert. Auftragsmappen bleiben
+  immer auf dem eigenen Mac. Tipp: In OneDrive und iCloud den Ordner
+  auf „Immer auf diesem Gerät behalten“ stellen.
 - Mit Spozfinder (Dateimanager, freiwillig): Neben dem Projektnamen
   zeigt der Ordner-Knopf das Projekt in Spozfinder, der Wolken-Knopf
   lädt gewählte Dateien über Spozfinder auf deinen Server. Rechtsklick
