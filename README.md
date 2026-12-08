@@ -78,6 +78,8 @@ Mitgelieferte Teile anderer Urheber behalten ihre eigene Lizenz, die jeweils im 
 | Skill frontend-design (unverändert aus [anthropics/skills](https://github.com/anthropics/skills)) | Anthropic | Apache 2.0 |
 | three.js (`tools/figures/vendor/three`) | three.js-Autoren | MIT |
 
+Das Pixel-Porträt am Ende des Easter Eggs (`src/renderer/spiel/bert.png`) zeigt Robert Hinterberger und gehört ihm.
+
 Die Skills sind Vorschläge zum Start. Jeder kann sie anpassen, ersetzen oder eigene dazulegen.
 
 Bertfinity ist mit Claude Code entstanden und wird ohne Gewähr bereitgestellt. Es ist ein kostenloses Hobbyprojekt, die Nutzung erfolgt auf eigenes Risiko.
