@@ -524,6 +524,7 @@
     { sel: '#orderBtn', title: 'Auftrag geben', text: 'Für größere Aufgaben: Claude plant als Projektleiter, verteilt an die Agenten und lässt prüfen. Vor dem Veröffentlichen fragt Claude dich immer.' },
     { sel: '.council-mode, #councilBtn', title: 'Rat fragen', text: 'Bei schwierigen Entscheidungen beraten mehrere Stimmen. „Allgemein“ sind vier feste Stimmen, „Mein Team“ sind deine Agenten.' },
     { sel: '.agent-tools', title: 'Team und Wissen', text: 'Mit den Reglern stellst du dein Team zusammen. Das Buch ist das Agentur-Wissen: Handbuch, Notizen und deine Kunden mit ihren Marken.' },
+    { sel: '#wissenBtn', title: 'Mit Kollegen teilen', text: 'Arbeitet ihr zu mehreren? Im Agentur-Wissen legt „Gemeinsam nutzen …“ Kunden, Handbuch und Notizen in einen geteilten Ordner, zum Beispiel in OneDrive, Dropbox, Nextcloud oder auf einem Netzlaufwerk. Ohne Einstellung bleibt alles auf deinem Mac.' },
     { sel: '.sidebar.right', title: 'Skills', text: 'Fachwissen und Abläufe, die Claude mitbringt. Ein Klick setzt einen Skill ins Eingabefeld.' },
     { sel: '#memoryBtn', title: 'Memory speichern', text: 'Bevor du Schluss machst: Claude schreibt den Stand auf. Später sagst du einfach „weiter“.' },
     { sel: '#helpBtn', title: 'Hier findest du alles wieder', text: 'Hinter dem Fragezeichen steckt die Hilfe mit allen Themen, oder du drückst ⌘?. Viel Spaß!' },
