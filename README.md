@@ -29,18 +29,21 @@ Die Entwicklungsversion nutzt eigene Daten (`~/Library/Application Support/Bertf
 | Bereich | Was es kann |
 |---|---|
 | Tabs | Mehrere Terminals (PTY) mit Claude Code, Projektordner per Ziehen |
-| Eingabefeld | Schreiben in einem Textfeld statt in der Terminal-Zeile, Vorschläge mit → oder Tab |
+| Eingabefeld | Schreiben in einem Textfeld statt in der Terminal-Zeile, Vorschläge mit → oder Tab; Nachrichten, die während Claudes Arbeit geschickt werden, stehen bis zum Lesen als „Wartet“ da |
 | Ausgabefeld | Claudes Gespräch lesbar dargestellt; das Terminal kommt bei Rückfragen und Freigaben nach vorn |
 | Agenten-Leiste | Schilder mit Figuren (3D oder Pixel) pro Agent, zeigen „arbeitet“ und „wartet“ |
 | Eigene Agenten | Anlegen, bearbeiten, ausblenden; daraus entsteht der Rat „Mein Team“ |
 | Rat | Mehrere Agenten beraten eine Frage und fassen eine Empfehlung zusammen |
 | Agentur-Wissen | Handbuch für alle und Notizen je Agent; Claude und jeder Agent bekommen sie beim Start, Claude trägt ein, was das Team aus Aufträgen und deinen Rückmeldungen lernt. Lesen und ändern über das Buch-Symbol oben |
+| Kunden | Ein Kunde ist eine Marke: CD-Manual, Logos und Beispiele ablegen, Claude fasst daraus Farben, Schriften und Logo-Regeln zusammen. Je Tab wählbar, für wen gearbeitet wird; Claude und die Agenten halten sich dann an die Marke. Bertfinity merkt sich den Kunden je Projektordner |
+| Wissen mit Kollegen teilen | Freiwillig: Kunden, Handbuch und Notizen in einen geteilten Ordner legen (OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud, Synology, Netzlaufwerk oder eigener Server, alles was am Mac als Ordner erscheint). Einstellung „Nur lesen“ je Mac, Leserechte des Ordners werden erkannt, Konfliktkopien gemeldet. Ohne Einstellung bleibt alles auf dem eigenen Mac |
 | Auftrag geben | Claude plant als Projektleiter einen größeren Auftrag, führt eine Auftragsmappe, verteilt die Schritte an die Agenten, lässt QA prüfen und fragt vor dem Veröffentlichen, Hochladen oder Verschicken |
 | Spozfinder | Projekt und Dateien in Spozfinder zeigen, über Spozfinder auf einen Server hochladen (immer mit Rückfrage dort), Dateinamen im Ausgabefeld anklickbar, Claude darf auf freigegebenen Servern lesen (jedes Mal Touch ID) |
 | Spozfont | Claude kann deine Schriften abfragen (vorhanden, aktiv, was ein Dokument braucht) und sie aktivieren – nur nach deiner Bestätigung in Spozfont (ab Spozfont 1.2) |
 | Geplante Aufgaben | Regelmäßig oder einmalig, laufen über launchd im Hintergrund, Berichte im Postfach, laufender Durchgang lässt sich stoppen. Mit Claude auch als Auftrag: Mappe, Haltepunkte mit OK im Postfach, Lehren als Vorschlag |
 | Memory speichern | Claude hält den Stand fest; der Ordner bekommt das orange Finder-Etikett |
 | Updates | Sucht einmal am Tag auf GitHub nach einer neuen Version, lädt sie auf Wunsch, prüft die Signatur und startet neu (abschaltbar im App-Menü) |
+| Hilfe | Hilfe-Zentrale (⌘? oder Fragezeichen oben) mit Themen, Suche und kleinen Szenen mit den Pixel-Figuren, „Zeig's mir“ zeigt die Stelle in der App; beim ersten Start ein kurzer Rundgang |
 | Browser / Claude Desktop | Chrome mit „Claude in Chrome“ öffnen, Gespräch an Claude Desktop übergeben |
 
 Für Agenten und Entwickler: siehe [AGENTS.md](AGENTS.md).
@@ -53,7 +56,8 @@ Bertfinity sammelt keine Daten: keine Statistik, keine Konten, keine Werbung. Be
 
 - **Claude Code:** Was du in Bertfinity eingibst, geht über das offizielle Claude Code an Anthropic, unter deinem eigenen Konto. Es gelten die Bedingungen und die Datenschutzerklärung von Anthropic.
 - **Updates:** Einmal am Tag fragt Bertfinity bei GitHub nach einer neuen Version (abschaltbar im App-Menü). Wie bei jedem Abruf einer Webseite sieht GitHub dabei deine IP-Adresse.
-- Alles andere (Agenten, Aufgaben, Agentur-Wissen, Auftragsmappen, Einstellungen) bleibt auf deinem Mac. Handbuch und Notizen gehen als Teil der Anweisungen an Claude, also nichts Geheimes hineinschreiben.
+- Alles andere (Agenten, Aufgaben, Agentur-Wissen, Kunden, Auftragsmappen, Einstellungen) bleibt auf deinem Mac. Handbuch, Notizen und Marken gehen als Teil der Anweisungen an Claude, also nichts Geheimes hineinschreiben.
+- **Gemeinsames Wissen:** Nur wenn du es einschaltest, liegen Kunden, Handbuch und/oder Notizen in dem geteilten Ordner, den du wählst. Sie liegen dann bei deinem Cloud-Anbieter oder auf deinem Server und sind für alle sichtbar, mit denen du den Ordner teilst. Bertfinity schreibt dabei nur in diesen Ordner, das Abgleichen übernimmt die App deines Cloud-Anbieters. Bertfinity kennt keine Zugangsdaten.
 
 ## Lizenz
 
