@@ -40,7 +40,7 @@ async function openWissen(start) {
   const ortText = el('span', 'wo-text');
   if (!g.aktiv) ortText.textContent = 'Gespeichert nur auf diesem Mac.';
   else {
-    const teile = [g.handbuch && 'Handbuch', g.kunden && 'Kunden', g.notizen && 'Notizen'].filter(Boolean).join(', ');
+    const teile = [g.handbuch && 'Handbuch', g.kunden && 'Kunden', g.notizen && 'Notizen', g.agenten && 'eigene Agenten'].filter(Boolean).join(', ');
     ortText.textContent = `Gemeinsam (${g.ort}): ${teile}${!g.erreichbar ? ' · nicht erreichbar' : g.gesperrt ? ' · nur lesen' : ''}`;
     ortText.title = g.ordner;
   }
@@ -395,7 +395,7 @@ async function openWissen(start) {
 }
 
 // ---------- Gemeinsam nutzen: Handbuch, Kunden und Notizen in einem geteilten Ordner ----------
-const GEMEINSAM_HINT = 'Mehrere Kollegen können dasselbe Handbuch, dieselben Kunden und Notizen nutzen. Dazu wählt jeder in Bertfinity '
+const GEMEINSAM_HINT = 'Mehrere Kollegen können dasselbe Handbuch, dieselben Kunden, Notizen und eigenen Agenten nutzen. Dazu wählt jeder in Bertfinity '
   + 'denselben geteilten Ordner: OneDrive, Dropbox, Google Drive, iCloud Drive, Box, ein Netzlaufwerk oder ein eigener Server '
   + '(Nextcloud, Synology, WebDAV, SMB). Alles, was am Mac als Ordner erscheint, geht. Auftragsmappen bleiben immer auf diesem Mac.';
 
@@ -471,6 +471,7 @@ async function openGemeinsam(g) {
   const cbKunden = check('Kunden', '– Marken mit CD-Manual und Beispielen', g.aktiv ? !!g.kunden : true);
   const cbHand = check('Handbuch', '– wie gearbeitet wird, Vorlieben, Gelerntes', g.aktiv ? !!g.handbuch : true);
   const cbNotes = check('Notizen der Agenten', '– was jeder Agent dazugelernt hat', g.aktiv ? !!g.notizen : false);
+  const cbAgenten = check('Eigene Agenten', '– aus „Agenten verwalten“, für alle im Team', g.aktiv ? !!g.agenten : false);
 
   body.append(el('div', 'manage-section', 'Auf diesem Mac'));
   const cbRo = check('Nur lesen', '– Bertfinity sperrt hier das Bearbeiten und bittet Claude, nichts einzutragen', !!g.nurLesen);
@@ -500,7 +501,7 @@ async function openGemeinsam(g) {
   segAn.onclick = () => setAn(true);
   setAn(g.aktiv);
   // Mitnehmen anbieten, wenn etwas Neues geteilt wird: anderer Ordner oder neu angehakter Teil.
-  const teilCbs = { kunden: cbKunden, handbuch: cbHand, notizen: cbNotes };
+  const teilCbs = { kunden: cbKunden, handbuch: cbHand, notizen: cbNotes, agenten: cbAgenten };
   const neueTeile = () => {
     const neu = {};
     for (const [t, cb] of Object.entries(teilCbs)) neu[t] = cb.checked && (!g.aktiv || !wahl || wahl.ordner !== g.ordner || !g[t]);
@@ -527,7 +528,7 @@ async function openGemeinsam(g) {
         ok.disabled = true;
         ok.textContent = 'Einen Moment …';
         r = await bf.gemeinsam.save({
-          ordner: wahl.ordner, kunden: cbKunden.checked, handbuch: cbHand.checked, notizen: cbNotes.checked,
+          ordner: wahl.ordner, kunden: cbKunden.checked, handbuch: cbHand.checked, notizen: cbNotes.checked, agenten: cbAgenten.checked,
           nurLesen: cbRo.checked, mitnehmen: !mitRow.hidden && mit.checked ? neueTeile() : false,
         });
       }
@@ -540,12 +541,15 @@ async function openGemeinsam(g) {
     }
     if (typeof loadKunden === 'function') loadKunden();
     const msg = [];
-    if (!an) msg.push(g.aktiv ? 'Das Wissen liegt wieder nur auf diesem Mac, mit dem Stand von vor dem Teilen. Der gemeinsame Ordner bleibt, wie er ist.' : '');
+    if (!an) msg.push(g.aktiv ? `Das Wissen liegt wieder nur auf diesem Mac, mit dem Stand von vor dem Teilen${g.agenten ? ' (auch deine eigenen Agenten)' : ''}. Der gemeinsame Ordner bleibt, wie er ist.` : '');
     else {
       msg.push('Das gemeinsame Wissen ist eingerichtet.');
       if (r.bericht?.kopiert.length) msg.push(`Mitgenommen: ${r.bericht.kopiert.slice(0, 8).join(', ')}${r.bericht.kopiert.length > 8 ? ' …' : ''}.`);
       if (r.bericht?.vorhanden.length) msg.push(`Gab es dort schon, nicht überschrieben: ${r.bericht.vorhanden.slice(0, 8).join(', ')}${r.bericht.vorhanden.length > 8 ? ' …' : ''}.`);
       if (r.nurLesbar) msg.push('Für diesen Ordner hast du nur Leserechte, deshalb ist das Wissen hier nur zum Lesen.');
+      if (cbAgenten.checked && !g.agenten) msg.push('Deine bisherigen eigenen Agenten legt Bertfinity solange beiseite; schaltest du das Teilen aus, sind sie wieder da.');
+      if (!cbAgenten.checked && g.agenten) msg.push('Die eigenen Agenten werden nicht mehr geteilt: Hier gelten wieder deine von vor dem Teilen.');
+      if (typeof loadAgents === 'function') loadAgents();
     }
     msg.push('Es gilt für Claude-Sitzungen, die ab jetzt starten. In einem laufenden Tab: /exit und claude neu starten.');
     const done = el('div', 'modal confirm');

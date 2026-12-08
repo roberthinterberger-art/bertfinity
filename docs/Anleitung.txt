@@ -77,8 +77,13 @@ Gut zu wissen:
   „Gemeinsam nutzen …“ klicken und einen geteilten Ordner wählen,
   z. B. in OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud
   oder auf einem Netzlaufwerk. Dann wählen, was geteilt wird:
-  Kunden, Handbuch, Notizen der Agenten. Jeder Kollege wählt in
-  seinem Bertfinity denselben Ordner. „Nur lesen“ sperrt auf diesem
+  Kunden, Handbuch, Notizen der Agenten, eigene Agenten. Jeder
+  Kollege wählt in seinem Bertfinity denselben Ordner. Geteilte
+  eigene Agenten hat dann jeder in seiner Leiste und nutzt sie mit
+  seinem eigenen Claude-Konto. Deine bisherigen eigenen Agenten
+  kommen zurück, wenn du das Teilen ausschaltest. Teile den Ordner
+  nur mit Leuten, denen du vertraust: Was darin steht, befolgen
+  Claude und die Agenten. „Nur lesen“ sperrt auf diesem
   Mac das Bearbeiten und bittet Claude, nichts einzutragen. Wirklich
   sicher ist nur, den Ordner in der Cloud bloß mit Leserecht zu
   teilen; das erkennt Bertfinity von selbst. Auftragsmappen bleiben

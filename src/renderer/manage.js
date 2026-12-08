@@ -63,15 +63,21 @@ async function openAgentManager() {
     box.append(row);
   }
 
-  box.append(el('div', 'manage-section', 'Eigene'));
-  if (!st.custom.length) box.append(el('p', 'hint', 'Noch keine eigenen Agenten. Leg einen an oder importiere eine .md-Datei, die dir jemand gegeben hat.'));
+  box.append(el('div', 'manage-section', st.geteilt ? `Eigene · gemeinsam (${st.geteilt.ort})` : 'Eigene'));
+  const locked = !!st.geteilt?.gesperrt;
+  if (st.geteilt) {
+    box.append(el('p', 'hint', locked
+      ? `${st.geteilt.gesperrt} Du nutzt die eigenen Agenten deines Teams, ändern kann sie hier niemand.`
+      : 'Diese Agenten liegen im gemeinsamen Ordner: Was du hier anlegst, änderst oder löschst, gilt für alle Kollegen.'));
+  }
+  if (!st.custom.length) box.append(el('p', 'hint', st.geteilt ? 'Im gemeinsamen Ordner gibt es noch keine eigenen Agenten.' : 'Noch keine eigenen Agenten. Leg einen an oder importiere eine .md-Datei, die dir jemand gegeben hat.'));
   for (const a of st.custom) {
     const row = el('div', 'manage-row');
     const dot = el('span', 'mr-dot');
     if (a.color) dot.style.background = `var(--c-${a.color})`;
     const text = el('span', 'mr-text');
     text.append(el('span', 'mr-name', a.label), el('span', 'mr-desc', a.description));
-    const edit = el('button', 'small', 'Bearbeiten');
+    const edit = el('button', 'small', locked ? 'Ansehen' : 'Bearbeiten');
     edit.onclick = () => openAgentForm(a.id);
     row.append(dot, text, edit);
     box.append(row);
@@ -96,6 +102,8 @@ async function openAgentManager() {
   close.onclick = closeModal;
   const add = el('button', 'primary', '+ Neuer Agent');
   add.onclick = () => openAgentForm();
+  if (locked) { imp.disabled = true; add.disabled = true; }
+  if (st.geteilt) folder.title = 'Öffnet den Ordner „agenten“ im gemeinsamen Ordner';
   actions.append(imp, folder, el('span', 'spacer'), close, add);
   box.append(actions);
   showModal(box);
@@ -126,7 +134,8 @@ async function openAgentForm(id) {
       <button type="button" data-act="back">Zurück</button>
       <button type="submit" class="primary">Speichern</button>
     </div>`;
-  box.querySelector('h2').textContent = a ? `${a.label} bearbeiten` : 'Neuer Agent';
+  const locked = !!st.geteilt?.gesperrt;
+  box.querySelector('h2').textContent = a ? (locked ? a.label : `${a.label} bearbeiten`) : 'Neuer Agent';
   box.instructions.placeholder = 'Du bist … im Bertfinity-Team. Du achtest besonders auf … Arbeite so: 1. … 2. … Antworte auf Deutsch.';
 
   const fill = (select, names, value) => {
@@ -144,6 +153,16 @@ async function openAgentForm(id) {
     box.instructions.value = a.instructions;
   }
 
+  if (locked) {
+    for (const f of box.querySelectorAll('input, textarea, select')) f.disabled = true;
+    box.querySelector('[type=submit]').hidden = true;
+    box.querySelector('[data-act=del]')?.remove();
+    const e0 = box.querySelector('.error');
+    e0.textContent = st.geteilt.gesperrt;
+    e0.hidden = false;
+  } else if (st.geteilt && a) {
+    box.querySelector('.error').before(el('p', 'hint', 'Gemeinsamer Agent: Änderungen gelten für alle Kollegen.'));
+  }
   const err = box.querySelector('.error');
   const fail = (msg) => { err.textContent = msg; err.hidden = false; };
   box.querySelector('[data-act=back]').onclick = openAgentManager;
@@ -151,8 +170,10 @@ async function openAgentForm(id) {
   box.querySelector('[data-act=del]')?.addEventListener('click', () => {
     const n = tasksOf(a.id).length;
     const extra = n ? ` Seine ${plural(n, 'geplante Aufgabe wird', 'geplanten Aufgaben werden')} mitgelöscht.` : '';
-    confirmBox(`Agent „${a.label}“ wirklich löschen?${extra} Berichte im Postfach bleiben.`, 'Löschen', async () => {
-      await bf.agents.remove(a.id); await afterAgentChange();
+    const alle = st.geteilt ? ' Er liegt im gemeinsamen Ordner und verschwindet damit für alle Kollegen (die Datei kommt in deinen Papierkorb).' : ' Die Datei kommt in den Papierkorb.';
+    confirmBox(`Agent „${a.label}“ wirklich löschen?${extra}${alle} Berichte im Postfach bleiben.`, 'Löschen', async () => {
+      try { await bf.agents.remove(a.id); } catch (ex) { confirmBox(String(ex.message || ex).replace(/^.*Error: /, ''), 'OK', openAgentManager); return; }
+      await afterAgentChange();
       openAgentManager();
     });
   });

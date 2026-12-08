@@ -25,6 +25,8 @@ let win;
 const team = require('./agents')({ ipcMain, dialog, shell, getWin: () => win, dataDir: DATA_DIR });
 // Agentur-Wissen (Handbuch, Notizen je Agent, Auftragsmappen, Kunden) im Datenordner.
 const wissen = require('./wissen')({ ipcMain, shell, dialog, getWin: () => win, dataDir: DATA_DIR, team });
+// Eigene Agenten geändert (auch von Kollegen im geteilten Ordner): Leiste neu laden.
+team.onChange(() => { try { win?.webContents.send('agents:changed'); } catch { /* Fenster zu */ } });
 
 // Updates von GitHub (Releases), wie in Spozfinder. Siehe updater.js.
 const updater = require('./updater')({

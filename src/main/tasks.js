@@ -246,16 +246,19 @@ ${intervals}
     return true;
   });
 
-  // Agenten geändert: Aufgaben gelöschter Agenten entfernen, die ausgeblendeter pausieren.
+  // Agenten geändert: Aufgaben selbst gelöschter Agenten entfernen. Fehlt ein Agent nur (geteilter
+  // Ordner lädt noch, Teilen ein-/ausgeschaltet, Kollege hat ihn entfernt) oder ist er ausgeblendet:
+  // Aufgabe nur pausieren, sie taucht mit dem Agenten wieder auf.
   team.onChange(async () => {
     await shellReady;
     const cfg = load();
     const all = new Set(['claude', ...team.all().map((a) => a.id)]);
     const visible = new Set(['claude', ...team.active().map((a) => a.id)]);
+    const deleted = team.takeDeleted();
     const drop = [];
     const pause = [];
     cfg.tasks = cfg.tasks.filter((t) => {
-      if (!all.has(t.agent)) { drop.push(t); return false; }
+      if (!all.has(t.agent) && deleted.has(t.agent)) { drop.push(t); return false; }
       if (!visible.has(t.agent) && t.enabled) { t.enabled = false; pause.push(t); }
       return true;
     });

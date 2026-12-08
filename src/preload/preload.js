@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('bf', {
     setHidden: (id, hidden) => ipcRenderer.invoke('agents:setHidden', { id, hidden }),
     importFiles: () => ipcRenderer.invoke('agents:import'),
     reveal: (id) => ipcRenderer.invoke('agents:reveal', id),
+    onChanged: (cb) => ipcRenderer.on('agents:changed', () => cb()),
   },
   inbox: {
     list: () => ipcRenderer.invoke('inbox:list'),

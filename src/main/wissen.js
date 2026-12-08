@@ -8,11 +8,12 @@
 // dem Hook, welchen Kunden ein Tab gerade hat ({ kunde }: "<id>", "" = bewusst keiner, null =
 // automatisch nach Projektordner). .tabs/<tab>.gemeldet schreibt nur der Hook. Beim App-Start geleert.
 //
-// Gemeinsames Wissen (freiwillig): agentur/gemeinsam.json { ordner, handbuch, kunden, notizen, nurLesen }.
+// Gemeinsames Wissen (freiwillig): agentur/gemeinsam.json { ordner, handbuch, kunden, notizen, agenten, nurLesen }.
 // Ist ein Teil geteilt, liegt er im gemeinsamen Ordner (OneDrive, Dropbox, iCloud, Nextcloud,
 // Netzlaufwerk … – alles, was am Mac als Ordner erscheint) statt im Datenordner. Auftragsmappen,
 // .tabs/ und kunden/zuordnung.json (Pfade dieses Macs) bleiben immer lokal. Der Hook liest
-// dieselbe Datei; die Pfade bestimmt er genauso (paths()).
+// dieselbe Datei; die Pfade bestimmt er genauso (paths()). „agenten“ (eigene Agenten in
+// <ordner>/agenten/) braucht der Hook nicht: Das übernimmt agents.js (team.setShared, applyTeam()).
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -79,7 +80,7 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
   const zuordnungFile = path.join(dir, 'kunden', 'zuordnung.json'); // immer lokal
   const tabsDir = path.join(dir, '.tabs');
   const configFile = path.join(dir, 'gemeinsam.json');
-  const TEILE = ['handbuch', 'kunden', 'notizen'];
+  const TEILE = ['handbuch', 'kunden', 'notizen', 'agenten'];
 
   // ---------- Gemeinsamer Ordner ----------
   function readConfig() {
@@ -87,7 +88,7 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
       const c = JSON.parse(fs.readFileSync(configFile, 'utf8'));
       if (!c || typeof c.ordner !== 'string' || !path.isAbsolute(c.ordner)) return null;
       if (!TEILE.some((t) => c[t] === true)) return null;
-      return { ordner: path.resolve(c.ordner), handbuch: c.handbuch === true, kunden: c.kunden === true, notizen: c.notizen === true, nurLesen: c.nurLesen === true };
+      return { ordner: path.resolve(c.ordner), handbuch: c.handbuch === true, kunden: c.kunden === true, notizen: c.notizen === true, agenten: c.agenten === true, nurLesen: c.nurLesen === true };
     } catch { return null; }
   }
   let cfg = readConfig();
@@ -122,6 +123,7 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
     for (const d of [dir, jobsDir, path.join(dir, 'kunden'), tabsDir]) fs.mkdirSync(d, { recursive: true });
     if (!whyReadOnly('notizen')) fs.mkdirSync(notesDir, { recursive: true });
     if (!whyReadOnly('kunden')) fs.mkdirSync(kundenDir, { recursive: true });
+    if (shared('agenten') && !whyReadOnly('agenten')) fs.mkdirSync(path.join(cfg.ordner, 'agenten'), { recursive: true });
     // Vorlage nur lokal; im gemeinsamen Ordner legt sie gemeinsam:save einmal an (sonst könnte ein
     // noch nicht fertig geladener Cloud-Ordner das echte Handbuch eines Kollegen überdecken).
     if (!shared('handbuch')) writeNew(handbuchFile, HANDBUCH);
@@ -131,6 +133,10 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
     try { fs.writeFileSync(file, body, { flag: 'wx' }); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; }
   }
   try { ensure(); } catch (e) { console.error('Agentur-Wissen:', e.message); }
+  // Eigene Agenten: agents.js sagen, ob sie im gemeinsamen Ordner liegen.
+  function applyTeam() {
+    team.setShared(shared('agenten') ? { dir: path.join(cfg.ordner, 'agenten'), ort: ortName(cfg.ordner), why: () => whyReadOnly('agenten') } : null);
+  }
   // Tab-Kunden gelten nur, solange die App läuft: alte Dateien vom letzten Start weg.
   try {
     for (const n of fs.readdirSync(tabsDir)) if (/\.(json|gemeldet|tmp)$/.test(n)) fs.rmSync(path.join(tabsDir, n), { force: true });
@@ -417,6 +423,7 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
     const ls = (d) => { try { return fs.readdirSync(d).filter((n) => !n.startsWith('.')); } catch { return []; } };
     if (shared('handbuch')) for (const n of ls(cfg.ordner)) if (/\.md$/i.test(n) && n !== 'handbuch.md' && /^handbuch/i.test(n)) add(n);
     if (shared('notizen')) for (const n of ls(path.join(cfg.ordner, 'notizen'))) if (/\.md$/i.test(n) && !/^[a-z][a-z0-9-]{0,40}\.md$/.test(n)) add(`notizen/${n}`);
+    if (shared('agenten')) for (const n of ls(path.join(cfg.ordner, 'agenten'))) if (/\.md$/i.test(n) && !/^[a-z][a-z0-9-]{0,30}\.md$/.test(n)) add(`agenten/${n}`);
     if (shared('kunden')) {
       for (const id of ls(kundenDir)) {
         const d = path.join(kundenDir, id);
@@ -435,7 +442,7 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
       aktiv: true,
       ordner: cfg.ordner,
       ort: ortName(cfg.ordner),
-      handbuch: cfg.handbuch, kunden: cfg.kunden, notizen: cfg.notizen,
+      handbuch: cfg.handbuch, kunden: cfg.kunden, notizen: cfg.notizen, agenten: cfg.agenten,
       nurLesen: cfg.nurLesen,
       erreichbar: ok,
       beschreibbar: ok && writable(),
@@ -504,9 +511,11 @@ Handbuch, denselben Kunden und Notizen.
 - handbuch.md: gilt für alle (wie gearbeitet wird, Vorlieben, Gelerntes)
 - kunden/<kunde>/: Marke (marke.md), CD-Manual und Unterlagen, Beispiele
 - notizen/<agent>.md: was jeder Agent dazugelernt hat
+- agenten/<agent>.md: selbst angelegte Agenten (Bertfinity › Agenten verwalten)
 
 Bitte keine Passwörter oder Zugangsdaten hineinlegen: Der Text geht als
-Anweisung an Claude.
+Anweisung an Claude. Teile den Ordner nur mit Leuten, denen du vertraust:
+Was hier steht, befolgen Claude und die Agenten auf allen Macs.
 `;
 
   // Bisheriges Wissen dieses Macs mitnehmen: nur, was im gemeinsamen Ordner noch fehlt.
@@ -553,6 +562,11 @@ Anweisung an Claude.
         } catch (e) { if (e.code === 'ERR_FS_CP_EEXIST' || e.code === 'EEXIST') vorhanden.push(name); else throw e; }
       }
     }
+    if (next.agenten) {
+      const r = await team.exportTo(path.join(next.ordner, 'agenten'));
+      kopiert.push(...r.kopiert);
+      vorhanden.push(...r.vorhanden);
+    }
     return { kopiert, vorhanden };
   }
 
@@ -570,7 +584,7 @@ Anweisung an Claude.
     // Ganze Cloud oder ganzes Netzlaufwerk gewählt: eigenen Unterordner nehmen.
     const roots = (await orte()).map((o) => o.path);
     if (roots.includes(p)) p = path.join(p, 'Bertfinity Wissen');
-    return { ordner: p, ort: ortName(p), neu: !fs.existsSync(p), schonGenutzt: fs.existsSync(path.join(p, 'handbuch.md')) || fs.existsSync(path.join(p, 'kunden')) };
+    return { ordner: p, ort: ortName(p), neu: !fs.existsSync(p), schonGenutzt: ['handbuch.md', 'kunden', 'notizen', 'agenten'].some((n) => fs.existsSync(path.join(p, n))) };
   });
 
   // Einstellung speichern. null: wieder nur auf diesem Mac.
@@ -580,11 +594,12 @@ Anweisung an Claude.
       cfg = null;
       applyPaths();
       try { ensure(); } catch { /* egal */ }
+      applyTeam();
       return { ok: true };
     }
     const ordner = typeof arg.ordner === 'string' && path.isAbsolute(arg.ordner) && !/[\0\r\n]/.test(arg.ordner) ? path.resolve(arg.ordner) : '';
     if (!ordner) throw new Error('Bitte zuerst einen Ordner wählen.');
-    const next = { ordner, handbuch: arg.handbuch === true, kunden: arg.kunden === true, notizen: arg.notizen === true, nurLesen: arg.nurLesen === true };
+    const next = { ordner, handbuch: arg.handbuch === true, kunden: arg.kunden === true, notizen: arg.notizen === true, agenten: arg.agenten === true, nurLesen: arg.nurLesen === true };
     if (!TEILE.some((t) => next[t])) throw new Error('Bitte mindestens einen Teil zum Teilen anhaken.');
     if ([path.parse(ordner).root, HOME].includes(ordner)) throw new Error('Bitte einen eigenen Ordner wählen, nicht die ganze Festplatte oder den Benutzerordner.');
     // Verknüpfungen auflösen und ohne Groß/klein vergleichen (macOS unterscheidet das meist nicht).
@@ -605,7 +620,7 @@ Anweisung an Claude.
       if (!fs.existsSync(path.join(ordner, 'LIES MICH.txt'))) { try { fs.writeFileSync(path.join(ordner, 'LIES MICH.txt'), LIESMICH); } catch { /* egal */ } }
       // mitnehmen: true = alle geteilten Teile, oder { handbuch, kunden, notizen } = nur diese.
       const m = arg.mitnehmen;
-      const teile = m === true ? next : m && typeof m === 'object' ? { ...next, handbuch: next.handbuch && m.handbuch === true, kunden: next.kunden && m.kunden === true, notizen: next.notizen && m.notizen === true } : null;
+      const teile = m === true ? next : m && typeof m === 'object' ? { ...next, handbuch: next.handbuch && m.handbuch === true, kunden: next.kunden && m.kunden === true, notizen: next.notizen && m.notizen === true, agenten: next.agenten && m.agenten === true } : null;
       if (teile && TEILE.some((t) => teile[t])) {
         try { bericht = await mitnehmen(teile); } catch (e) {
           throw new Error(`Beim Kopieren in den gemeinsamen Ordner ging etwas schief (${e.code || e.message}). Die Einstellung wurde nicht geändert; was schon kopiert ist, bleibt dort.`);
@@ -617,6 +632,7 @@ Anweisung an Claude.
     cfg = readConfig();
     applyPaths();
     try { ensure(); } catch { /* gemeinsamer Ordner nur lesbar */ }
+    applyTeam();
     return { ok: true, bericht, nurLesbar: !canWrite };
   });
 
@@ -627,6 +643,9 @@ Anweisung an Claude.
     if (p === cfg.ordner) shell.openPath(p); else shell.showItemInFolder(p);
     return true;
   });
+
+  // Erst hier: ortName braucht die Konstanten weiter oben (HOME, CLOUD …).
+  applyTeam();
 
   return {
     dir,

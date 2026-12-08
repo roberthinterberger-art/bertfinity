@@ -2,6 +2,13 @@
 // Eigene Agenten liegen als agents/*.md in einem zweiten Plugin ("mein-team") im
 // Datenordner. Die .md-Dateien sind die Quelle: wer eine Datei dort hineinlegt
 // (oder importiert), hat den Agenten. Daraus wird auch der Rat-Skill "Mein Team" erzeugt.
+//
+// Eigene Agenten teilen (freiwillig, Haken „Eigene Agenten“ bei „Gemeinsam nutzen“, siehe wissen.js):
+// Quelle ist dann <gemeinsamer Ordner>/agenten/*.md. Claude lädt weiter team-plugin/agents/ (fester
+// Pfad, auch für offene Tabs und geplante Aufgaben); dorthin kommt eine geprüfte Kopie (mirror(),
+// nur bekannte Felder, so wie agentMd sie schreibt). Die bisherigen eigenen Agenten dieses Macs
+// liegen solange in agenten-vor-dem-teilen/ und kommen beim Abschalten zurück (reconcile()).
+// Ist der Ordner nicht erreichbar, bleibt die letzte Kopie in Gebrauch, Ändern ist dann gesperrt.
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -35,7 +42,13 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
   const teamDir = path.join(dataDir, 'team-plugin');
   const agentsDir = path.join(teamDir, 'agents');
   const settingsFile = path.join(dataDir, 'agents.json');
+  const backupDir = path.join(dataDir, 'agenten-vor-dem-teilen');
   const listeners = [];
+  const deletedIds = new Set(); // selbst gelöscht (tasks.js räumt deren Aufgaben weg), siehe takeDeleted
+  // Geteilt? { dir: <gemeinsamer Ordner>/agenten, ort, why: () => Grund für nur lesen oder '' } – setzt wissen.js.
+  let geteilt = null;
+  const MAX_SHARED = 200; // Dateien
+  const MAX_SHARED_SIZE = 256 * 1024; // je Datei
 
   function loadSettings() {
     try {
@@ -120,21 +133,78 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
     }
   }
 
-  function customAgents() {
-    migrateReserved();
+  // Liest alle gültigen Agenten eines Ordners (gleicher Kurzname zweimal: der erste gilt).
+  function readAgents(d, max = Infinity) {
     let files = [];
-    try { files = fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md')).sort(); } catch { /* noch keiner */ }
+    try { files = fs.readdirSync(d).filter((f) => f.endsWith('.md') && !f.startsWith('.')).sort().slice(0, max); } catch { /* noch keiner */ }
     const seen = new Set();
     const out = [];
     for (const f of files) {
-      const a = parseAgent(path.join(agentsDir, f));
+      const file = path.join(d, f);
+      try { const st = fs.statSync(file); if (!st.isFile() || st.size > MAX_SHARED_SIZE) continue; } catch { continue; }
+      const a = parseAgent(file);
       if (!a || seen.has(a.id)) continue;
       seen.add(a.id);
-      a.file = path.join(agentsDir, f);
+      a.file = file;
       out.push(a);
     }
-    return out.sort((x, y) => x.label.localeCompare(y.label, 'de'));
+    return out;
   }
+
+  // Ist der geteilte Agenten-Ordner da? Fehlt er (Cloud noch nicht geladen), nichts wegräumen.
+  const sharedReady = () => { try { return !!geteilt && fs.statSync(geteilt.dir).isDirectory(); } catch { return false; } };
+
+  function customAgents() {
+    const live = sharedReady();
+    if (!geteilt) migrateReserved();
+    const list = live ? readAgents(geteilt.dir, MAX_SHARED) : readAgents(agentsDir);
+    return list.sort((x, y) => x.label.localeCompare(y.label, 'de'));
+  }
+
+  // Geteilte Agenten als geprüfte Kopie dorthin, wo Claude sie lädt. true = etwas hat sich geändert.
+  function mirror() {
+    if (!sharedReady()) return false;
+    const list = readAgents(geteilt.dir, MAX_SHARED);
+    let changedAny = false;
+    fs.mkdirSync(agentsDir, { recursive: true });
+    const want = new Set();
+    for (const a of list) {
+      const name = `${a.id}.md`;
+      want.add(name);
+      const file = path.join(agentsDir, name);
+      const body = agentMd(a);
+      try { if (fs.readFileSync(file, 'utf8') === body) continue; } catch { /* neu */ }
+      fs.writeFileSync(file, body);
+      changedAny = true;
+    }
+    for (const f of fs.readdirSync(agentsDir)) {
+      if (f.endsWith('.md') && !want.has(f)) { fs.rmSync(path.join(agentsDir, f), { force: true }); changedAny = true; }
+    }
+    return changedAny;
+  }
+
+  // Eigene Agenten dieses Macs beiseitelegen (Teilen an) oder zurückholen (Teilen aus). Nie löschen:
+  // Was im Ordner zurück schon liegt, sind Kopien aus dem geteilten Ordner, die gibt es dort weiter.
+  function reconcile() {
+    const md = (d) => { try { return fs.readdirSync(d).filter((f) => f.endsWith('.md')); } catch { return []; } };
+    if (geteilt && !fs.existsSync(backupDir)) {
+      fs.mkdirSync(backupDir, { recursive: true });
+      for (const f of md(agentsDir)) fs.renameSync(path.join(agentsDir, f), path.join(backupDir, f));
+    } else if (!geteilt && fs.existsSync(backupDir)) {
+      fs.mkdirSync(agentsDir, { recursive: true });
+      for (const f of md(agentsDir)) fs.rmSync(path.join(agentsDir, f), { force: true });
+      for (const f of md(backupDir)) fs.renameSync(path.join(backupDir, f), path.join(agentsDir, f));
+      fs.rmSync(backupDir, { recursive: true, force: true });
+    }
+  }
+
+  // Ändern erlaubt? Geteilt nur, wenn der Ordner erreichbar und beschreibbar ist und nicht „nur lesen“.
+  function mustWriteAgents() {
+    if (!geteilt) return;
+    const why = geteilt.why() || (sharedReady() ? '' : 'Der gemeinsame Ordner ist gerade nicht erreichbar.');
+    if (why) throw new Error(`${why} Eigene Agenten lassen sich deshalb hier nicht ändern.`);
+  }
+  const targetDir = () => (geteilt ? geteilt.dir : agentsDir);
 
   function seoInstalled() {
     const home = os.homedir();
@@ -151,7 +221,8 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
     const { hidden } = loadSettings();
     const builtin = BUILTIN.map((a) => ({ ...a, type: `bertfinity:${a.id}`, builtin: true, hidden: hidden.includes(a.id) }));
     const custom = customAgents().map((a) => ({ ...a, type: `${TEAM_PLUGIN}:${a.id}`, builtin: false, hidden: false }));
-    return { builtin, custom, seoInstalled: seoInstalled(), teamDir };
+    const gesperrt = geteilt ? (geteilt.why() || (sharedReady() ? '' : 'Der gemeinsame Ordner ist gerade nicht erreichbar.')) : '';
+    return { builtin, custom, seoInstalled: seoInstalled(), teamDir, geteilt: geteilt ? { ort: geteilt.ort, ordner: geteilt.dir, gesperrt } : null };
   }
   const all = () => { const s = state(); return [...s.builtin, ...s.custom]; };
   const active = () => all().filter((a) => !a.hidden);
@@ -212,6 +283,7 @@ Kurz und auf einem Bildschirm lesbar halten. Antworte auf Deutsch.
 
   function sync() {
     fs.mkdirSync(agentsDir, { recursive: true });
+    try { if (geteilt) mirror(); } catch (e) { console.warn('Geteilte Agenten kopieren:', e.message); }
     writeIfChanged(path.join(teamDir, '.claude-plugin', 'plugin.json'), JSON.stringify({
       name: TEAM_PLUGIN,
       version: '1.0.0',
@@ -264,21 +336,29 @@ Kurz und auf einem Bildschirm lesbar halten. Antworte auf Deutsch.
 
   const fileOf = (id) => customAgents().find((a) => a.id === id)?.file;
 
-  ipcMain.handle('agents:list', () => state());
+  ipcMain.handle('agents:list', () => {
+    // Beim Öffnen von „Agenten verwalten“ den neuesten Stand der Kollegen holen.
+    try { if (geteilt && mirror()) return changed(); } catch { /* letzte Kopie bleibt */ }
+    return state();
+  });
 
   ipcMain.handle('agents:save', (_e, input) => {
     const existing = input?.id ? customAgents().find((a) => a.id === input.id) : null;
     if (input?.id && !existing) throw new Error('Diesen Agenten gibt es nicht mehr.');
+    mustWriteAgents();
     const a = cleanInput(input || {}, existing);
-    fs.mkdirSync(agentsDir, { recursive: true });
-    fs.writeFileSync(existing?.file || path.join(agentsDir, `${a.id}.md`), agentMd(a));
+    fs.mkdirSync(targetDir(), { recursive: true });
+    fs.writeFileSync(existing?.file || path.join(targetDir(), `${a.id}.md`), agentMd(a));
     return { agent: a, state: changed() };
   });
 
-  ipcMain.handle('agents:delete', (_e, id) => {
+  ipcMain.handle('agents:delete', async (_e, id) => {
     const file = fileOf(String(id));
     if (!file) return state();
-    fs.unlinkSync(file);
+    mustWriteAgents();
+    deletedIds.add(String(id));
+    // In den Papierkorb, nie endgültig (geteilt: verschwindet damit für alle Kollegen).
+    try { await shell.trashItem(file); } catch { fs.unlinkSync(file); }
     return changed();
   });
 
@@ -292,6 +372,7 @@ Kurz und auf einem Bildschirm lesbar halten. Antworte auf Deutsch.
   });
 
   ipcMain.handle('agents:import', async () => {
+    mustWriteAgents();
     const r = await dialog.showOpenDialog(getWin(), {
       title: 'Agenten importieren',
       filters: [{ name: 'Agent (Markdown)', extensions: ['md'] }],
@@ -306,8 +387,8 @@ Kurz und auf einem Bildschirm lesbar halten. Antworte auf Deutsch.
       // Über cleanInput laufen lassen, damit Kurzname und Felder sicher sind.
       try {
         const clean = cleanInput(a, null);
-        fs.mkdirSync(agentsDir, { recursive: true });
-        fs.writeFileSync(path.join(agentsDir, `${clean.id}.md`), agentMd(clean));
+        fs.mkdirSync(targetDir(), { recursive: true });
+        fs.writeFileSync(path.join(targetDir(), `${clean.id}.md`), agentMd(clean));
         imported.push(clean.label);
       } catch { skipped.push(path.basename(src)); }
     }
@@ -317,9 +398,37 @@ Kurz und auf einem Bildschirm lesbar halten. Antworte auf Deutsch.
   ipcMain.handle('agents:reveal', (_e, id) => {
     const file = id ? fileOf(String(id)) : null;
     if (file) shell.showItemInFolder(file);
+    else if (geteilt && sharedReady()) shell.openPath(geteilt.dir);
     else { fs.mkdirSync(agentsDir, { recursive: true }); shell.openPath(agentsDir); }
     return true;
   });
+
+  // Eigene Agenten dieses Macs in den gemeinsamen Ordner kopieren (nur, was dort fehlt; überschreibt nichts).
+  async function exportTo(dirTo) {
+    fs.mkdirSync(dirTo, { recursive: true });
+    const kopiert = [];
+    const vorhanden = [];
+    const have = new Set(readAgents(dirTo).map((a) => a.id));
+    for (const a of readAgents(geteilt ? backupDir : agentsDir)) {
+      const to = path.join(dirTo, `${a.id}.md`);
+      if (have.has(a.id) || fs.existsSync(to)) { vorhanden.push(`Agent ${a.label}`); continue; }
+      try { fs.writeFileSync(to, agentMd(a), { flag: 'wx' }); kopiert.push(`Agent ${a.label}`); } catch (e) { if (e.code === 'EEXIST') vorhanden.push(`Agent ${a.label}`); else throw e; }
+    }
+    return { kopiert, vorhanden };
+  }
+
+  // Von wissen.js: Teilen an ({ dir, ort, why }) oder aus (null). Gilt sofort.
+  function setShared(next) {
+    geteilt = next && typeof next.dir === 'string' ? next : null;
+    try { reconcile(); } catch (e) { console.error('Eigene Agenten beiseitelegen/zurückholen:', e.message); }
+    changed();
+  }
+
+  // Kollegen ändern Agenten, während die App läuft: jede Minute nachsehen (kleine Dateien).
+  setInterval(() => {
+    if (!geteilt) return;
+    try { if (mirror()) changed(); } catch { /* Cloud gerade weg: letzte Kopie bleibt */ }
+  }, 60 * 1000).unref?.();
 
   sync();
   return {
@@ -327,5 +436,9 @@ Kurz und auf einem Bildschirm lesbar halten. Antworte auf Deutsch.
     all,
     active,
     onChange: (fn) => listeners.push(fn),
+    setShared,
+    exportTo,
+    // Kurznamen, die der Nutzer seit dem letzten Aufruf selbst gelöscht hat (einmalig abholen).
+    takeDeleted: () => { const d = new Set(deletedIds); deletedIds.clear(); return d; },
   };
 }

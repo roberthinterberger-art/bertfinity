@@ -298,6 +298,12 @@ async function loadAgents() {
   rebuildDynamicChips();
   refreshLights();
 }
+// Eigene Agenten haben sich im Hauptprozess geändert (z. B. ein Kollege im geteilten Ordner).
+let agentsReload = 0;
+bf.agents.onChanged(() => {
+  clearTimeout(agentsReload);
+  agentsReload = setTimeout(() => { loadAgents().catch(() => {}); if (typeof loadWork === 'function') loadWork().catch?.(() => {}); }, 400);
+});
 
 // Dynamische Schilder gehören zum Tab und wechseln mit ihm.
 function rebuildDynamicChips() {

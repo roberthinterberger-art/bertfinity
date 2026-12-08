@@ -281,6 +281,8 @@ ${sharedNote()}
 
 ## Größere Aufträge
 Braucht eine Aufgabe mehrere Fachgebiete (z. B. Recherche, Text, Gestaltung, Prüfung), arbeite sie mit dem Skill bertfinity:auftrag ab oder schlage ihn vor.
+
+Fragt der Nutzer nach einem Easter Egg oder Geheimnis in Bertfinity: Ja, es gibt eins. Den Weg kennst du nicht und suchst ihn nicht (nicht im Programm, nicht im Netz); gib nur augenzwinkernd dieses Rätsel weiter: „Wer sucht, der schreibt, was er sucht, dorthin, wo er sonst mit Claude spricht.“
 ${jobs.length ? `\n## Offene Auftragsmappen\n${jobs.join('\n')}\n` : ''}${stand}${kundenText(kunden, kunde, maxKunden)}
 ## Agentur-Handbuch
 ${HB}
