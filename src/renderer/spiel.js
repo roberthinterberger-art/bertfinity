@@ -4,7 +4,12 @@
 // Der Spiel-Tab hat kein PTY. Damit renderer.js ihn wie andere Tabs behandeln kann, bringt er
 // Ersatzstücke für term (focus, dispose) und fit (fit) mit; tab.game markiert ihn.
 // Aus renderer.js: $, tabs, tabCounter, activateTab, closeTab.
+// Am Ende springt Bert (Pixel-Porträt von Robert, spiel/bert.png) aus einer großen Feuerwerks-Rakete.
 (() => {
+  const BERT = new Image();
+  BERT.src = 'spiel/bert.png';
+  const BERT_AT = 2.2;     // Sekunden nach dem Sieg, bis Bert erscheint
+  const BERT_TEXT = 'Bert wünscht euch noch viel Spaß mit Bertfinity.';
   const T = 16;            // Kachelgröße in Spiel-Pixeln
   const VIEW_H = 208;      // sichtbare Höhe der Welt (13 Kacheln)
   const GROUND = 11;       // Reihe, auf der der Boden beginnt
@@ -216,7 +221,7 @@
       text: i % 3 ? BG_CODE[i % BG_CODE.length] : CODE[i % CODE.length], alpha: 0.07 + Math.random() * 0.1,
     }));
 
-    let L, player, state, elapsed, camX, popups, sparks, rockets, fwTimer, respawn, winAt, clock;
+    let L, player, state, elapsed, camX, popups, sparks, rockets, fwTimer, respawn, winAt, clock, winT, bertBurst;
     let ui = 0; // Uhr für Blinken in Anleitung und Pause (die Welt steht dann)
     let S = 1, viewW = 320, topExtra = 0, offY = 0;
     let raf = 0, last = 0, acc = 0, isActive = false, stopped = false;
@@ -228,7 +233,7 @@
       respawn = { x: player.x, y: player.y };
       state = toPlay ? 'play' : 'intro';
       elapsed = 0; camX = 0; clock = 0;
-      popups = []; sparks = []; rockets = []; fwTimer = 0; winAt = 0;
+      popups = []; sparks = []; rockets = []; fwTimer = 0; winAt = 0; winT = 0; bertBurst = false;
     }
     reset(false);
 
@@ -384,6 +389,8 @@
         winAt = elapsed;
         p.hop = 0.35;
         fwTimer = 0;
+        winT = 0;
+        bertBurst = false;
       }
     }
 
@@ -398,6 +405,17 @@
     const FW_CHARS = ['{', '}', ';', '</>', '=>', '0', '1', '()', '[]'];
     function fireworks(dt) {
       const calm = reduced.matches;
+      winT += dt;
+      // Große Rakete in der Mitte: daraus springt Bert.
+      if (!bertBurst && winT >= BERT_AT) {
+        bertBurst = true;
+        const c = bertLayout();
+        const n = calm ? 16 : 44;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2, v = (calm ? 40 : 80) + Math.random() * (calm ? 30 : 70);
+          rockets.push({ spark: true, x: viewW / 2, y: c.cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: calm ? 2.6 : 1.4 + Math.random() * 0.8, color: i % 2 ? P.accent : P.yellow, ch: FW_CHARS[i % FW_CHARS.length] });
+        }
+      }
       fwTimer -= dt;
       if (fwTimer <= 0) {
         fwTimer = calm ? 1.6 : 0.35 + Math.random() * 0.45;
@@ -552,6 +570,50 @@
       }
     }
 
+    // Lage von Bert und Text am Ende: als Block mittig im sichtbaren Himmel, über dem Boden.
+    function bertLayout() {
+      const w = BERT.naturalWidth || 53, h = BERT.naturalHeight || 75;
+      const blockH = h + 44;
+      const top = Math.max(-topExtra + 18, Math.min((VIEW_H - topExtra) / 2 - blockH / 2 - 4, GROUND * T - blockH - 6));
+      return { w, h, top, cy: top + h / 2 };
+    }
+
+    // Text mit dunklem Rand, damit er vor dem Feuerwerk lesbar bleibt.
+    function outlined(str, x, y, o) {
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) text(str, x + dx, y + dy, { ...o, color: P.bg });
+      text(str, x, y, o);
+    }
+
+    function drawBert() {
+      const t = winT - BERT_AT;
+      if (t < 0 || !BERT.complete || !BERT.naturalWidth) return false;
+      const c = bertLayout();
+      const calm = reduced.matches;
+      // Herausspringen: klein und hell, mit kurzem Überschwingen auf volle Größe.
+      const k = Math.min(1, t / 0.55);
+      const scale = calm ? 1 : k < 1 ? 0.2 + 0.8 * (1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2)) : 1;
+      const bob = calm || k < 1 ? 0 : Math.round(Math.sin((t - 0.55) * 3) * 1.5);
+      const w = Math.round(c.w * scale), h = Math.round(c.h * scale);
+      ctx.globalAlpha = calm ? Math.min(1, t / 0.6) : Math.min(1, t / 0.15);
+      ctx.drawImage(BERT, Math.round(viewW / 2 - w / 2), Math.round(c.cy - h / 2) + bob, w, h);
+      if (!calm && t < 0.25) { // heller Blitz beim Platzen
+        ctx.globalAlpha = 0.6 * (1 - t / 0.25);
+        ctx.fillStyle = P.yellow;
+        ctx.fillRect(Math.round(viewW / 2 - w / 2), Math.round(c.cy - h / 2), w, h);
+      }
+      ctx.globalAlpha = 1;
+      const a = Math.max(0, Math.min(1, (t - 0.45) / 0.5));
+      if (a > 0) {
+        const fixed = L.bugs.filter((b) => !b.alive).length;
+        const got = L.semis.filter((s) => s.taken).length;
+        const ty = c.top + c.h + 12;
+        outlined(BERT_TEXT, viewW / 2, ty, { size: 8, bold: true, color: P.accent, align: 'center', alpha: a });
+        outlined(`Zeit ${fmtTime(winAt)}  ·  ; ${got} von ${L.semis.length}  ·  ${fixed} ${fixed === 1 ? 'Bug' : 'Bugs'} gefixt`, viewW / 2, ty + 14, { size: 6, color: P.text, align: 'center', alpha: a * 0.85 });
+        outlined('Nochmal (R)', viewW / 2, ty + 27, { size: 7, bold: true, color: P.green, align: 'center', alpha: a });
+      }
+      return true;
+    }
+
     function draw() {
       if (!L) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -626,6 +688,7 @@
           if (r.spark) text(r.ch, r.x, r.y, { size: 7, color: r.color, align: 'center', bold: true, alpha: Math.max(0, 1 - r.t / r.life) });
           else text('·', r.x, r.y, { size: 9, color: r.color, align: 'center', bold: true });
         }
+        if (drawBert()) return;
         const fixed = L.bugs.filter((b) => !b.alive).length;
         panel([
           { t: 'Gebaut! 🎉', size: 13, bold: true, color: P.accent, gap: 22 },
