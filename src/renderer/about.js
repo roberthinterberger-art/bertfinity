@@ -74,6 +74,12 @@
 
   window.openAbout = openAbout;
   bf.onMenu((cmd) => { if (cmd === 'about') openAbout(); });
+  // Klick aufs Bertfinity-Logo oben links öffnet ebenfalls „Über Bertfinity“.
+  const brand = document.getElementById('brand');
+  if (brand) {
+    brand.onclick = openAbout;
+    brand.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAbout(); } };
+  }
 
   // ---------- Gelegentlicher Spenden-Hinweis ----------
   // Nur beim Start, erstmals 30 Tage nach dem ersten Start (bzw. nach dem Update, das diesen Hinweis brachte),

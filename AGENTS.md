@@ -49,7 +49,7 @@ src/
     wissen.js     Dialog „Agentur-Wissen“ (auch Kunden) und Knopf „Auftrag geben“
     hilfe.js      Hilfe (⌘?, Menü „Hilfe“): Themen mit Mini-Karte der App und Pixel-Szenen, „Zeig's mir“-Spot-Rundgang; Stile in hilfe.css
     work.js       geplante Aufgaben und Postfach
-    about.js      „Über Bertfinity“ (App-Menü): Figur, Version, Angaben, Knöpfe zu Hilfe, Rundgang, Updates, GitHub, Spendenwand; seltener Spenden-Hinweis beim Start (`bf.spenden` in localStorage: 30 Tage nach erstem Start, dann alle 90 Tage, abschaltbar)
+    about.js      „Über Bertfinity“ (App-Menü oder Klick aufs Logo #brand): Figur, Version, Angaben, Knöpfe zu Hilfe, Rundgang, Updates, GitHub, Spendenwand; seltener Spenden-Hinweis beim Start (`bf.spenden` in localStorage: 30 Tage nach erstem Start, dann alle 90 Tage, abschaltbar)
     spiel.js      Easter Egg: Jump-and-Run im eigenen Tab ohne PTY („easter egg“ im Eingabefeld), Stile in spiel.css; am Ende springt Bert (spiel/bert.png, Pixel-Porträt von Robert, 53×75, Hintergrund durchsichtig) aus dem Feuerwerk
 resources/
   bertfinity-plugin/  Claude-Code-Plugin: agents/*.md, skills/, hooks/ (emit.mjs → Socket)

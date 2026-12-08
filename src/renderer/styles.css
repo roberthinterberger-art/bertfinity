@@ -37,6 +37,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .topbar button, .topbar .agent { -webkit-app-region: no-drag; }
 .brand { padding-left: 102px; /* Platz für die Ampel-Knöpfe (seit macOS 26 größer) */ translate: 0 3.5px; /* Mitte der Großbuchstaben auf Höhe der Ampel-Mitte (Bildschirmfoto gemessen) */ font: 600 15px/1 var(--mono); letter-spacing: -0.02em; white-space: nowrap; }
 .brand span { color: var(--accent); }
+/* Klick aufs Logo öffnet „Über Bertfinity“ (about.js). Nur die Schrift ist anklickbar, der Rand bleibt Ziehfläche. */
+.brand { -webkit-app-region: no-drag; cursor: pointer; width: max-content; }
+.brand:hover { opacity: .8; }
+.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 
 .agents { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .agent {
