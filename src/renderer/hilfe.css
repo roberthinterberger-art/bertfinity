@@ -327,6 +327,11 @@
 .ho-text > span { color: color-mix(in srgb, var(--text) 78%, var(--muted)); }
 .ho-text .tb-actions { margin-top: 8px; }
 
+/* Seltener Spenden-Hinweis beim Start (about.js): gleiche Sprechblase, unten rechts, ohne Pfeil */
+.hilfe-offer.spenden-hinweis { top: auto; bottom: 16px; right: 16px; width: 420px; }
+.spenden-hinweis .tb-actions button { white-space: nowrap; }
+.hilfe-offer.spenden-hinweis::before { display: none; }
+
 @media (max-width: 1040px) {
   .hilfe { grid-template-columns: 214px minmax(0, 1fr); }
   .hilfe-body { padding: 24px 26px 30px; }

@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('bf', {
   // „Über Bertfinity“
   appInfo: () => ipcRenderer.invoke('app:info'),
   openRepo: () => ipcRenderer.invoke('app:openRepo'),
+  openSpendenwand: () => ipcRenderer.invoke('app:openSpendenwand'),
   checkUpdates: () => ipcRenderer.invoke('app:checkUpdates'),
   onOpenPath: (cb) => {
     ipcRenderer.on('open-path', (_e, p) => cb(p));

@@ -88,6 +88,12 @@ Gut zu wissen:
   Ordner dist auf meinen Server“: Spozfinder fragt vorher immer nach.
   Passwörter bleiben in Spozfinder, Claude sieht sie nie.
 
+- Spendenwand: Bertfinity ist kostenlos. Wer Danke sagen mag, spendet
+  für einen guten Zweck seiner Wahl und erzählt auf der Spendenwand
+  (App-Menü > Über Bertfinity), wofür. Das Geld geht nie an mich.
+  Ab und zu erinnert ein kleiner Hinweis beim Start daran; mit
+  „Nicht mehr fragen“ ist er für immer weg.
+
 Fertig. Die folgenden zwei Erweiterungen sind freiwillig.
 Befehle im Terminal ausführen, danach Bertfinity neu starten.
 

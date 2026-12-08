@@ -637,3 +637,8 @@ button.agent:hover { border-color: #3a3c42; }
 .about-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0; }
 .about-legal { margin: 4px 0 0; font-size: 11px; line-height: 1.45; color: var(--muted); max-width: 56ch; }
 .modal.about > .actions { align-self: stretch; }
+.about-spende {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 6px 0 2px; padding: 10px 14px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); max-width: 56ch;
+}
+.about-spende p { margin: 0; font-size: 12.5px; line-height: 1.5; }

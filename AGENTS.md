@@ -49,7 +49,7 @@ src/
     wissen.js     Dialog „Agentur-Wissen“ (auch Kunden) und Knopf „Auftrag geben“
     hilfe.js      Hilfe (⌘?, Menü „Hilfe“): Themen mit Mini-Karte der App und Pixel-Szenen, „Zeig's mir“-Spot-Rundgang; Stile in hilfe.css
     work.js       geplante Aufgaben und Postfach
-    about.js      „Über Bertfinity“ (App-Menü): Figur, Version, Angaben, Knöpfe zu Hilfe, Rundgang, Updates, GitHub
+    about.js      „Über Bertfinity“ (App-Menü): Figur, Version, Angaben, Knöpfe zu Hilfe, Rundgang, Updates, GitHub, Spendenwand; seltener Spenden-Hinweis beim Start (`bf.spenden` in localStorage: 30 Tage nach erstem Start, dann alle 90 Tage, abschaltbar)
     spiel.js      Easter Egg: Jump-and-Run im eigenen Tab ohne PTY („easter egg“ im Eingabefeld), Stile in spiel.css
 resources/
   bertfinity-plugin/  Claude-Code-Plugin: agents/*.md, skills/, hooks/ (emit.mjs → Socket)
@@ -85,6 +85,8 @@ docs/           Anleitung.txt (kommt ins DMG)
 - **Updates (`src/main/updater.js`):** Fragt beim Start höchstens alle 20 Stunden `api.github.com/repos/roberthinterberger-art/bertfinity/releases/latest` (abschaltbar im App-Menü, Einstellung in `update.json` im Datenordner). Selbst austauschen nur, wenn die geladene App mit `codesign --verify --deep --strict -R=<Anforderung der laufenden App>` besteht, dieselbe Bundle-ID hat und neuer ist. Diese Prüfung nie entfernen oder lockern. Die alte App kommt in den Papierkorb. Selbst gebaute Apps (`dist/mac-arm64` im Projekt) tauschen sich nicht aus. Der Neustart wartet per `/bin/sh -c` mit festem Befehlstext, Prozessnummer und Pfad nur als `$1`/`$2`.
 - **Releases:** Version in `package.json` hochzählen, committen, `npm run release`, dann `gh release create vX.Y.Z dist-release/Bertfinity.zip <DMG>`. Der Anhang muss genau `Bertfinity.zip` heißen (darin `Bertfinity.app` oben, mit `ditto` gepackt, damit die Symlinks im Electron-Framework erhalten bleiben). Die Release-Notizen zeigt die App im Update-Fenster, also kurz und auf Deutsch.
 - **Nie `npm run dist` oder `npm run release` mit Ausgabe nach `dist/` bauen, ohne zu fragen:** Dort liegt die App, mit der der Nutzer arbeitet.
+
+- **Spendenwand:** GitHub-Discussion Nr. 1 (Rubrik „Show and tell“), Adresse fest in `main.js` (`app:openSpendenwand`). Geld geht nie an Robert: keine Spendenknöpfe, Bezahlfunktionen oder GitHub Sponsors einbauen (Bertfinity bleibt nicht-kommerziell). Der Hinweis bleibt selten und abschaltbar.
 
 ## Nicht einchecken
 

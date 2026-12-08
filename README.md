@@ -50,11 +50,16 @@ Für Agenten und Entwickler: siehe [AGENTS.md](AGENTS.md).
 
 **Geplante Aufgaben und dein Claude-Konto:** Geplante Aufgaben starten Claude Code im Hintergrund mit deiner eigenen Anmeldung. Sie verbrauchen dein Claude-Kontingent und unterliegen den Bedingungen deines Anthropic-Kontos. Für viele oder sehr häufige Aufgaben ist eine Anmeldung mit API-Schlüssel besser geeignet als ein Abo.
 
+## Spendenwand
+
+Bertfinity ist kostenlos und bleibt es. Wer Danke sagen möchte, spendet für einen guten Zweck seiner Wahl, egal wofür und wie viel. Das Geld geht direkt dorthin, nicht an mich. Wenn du magst, erzähl auf der [Spendenwand](https://github.com/roberthinterberger-art/bertfinity/discussions/1), wofür du gespendet hast. In der App führt „Über Bertfinity“ dorthin, und ab und zu erinnert ein kleiner Hinweis beim Start daran (erstmals nach 30 Tagen, danach höchstens alle drei Monate, abschaltbar mit „Nicht mehr fragen“).
+
 ## Datenschutz
 
 Bertfinity sammelt keine Daten: keine Statistik, keine Konten, keine Werbung. Bertfinity liest keine Claude-Anmeldedaten und bietet keine eigene Claude-Anmeldung an. Die Anmeldung läuft allein über Claude Code.
 
 - **Claude Code:** Was du in Bertfinity eingibst, geht über das offizielle Claude Code an Anthropic, unter deinem eigenen Konto. Es gelten die Bedingungen und die Datenschutzerklärung von Anthropic.
+- **Spendenwand:** Der Hinweis und der Knopf öffnen nur die GitHub-Seite in deinem Browser. Bertfinity selbst schickt dabei nichts ins Internet.
 - **Updates:** Einmal am Tag fragt Bertfinity bei GitHub nach einer neuen Version (abschaltbar im App-Menü). Wie bei jedem Abruf einer Webseite sieht GitHub dabei deine IP-Adresse.
 - Alles andere (Agenten, Aufgaben, Agentur-Wissen, Kunden, Auftragsmappen, Einstellungen) bleibt auf deinem Mac. Handbuch, Notizen und Marken gehen als Teil der Anweisungen an Claude, also nichts Geheimes hineinschreiben.
 - **Gemeinsames Wissen:** Nur wenn du es einschaltest, liegen Kunden, Handbuch und/oder Notizen in dem geteilten Ordner, den du wählst. Sie liegen dann bei deinem Cloud-Anbieter oder auf deinem Server und sind für alle sichtbar, mit denen du den Ordner teilst. Bertfinity schreibt dabei nur in diesen Ordner, das Abgleichen übernimmt die App deines Cloud-Anbieters. Bertfinity kennt keine Zugangsdaten.

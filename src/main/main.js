@@ -357,6 +357,8 @@ ipcMain.handle('app:info', () => ({
   packaged: app.isPackaged,
 }));
 ipcMain.handle('app:openRepo', () => shell.openExternal('https://github.com/roberthinterberger-art/bertfinity'));
+// Spendenwand: Beitrag in den GitHub-Discussions, in dem Nutzer schreiben, wofür sie gespendet haben (Geld geht nie an uns).
+ipcMain.handle('app:openSpendenwand', () => shell.openExternal('https://github.com/roberthinterberger-art/bertfinity/discussions/1'));
 ipcMain.handle('app:checkUpdates', () => { if (app.isPackaged) updater.checkNow(); return app.isPackaged; });
 
 // Menü: Standard-Bearbeiten (Kopieren/Einfügen im Terminal) plus Tabs.
