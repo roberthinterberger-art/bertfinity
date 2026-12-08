@@ -253,6 +253,27 @@
       ],
     },
     {
+      id: 'wer', g: 'team', t: 'Wer macht was im Team', map: ['agents'],
+      s: 'Jeder Agent hat sein Fachgebiet. Claude als Projektleiter holt den passenden dazu, du kannst ihn auch direkt nennen.',
+      steps: [
+        'Design: alles Visuelle, mit eigenem Team für Typografie, Farbe, Layout und Logos. Fremde Logos baut es nie nach.',
+        'Code: programmieren und Fehler beheben. SEO/GEO: Sichtbarkeit in Google und KI-Suchen.',
+        'Redaktion: Texte und Lektorat. Research: Recherche und Fakten. QA: prüft, bevor etwas rausgeht.',
+        'Video: Schnitt-Rhythmus, Komposition, Motion Design und Logo-Animation; mit der Brücke Flue auch in Premiere Pro, After Effects und Audition (immer mit einer Kopie des Projekts).',
+        'Der Video-Agent denkt an die Rechte: Musik, Schriften, gefilmte Personen und die Kennzeichnung von KI-Inhalten. Mehr kann er mit den freiwilligen Video-Skills (siehe Anleitung).',
+        'Direkt ansprechen: zum Beispiel „Lass Video einen 15-Sekunden-Clip für Instagram planen“.',
+      ],
+      k: 'wer macht was team agenten design code seo redaktion research qa video schnitt film premiere after effects audition motion animation flue musik rechte',
+      show: [{ sel: '#agents', title: 'Dein Team', text: 'Jede Figur ist ein Fachgebiet. Neu: Video mit Kopfhörern und Filmklappe.' }],
+      focus: { x: 120, y: 40, w: 240, h: 180 },
+      scene: () => [
+        fig('redaktion', 'idle', 150, 150, 32), fig('design', 'idle', 196, 150, 32),
+        fig('video', 'work', 250, 140, 40, 'in1'),
+        box(232, 104, 76, 11, 'say', 'in2', 'Schnitt auf den Beat'),
+        chip('video', 'work', 'on'),
+      ],
+    },
+    {
       id: 'auftrag', g: 'team', t: 'Auftrag geben', map: ['order'],
       s: 'Für größere Aufgaben, bei denen mehrere Agenten zusammenarbeiten sollen.',
       steps: [
@@ -472,6 +493,23 @@
         box(274, 98, 54, 56, 'font grot', 'in2', 'Aa'),
         box(274, 98, 54, 56, 'font grot active', 'on2', 'Aa'), box(274, 142, 54, 8, 'txt c', 'in2', 'Neue Haas'),
         box(306, 92, 12, 12, 'check', 'on2', '✓'),
+      ],
+    },
+    {
+      id: 'spenden', g: 'mehr', t: 'Über Bertfinity und Spendenwand', map: [],
+      s: 'Bertfinity ist kostenlos. Wer Danke sagen mag, spendet für einen guten Zweck seiner Wahl.',
+      steps: [
+        'Klick oben links auf das Bertfinity-Logo (oder Menü „Bertfinity“ > „Über Bertfinity“).',
+        'Unten steht der Knopf „Auf der Spendenwand eintragen“. Er öffnet die Spendenwand auf GitHub im Browser.',
+        'Dort schreibst du, wofür du gespendet hast. Das Geld geht nie an Bertfinity, sondern direkt an deinen guten Zweck.',
+        'Ab und zu erinnert ein kleiner Hinweis beim Start daran. Mit „Nicht mehr fragen“ ist er für immer weg.',
+      ],
+      k: 'über bertfinity logo spende spenden spendenwand guter zweck danke github version',
+      show: [{ sel: '#brand', title: 'Über Bertfinity', text: 'Klick aufs Logo: Version, Infos und die Spendenwand.' }],
+      focus: { x: 0, y: 0, w: 200, h: 120 },
+      scene: () => [
+        cur(40, 17),
+        box(150, 70, 120, 60, 'card', 'in1', 'Über Bertfinity\n…\n💚 Spendenwand'),
       ],
     },
     {
