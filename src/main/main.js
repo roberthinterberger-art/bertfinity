@@ -349,6 +349,16 @@ const tasks = require('./tasks')({
   labelPrefix: app.isPackaged ? 'com.bertfinity.task.' : 'com.bertfinity.dev.task.',
 });
 
+// „Über Bertfinity“: Angaben für das Fenster in about.js. Die GitHub-Adresse ist fest.
+ipcMain.handle('app:info', () => ({
+  version: app.getVersion(),
+  electron: process.versions.electron,
+  macos: process.getSystemVersion(),
+  packaged: app.isPackaged,
+}));
+ipcMain.handle('app:openRepo', () => shell.openExternal('https://github.com/roberthinterberger-art/bertfinity'));
+ipcMain.handle('app:checkUpdates', () => { if (app.isPackaged) updater.checkNow(); return app.isPackaged; });
+
 // Menü: Standard-Bearbeiten (Kopieren/Einfügen im Terminal) plus Tabs.
 function buildMenu() {
   const cmd = (c) => () => send('menu', c);
@@ -357,7 +367,7 @@ function buildMenu() {
     {
       role: 'appMenu',
       submenu: [
-        { role: 'about' },
+        { label: 'Über Bertfinity', click: cmd('about') },
         { label: 'Nach Updates suchen …', click: () => updater.checkNow(), enabled: app.isPackaged },
         { label: 'Automatisch nach Updates suchen', type: 'checkbox', checked: updater.enabled(), enabled: app.isPackaged, click: (item) => updater.setEnabled(item.checked) },
         { type: 'separator' },

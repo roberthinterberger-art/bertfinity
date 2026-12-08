@@ -618,3 +618,22 @@ button.agent:hover { border-color: #3a3c42; }
 .gm-pfad.leer { color: var(--muted); font-family: var(--ui); }
 .gm-orte { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .actions button:disabled { opacity: .4; cursor: default; }
+
+/* ---------- Über Bertfinity (about.js) ---------- */
+.modal.about { width: min(540px, 100%); align-items: center; text-align: center; gap: 6px; padding-top: 26px; }
+.about-fig { width: 88px; height: 88px; position: relative; margin-bottom: 4px; }
+.about-fig .av { display: block; width: 100%; height: 100%; }
+.modal.about .about-name { margin: 0; font: 600 28px/1.1 var(--mono); letter-spacing: -0.02em; }
+.modal.about .about-name span { color: var(--accent); }
+.about-tagline { font-size: 13px; color: var(--muted); }
+.about-version { font: 12px var(--mono); color: var(--muted); user-select: text; }
+.about-desc { margin: 8px 0 4px; font-size: 13px; line-height: 1.5; max-width: 52ch; }
+.about-rows {
+  display: grid; grid-template-columns: auto auto; gap: 5px 14px; margin: 6px 0; padding: 12px 0;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); width: 100%; justify-content: center; font-size: 12.5px;
+}
+.about-rows dt { color: var(--muted); text-align: right; }
+.about-rows dd { margin: 0; text-align: left; font-weight: 600; }
+.about-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0; }
+.about-legal { margin: 4px 0 0; font-size: 11px; line-height: 1.45; color: var(--muted); max-width: 56ch; }
+.modal.about > .actions { align-self: stretch; }

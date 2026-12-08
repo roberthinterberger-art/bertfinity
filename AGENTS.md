@@ -49,6 +49,7 @@ src/
     wissen.js     Dialog „Agentur-Wissen“ (auch Kunden) und Knopf „Auftrag geben“
     hilfe.js      Hilfe (⌘?, Menü „Hilfe“): Themen mit Mini-Karte der App und Pixel-Szenen, „Zeig's mir“-Spot-Rundgang; Stile in hilfe.css
     work.js       geplante Aufgaben und Postfach
+    about.js      „Über Bertfinity“ (App-Menü): Figur, Version, Angaben, Knöpfe zu Hilfe, Rundgang, Updates, GitHub
     spiel.js      Easter Egg: Jump-and-Run im eigenen Tab ohne PTY („easter egg“ im Eingabefeld), Stile in spiel.css
 resources/
   bertfinity-plugin/  Claude-Code-Plugin: agents/*.md, skills/, hooks/ (emit.mjs → Socket)

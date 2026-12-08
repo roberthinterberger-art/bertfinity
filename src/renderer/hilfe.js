@@ -480,8 +480,9 @@
         'Einmal am Tag schaut Bertfinity auf GitHub nach einer neuen Version und fragt dich, ob es sie einspielen soll.',
         'Von Hand: Menü „Bertfinity“ > „Nach Updates suchen …“. Dort schaltest du das automatische Suchen auch ab.',
         'Die alte App kommt dabei in den Papierkorb, Bertfinity startet neu.',
+        'Welche Version du hast, zeigt Menü „Bertfinity“ > „Über Bertfinity“.',
       ],
-      k: 'update updates version neu aktualisieren github menü',
+      k: 'update updates version neu aktualisieren github menü über about info',
       show: [],
       focus: { x: 150, y: 60, w: 180, h: 150 },
       scene: () => [
