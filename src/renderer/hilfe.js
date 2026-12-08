@@ -265,7 +265,7 @@
       ],
       k: 'wer macht was team agenten design code seo redaktion research qa video schnitt film premiere after effects audition motion animation flue musik rechte',
       show: [{ sel: '#agents', title: 'Dein Team', text: 'Jede Figur ist ein Fachgebiet. Neu: Video mit Kopfhörern und Filmklappe.' }],
-      focus: { x: 120, y: 40, w: 240, h: 180 },
+      focus: { x: 80, y: 0, w: 300, h: 200 },
       scene: () => [
         fig('redaktion', 'idle', 150, 150, 32), fig('design', 'idle', 196, 150, 32),
         fig('video', 'work', 250, 140, 40, 'in1'),
