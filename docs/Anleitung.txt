@@ -98,7 +98,7 @@ Gut zu wissen:
   Ab und zu erinnert ein kleiner Hinweis beim Start daran; mit
   „Nicht mehr fragen“ ist er für immer weg.
 
-Fertig. Die folgenden zwei Erweiterungen sind freiwillig.
+Fertig. Die folgenden Erweiterungen sind freiwillig.
 Befehle im Terminal ausführen, danach Bertfinity neu starten.
 
 SEO-Agent (Plugin claude-seo; einzelne Funktionen brauchen Python):
@@ -110,6 +110,21 @@ Logo-Agent (Skill logo-design):
 
 mkdir -p ~/.claude/skills
 curl -L https://github.com/kaankiziltug/logo-design-skill/archive/HEAD.tar.gz | tar xz -C ~/.claude/skills --strip-components 2 '*/skills/logo-design'
+
+Video-Agent (Skills motion-design-skills von iart.ai und video-director
+von win4r, beide MIT-Lizenz; das Prüf-Skript braucht Python mit numpy
+und Pillow, Schnitt und Rendern brauchen ffmpeg):
+
+mkdir -p ~/.claude/skills
+curl -L https://github.com/iart-ai/motion-design-skills/archive/HEAD.tar.gz | tar xz -C ~/.claude/skills --strip-components 2 '*/skills/*'
+curl -L https://github.com/win4r/video-director/archive/HEAD.tar.gz | tar xz -C ~/.claude/skills --strip-components 1 '*/video-director/*'
+
+Premiere Pro und After Effects steuert der Video-Agent über die Brücke
+Flue (https://github.com/SFKislev/Flue), wenn sie eingerichtet ist.
+Immer mit einer Kopie des Projekts arbeiten. Was der Agent bearbeitet,
+geht an Claude: bei vertraulichem Kundenmaterial vorher klären. Der
+Skill remotion-video nutzt Remotion, das nur für Einzelpersonen und
+Firmen bis drei Personen kostenlos ist.
 
 Deinstallieren: zuerst in Bertfinity alle geplanten Aufgaben löschen,
 dann die App in den Papierkorb ziehen.

@@ -1,6 +1,6 @@
 ---
 name: auftrag
-description: Auftrag an die Bertfinity-Agentur – Claude als Projektleiter plant einen größeren Auftrag, legt eine Auftragsmappe an, verteilt die Schritte an die Agenten (Research, Redaktion, Design, Code, SEO, QA, eigene), lässt QA prüfen, holt bei wichtigen Entscheidungen das OK des Nutzers und trägt die Lehren ins Agentur-Wissen ein. Use when the user gives a larger job that needs several specialists, says „Auftrag“, or clicks „Auftrag geben“ in Bertfinity.
+description: Auftrag an die Bertfinity-Agentur – Claude als Projektleiter plant einen größeren Auftrag, legt eine Auftragsmappe an, verteilt die Schritte an die Agenten (Research, Redaktion, Design, Code, SEO, QA, Video, eigene), lässt QA prüfen, holt bei wichtigen Entscheidungen das OK des Nutzers und trägt die Lehren ins Agentur-Wissen ein. Use when the user gives a larger job that needs several specialists, says „Auftrag“, or clicks „Auftrag geben“ in Bertfinity.
 argument-hint: "<Was soll erledigt werden?>"
 ---
 
@@ -60,7 +60,7 @@ Setze danach den Status auf `in Arbeit`.
 
 ## 3. Schritte abarbeiten
 
-- **Agenten wählen:** Research für Fakten und Quellen, Redaktion für Texte, Design für alles Visuelle (verteilt selbst an sein Team), Code für Programmieren, SEO für Suchmaschinen, QA zum Prüfen. Eigene Agenten aus `mein-team:` nutzen, wenn sie besser passen. Nur einsetzen, wen der Auftrag wirklich braucht.
+- **Agenten wählen:** Research für Fakten und Quellen, Redaktion für Texte, Design für alles Visuelle (verteilt selbst an sein Team), Code für Programmieren, SEO für Suchmaschinen, Video für Videos (Schnitt, Motion Design, Premiere Pro, After Effects), QA zum Prüfen. Eigene Agenten aus `mein-team:` nutzen, wenn sie besser passen. Nur einsetzen, wen der Auftrag wirklich braucht.
 - **Übergabe:** Jeder Agent bekommt einen klaren, abgegrenzten Auftrag mit: dem Pfad zur Mappe („lies sie zuerst“), seinem Schritt, dem, was die Vorgänger herausgefunden haben (Kurzfassung oder Dateipfade), dem erwarteten Ergebnis und dem Projektordner. Gibt es einen Kunden (steht in deinem Agentur-Kontext unter „Aktueller Kunde“), nenne ihn und den Pfad zu seiner `marke.md` und den Unterlagen; der Agent muss sich an die Marke halten.
 - **Parallel**, wo Schritte nicht aufeinander aufbauen (mehrere Agent-Aufrufe in einer Nachricht). **Nacheinander**, wo einer das Ergebnis des anderen braucht.
 - Nach jedem Schritt: Ergebnis kurz in die Mappe, Häkchen setzen, „Lehren“ des Agenten notieren (Abschnitt „Lehren“ der Mappe).

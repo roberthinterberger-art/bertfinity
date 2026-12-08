@@ -2,7 +2,8 @@
 // Alle teilen denselben runden Körper mit Pausbäckchen; Klischee-Kostüm und Requisit zeigen den Beruf:
 // Leitung Krone + Zepter, Design Baskenmütze + Ringelshirt + Palette, Code Kapuzenpulli + Brille + Kaffee + Laptop,
 // SEO Detektivhut + Lupe + Ranking-Balken, Redaktion Dutt + Lesebrille + Notizblock,
-// Research Wuschelhaar + Laborkittel + Kolben + Glühbirne, QA Bauhelm + Warnweste + Klemmbrett + Käfer.
+// Research Wuschelhaar + Laborkittel + Kolben + Glühbirne, QA Bauhelm + Warnweste + Klemmbrett + Käfer,
+// Video Kopfhörer + Filmklappe mit Akzent-Streifen (klappt bei der Arbeit auf und zu).
 // Farben kommen über Klassen aus styles.css („Figuren“): b = Agentenfarbe, s = Schatten, l = Licht,
 // r = Bäckchen, k = Tinte, dazu App-Farben (w, m, y, p, o, g, c, a, e).
 // Zustände: ruhig (blinzelt, schaut sich um), .active (Freudengesicht, Requisit läuft), .waiting (große Augen, „!“).
@@ -262,6 +263,45 @@
       ${g('av-tick t3', 14, ['..g.'])}
       ${g('av-tick t4', 13, ['...g'])}
       ${g('av-bug', 18, ['....................g.g.', '....................ggg.', '...................g.g.g'])}`),
+
+    // Video (indigo): Kopfhörer mit orangen Polstern, Filmklappe in der Hand; bei der Arbeit klappt sie.
+    video: () => wrap('video', 'var(--c-indigo)', `
+      ${face()}
+      ${g('av-hat', 5, [
+        '.........kkkkkk.........',
+        '.......kkmmmmmmkk.......',
+        '......km........mk......',
+        '.....km..........mk.....',
+        '....kkk..........kkk....',
+        '....kok..........kok....',
+        '....kok..........kok....',
+        '....kkk..........kkk....',
+      ])}
+      ${g('av-prop fa', 12, [
+        '..................wwaaww',
+        '..................waawwa',
+        '..................kkkkkk',
+        '..................waawwa',
+        '..................mmmmmm',
+        '..................mwwwwm',
+        '..................mmmmmm',
+        '..................mwwmmm',
+        '..................mmmmmm',
+      ])}
+      ${g('av-prop fb', 9, [
+        '......................wa',
+        '.....................aww',
+        '...................wwa..',
+        '..................aaw...',
+        '..................w.....',
+        '..................kkkkkk',
+        '..................waawwa',
+        '..................mmmmmm',
+        '..................mwwwwm',
+        '..................mmmmmm',
+        '..................mwwmmm',
+        '..................mmmmmm',
+      ])}`),
 
     // Eigene Agenten: knuffiger Roboter mit einem großen Auge und Antenne in der gewählten Farbe.
     custom: (id) => wrap(`custom av-${id}`, 'var(--agent-color, #8a8780)', `

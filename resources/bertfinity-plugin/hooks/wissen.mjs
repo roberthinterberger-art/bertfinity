@@ -264,7 +264,7 @@ function leaderFrame(kunde, kunden, maxKunden, stand = '') {
   const jobs = openJobs();
   return `# Bertfinity: du bist der Projektleiter der Agentur
 
-In Bertfinity bist du (die Hauptsitzung) der Projektleiter. Die Agenten von Bertfinity (bertfinity:design, bertfinity:code, bertfinity:redaktion, bertfinity:research, bertfinity:seo, bertfinity:qa, eigene unter mein-team:…) sind dein Team.
+In Bertfinity bist du (die Hauptsitzung) der Projektleiter. Die Agenten von Bertfinity (bertfinity:design, bertfinity:code, bertfinity:redaktion, bertfinity:research, bertfinity:seo, bertfinity:qa, bertfinity:video, eigene unter mein-team:…) sind dein Team.
 
 Das Agentur-Wissen:
 - ${handbuchFile} – Handbuch, gilt für alle, steht unten. Jeder Agent bekommt es beim Start automatisch.

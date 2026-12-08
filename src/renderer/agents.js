@@ -47,6 +47,7 @@ window.BF_BUILTIN = [
   { id: 'redaktion', label: 'Redaktion', match: [/^bertfinity:redaktion$/] },
   { id: 'research', label: 'Research', match: [/^bertfinity:research$/, /^Explore$/] },
   { id: 'qa', label: 'QA', match: [/^bertfinity:qa$/] },
+  { id: 'video', label: 'Video', match: [/^bertfinity:video$/] },
 ];
 
 window.BF_AGENTS = window.BF_BUILTIN;

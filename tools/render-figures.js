@@ -15,7 +15,7 @@ const PX = 104;                                   // 52 CSS-Pixel × 2 (Retina)
 const LOOP_MS = Math.PI * 2 * 1000;
 // Bilder je Durchgang (6,28 s): ruhig 12 fps reicht, beim Arbeiten flüssiger.
 const STATES = { idle: 75, work: 150, wait: 75 };
-const KINDS = ['claude', 'design', 'code', 'seo', 'redaktion', 'research', 'qa', 'dynamic'];
+const KINDS = ['claude', 'design', 'code', 'seo', 'redaktion', 'research', 'qa', 'dynamic', 'video']; // neue hinten anhängen, sonst ändern sich die Phasen der anderen
 const css = fs.readFileSync(path.join(root, 'src', 'renderer', 'styles.css'), 'utf8');
 const palette = [...css.matchAll(/--c-([a-z]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]);
 const img2webp = ['/opt/homebrew/bin/img2webp', '/usr/local/bin/img2webp'].find((p) => fs.existsSync(p));

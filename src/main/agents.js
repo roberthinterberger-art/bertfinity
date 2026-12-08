@@ -15,6 +15,7 @@ const BUILTIN = [
   { id: 'redaktion', label: 'Redaktion', description: 'Texte, Blog, Social Media, Tonalität' },
   { id: 'research', label: 'Research', description: 'Recherche im Web und im Projekt' },
   { id: 'qa', label: 'QA', description: 'Tests, Review, kaputte Links, Qualität' },
+  { id: 'video', label: 'Video', description: 'Schnitt, Komposition, Motion Design, Premiere Pro und After Effects' },
 ];
 const RESERVED = new Set(['claude', ...BUILTIN.map((a) => a.id)]);
 const ID_RE = /^[a-z][a-z0-9-]{0,30}$/;

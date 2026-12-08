@@ -14,6 +14,7 @@ const SUGGESTIONS = {
   redaktion: 'Schlag drei aktuelle Themen für Blog oder Social Media vor, die zu diesem Projekt passen.',
   research: 'Such nach Neuigkeiten zu den Tools und Bibliotheken, die dieses Projekt verwendet.',
   qa: 'Prüfe, ob die Website des Projekts erreichbar ist und ob es kaputte Links gibt.',
+  video: 'Schlag mir für dieses Projekt drei kurze Social-Media-Videos vor: Idee, Länge, Format, Schnitt-Rhythmus und Musik-Stimmung.',
 };
 
 function el(tag, cls, text) {

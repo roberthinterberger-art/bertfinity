@@ -359,6 +359,7 @@ button.agent:hover { border-color: #3a3c42; }
 .av-redaktion .r { fill: color-mix(in srgb, var(--c-red) 70%, var(--av-c)); } /* Bäckchen auf rosa Körper */
 .agent[data-id=research] { --av-tint: #5fd7d7; }
 .agent[data-id=qa] { --av-tint: #ff6b6b; }
+.agent[data-id=video] { --av-tint: #7b7fe8; }
 .agent.custom { --av-tint: var(--agent-color, var(--on)); }
 .agent.dynamic { --av-tint: var(--muted); }
 .agent-label { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; line-height: 14px; }

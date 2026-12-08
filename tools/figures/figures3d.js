@@ -2,7 +2,7 @@
 // Alle teilen denselben runden Körper mit Füßchen und Ärmchen; Farbe, Gesicht und
 // Requisit zeigen den Beruf: Leitung Krone + Funkeln, Design Baskenmütze + Stift (zwinkert),
 // Code </> auf dem Bauch, SEO Hologramm-Globus, Redaktion Bleistift, Research Lupe,
-// QA Daumen hoch + Häkchen-Schild. Eigene Agenten: Körper in ihrer Farbe, dynamische: grau.
+// QA Daumen hoch + Häkchen-Schild, Video Kopfhörer + Filmklappe. Eigene Agenten: Körper in ihrer Farbe, dynamische: grau.
 // Nur Werkzeug: wird beim Bauen von tools/render-figures.js benutzt, nicht in der App.
 // Zustände: idle = ruhig, work = arbeitet (hüpft), wait = wartet (still, „!“).
 import * as THREE from './vendor/three/three.module.js';
@@ -256,6 +256,56 @@ function checkBadge() {
   const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.22, 4, 8), white); b.position.set(0.05, 0.03, 0.07); b.rotation.z = -0.65; g.add(b);
   return g;
 }
+function headphones() {
+  // Bügel über dem Kopf, zwei Muscheln mit orangen Polstern an den Seiten.
+  const g = new THREE.Group();
+  const dark = new THREE.MeshPhysicalMaterial({ color: 0x2b2e36, roughness: 0.4, clearcoat: 0.6 });
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.055, 12, 48, Math.PI), dark); band.position.y = 0.05; g.add(band);
+  for (const s of [-1, 1]) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 28), dark);
+    cup.rotation.z = Math.PI / 2; cup.position.set(s * 0.9, 0.02, 0); g.add(cup);
+    const pad = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.05, 10, 24), clay(0xff9f43, 0xffd8a8));
+    pad.rotation.y = Math.PI / 2; pad.position.set(s * 0.82, 0.02, 0); g.add(pad);
+  }
+  return g;
+}
+function clapperboard() {
+  // Filmklappe, breiter als hoch wie eine echte: dunkle Tafel mit zwei Schreiblinien,
+  // darüber Leiste und Klappe mit schrägen weißen Streifen (Drehpunkt links).
+  const W = 0.96, BAR = 0.12, BOARD = 0.32, D = 0.06;
+  const g = new THREE.Group();
+  const dark = new THREE.MeshPhysicalMaterial({ color: 0x23252c, roughness: 0.45, clearcoat: 0.4 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.5 });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(W, BOARD, D), dark); board.position.y = -BOARD / 2; g.add(board);
+  for (const y of [-0.11, -0.22]) { const l = new THREE.Mesh(new THREE.BoxGeometry(W * 0.74, 0.035, 0.01), white); l.position.set(0, y, D / 2 + 0.004); g.add(l); }
+  // Schräge Streifen: Parallelogramme, an den Leisten-Enden sauber abgeschnitten.
+  const clip = (pts, x, keepLeft) => {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      const pin = keepLeft ? p[0] <= x : p[0] >= x, qin = keepLeft ? q[0] <= x : q[0] >= x;
+      if (pin) out.push(p);
+      if (pin !== qin) { const k = (x - p[0]) / (q[0] - p[0]); out.push([x, p[1] + k * (q[1] - p[1])]); }
+    }
+    return out;
+  };
+  const stripes = (parent) => {
+    const h = BAR / 2, sw = 0.09, slant = 0.08;
+    for (let x0 = -W / 2 - slant; x0 < W / 2; x0 += sw * 2) {
+      let pts = [[x0, -h], [x0 + sw, -h], [x0 + sw + slant, h], [x0 + slant, h]];
+      pts = clip(clip(pts, -W / 2, false), W / 2, true);
+      if (pts.length < 3) continue;
+      const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false }), white);
+      m.position.z = D / 2; parent.add(m);
+    }
+  };
+  const base = new THREE.Mesh(new THREE.BoxGeometry(W, BAR, D), dark); base.position.y = BAR / 2 + 0.01; g.add(base); stripes(base);
+  const hinge = new THREE.Group(); hinge.position.set(-W / 2, BAR + 0.02, 0); g.add(hinge);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(W, BAR, D), dark); arm.position.set(W / 2, BAR / 2, 0); hinge.add(arm); stripes(arm);
+  g.userData.hinge = hinge;
+  return g;
+}
 function thumb(mat) {
   const t = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.12, 4, 10), mat);
   t.position.set(0, 0.2, 0.02); return t;
@@ -367,6 +417,25 @@ const SPECS = {
       P.arms[0].pivot.rotation.z = -(work ? 0.1 + Math.sin(t * 10) * 0.15 : Math.sin(t * 2) * 0.06);
       P.badge.scale.setScalar(1.1 * (work ? 1 + 0.12 * Math.max(0, Math.sin(t * 8)) : 1));
       P.lines.visible = st !== 'wait';
+    },
+  },
+  video: {
+    color: 0x5d61d6, sheen: 0xd0d2ff, cheek: 0xff7aa8, face: { eyes: 'dot', mouth: 'smile' }, arms: [2.45, 2.45],
+    props(P) {
+      P.phones = headphones(); P.phones.position.set(0, 0.42, 0); P.body.add(P.phones);
+      // Große Klappe vor dem Bauch, beide Hände greifen die Seiten (Gesicht bleibt frei).
+      P.clap = clapperboard(); P.clap.scale.setScalar(0.9); P.clap.position.set(0.02, -0.5, 0.98); P.clap.rotation.set(-0.12, 0.12, 0.03); P.fig.add(P.clap);
+      for (const a of P.arms) {
+        a.pivot.position.set(a.s * 0.62, -0.4, 0.58);
+        a.arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(a.s * -0.05, -0.3, 0.95).normalize());
+      }
+    },
+    anim(P, t, st) {
+      const work = st === 'work';
+      P.clap.position.y = -0.5 + (work ? Math.sin(t * 6) * 0.02 : Math.sin(t) * 0.012);
+      for (const a of P.arms) a.pivot.position.y = P.clap.position.y + 0.1;
+      // Klappe: bei der Arbeit klappt sie im Takt auf und zu, sonst bleibt sie zu.
+      P.clap.userData.hinge.rotation.z = work ? 0.26 * Math.abs(Math.sin(t * 3)) : st === 'wait' ? 0.22 : 0;
     },
   },
   custom: { color: 0x8a8780, cheek: 0xff8a8a, face: { eyes: 'dot', mouth: 'smile' }, arms: [2.2, 2.2] },

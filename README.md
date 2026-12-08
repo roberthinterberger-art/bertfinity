@@ -33,6 +33,7 @@ Die Entwicklungsversion nutzt eigene Daten (`~/Library/Application Support/Bertf
 | Ausgabefeld | Claudes Gespräch lesbar dargestellt; das Terminal kommt bei Rückfragen und Freigaben nach vorn |
 | Agenten-Leiste | Schilder mit Figuren (3D oder Pixel) pro Agent, zeigen „arbeitet“ und „wartet“ |
 | Eigene Agenten | Anlegen, bearbeiten, ausblenden; daraus entsteht der Rat „Mein Team“ |
+| Video-Agent | Cutter, Motion Designer und Regie: Schnitt-Rhythmus, Komposition, Motion Design, Logo-Animation; kann über die Brücke [Flue](https://github.com/SFKislev/Flue) (SFKislev, MIT) Adobe® Premiere Pro® und Adobe® After Effects® steuern, wenn beides installiert ist; dabei ändert er echte Projekte, also mit einer Kopie arbeiten. Weist auf Rechte hin (Musik, Schriften, Personen, KI-Kennzeichnung). Am besten mit den freiwilligen Video-Skills, siehe Anleitung |
 | Rat | Mehrere Agenten beraten eine Frage und fassen eine Empfehlung zusammen |
 | Agentur-Wissen | Handbuch für alle und Notizen je Agent; Claude und jeder Agent bekommen sie beim Start, Claude trägt ein, was das Team aus Aufträgen und deinen Rückmeldungen lernt. Lesen und ändern über das Buch-Symbol oben |
 | Kunden | Ein Kunde ist eine Marke: CD-Manual, Logos und Beispiele ablegen, Claude fasst daraus Farben, Schriften und Logo-Regeln zusammen. Je Tab wählbar, für wen gearbeitet wird; Claude und die Agenten halten sich dann an die Marke. Bertfinity merkt sich den Kunden je Projektordner |
@@ -60,6 +61,7 @@ Bertfinity sammelt keine Daten: keine Statistik, keine Konten, keine Werbung. Be
 
 - **Claude Code:** Was du in Bertfinity eingibst, geht über das offizielle Claude Code an Anthropic, unter deinem eigenen Konto. Es gelten die Bedingungen und die Datenschutzerklärung von Anthropic.
 - **Projektstand:** „Memory speichern“ legt im Projektordner den versteckten Ordner `.bertfinity` mit `stand.md` an. Wer den Projektordner hat, kann ihn lesen. Darin steht nur Sachliches zum Projekt, mit Datum und deinem Namen (aus macOS). Git lässt den Ordner aus, Spozfinder lädt ihn nicht hoch. Lädst du mit einem anderen Programm auf einen Webserver, nimm ihn bitte selbst heraus.
+- **Video-Agent:** Was er bearbeitet (Bilder aus Videos, Tonspuren, Projektdateien), geht wie alles andere über Claude Code an Anthropic. Bei vertraulichem Kundenmaterial vorher mit dem Kunden klären. Gerendert und geschnitten wird auf deinem Mac.
 - **Spendenwand:** Der Hinweis und der Knopf öffnen nur die GitHub-Seite in deinem Browser. Bertfinity selbst schickt dabei nichts ins Internet.
 - **Updates:** Einmal am Tag fragt Bertfinity bei GitHub nach einer neuen Version (abschaltbar im App-Menü). Wie bei jedem Abruf einer Webseite sieht GitHub dabei deine IP-Adresse.
 - Alles andere (Agenten, Aufgaben, Agentur-Wissen, Kunden, Auftragsmappen, Einstellungen) bleibt auf deinem Mac. Handbuch, Notizen und Marken gehen als Teil der Anweisungen an Claude, also nichts Geheimes hineinschreiben.
@@ -80,10 +82,12 @@ Mitgelieferte Teile anderer Urheber behalten ihre eigene Lizenz, die jeweils im 
 
 Das Pixel-Porträt am Ende des Easter Eggs (`src/renderer/spiel/bert.png`) zeigt Robert Hinterberger und gehört ihm.
 
+Nicht mitgeliefert, nur in der Anleitung empfohlen (jeder installiert sie selbst, es gilt die Lizenz der Quelle): Plugin claude-seo, Skill logo-design, die Video-Skills [motion-design-skills](https://github.com/iart-ai/motion-design-skills) von iart.ai (MIT) und [video-director](https://github.com/win4r/video-director) von win4r (MIT) sowie Flue. Bertfinity hat sie nicht geprüft und übernimmt keine Gewähr. Gut zu wissen: Der Skill remotion-video nutzt Remotion, das nur für Einzelpersonen und Firmen bis drei Personen kostenlos ist ([Lizenz](https://www.remotion.dev/license)); einzelne Skripte laden beim ersten Lauf Playwright mit Chromium nach.
+
 Die Skills sind Vorschläge zum Start. Jeder kann sie anpassen, ersetzen oder eigene dazulegen.
 
 Bertfinity ist mit Claude Code entstanden und wird ohne Gewähr bereitgestellt. Es ist ein kostenloses Hobbyprojekt, die Nutzung erfolgt auf eigenes Risiko.
 
 ## Marken
 
-Claude und Claude Code sind Marken von Anthropic. Bertfinity ist ein unabhängiges Projekt und steht in keiner Verbindung zu Anthropic. Bertfinity startet das offizielle, unveränderte Claude Code des Nutzers. macOS und Finder sind Marken von Apple.
+Claude und Claude Code sind Marken von Anthropic. Bertfinity ist ein unabhängiges Projekt und steht in keiner Verbindung zu Anthropic. Bertfinity startet das offizielle, unveränderte Claude Code des Nutzers. macOS und Finder sind Marken von Apple. Adobe, Premiere Pro und After Effects sind entweder eingetragene Marken oder Marken von Adobe in den USA und/oder anderen Ländern. Bertfinity nennt sie nur, um zu beschreiben, mit welchen Programmen der Video-Agent arbeiten kann; es ist nicht mit Adobe verbunden und wird von Adobe nicht unterstützt.

@@ -10,7 +10,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   // Pixel-Figur aus avatars.js; Zustand über .px-work / .px-wait (Regeln in styles.css, „Figuren“).
   // Bewusst ohne die Klasse .agent, damit renderer.js (refreshLights) die Hilfe-Figuren nicht anfasst.
-  const TINT = { claude: '#ffb347', design: '#c792ea', code: '#6aa6ff', seo: '#3ddc84', redaktion: '#ff7eb6', research: '#5fd7d7', qa: '#ff6b6b' };
+  const TINT = { claude: '#ffb347', design: '#c792ea', code: '#6aa6ff', seo: '#3ddc84', redaktion: '#ff7eb6', research: '#5fd7d7', qa: '#ff6b6b', video: '#7b7fe8' };
   function pix(id, st, color) {
     const e = document.createElement('span');
     e.className = 'h-pix' + (st === 'work' ? ' px-work' : st === 'wait' ? ' px-wait' : '');
@@ -25,7 +25,7 @@
 
   // ---------- Karte: Bereiche der App in Mini-Koordinaten (480 × 270) ----------
   const R = {
-    agents: { x: 82, y: 1, w: 178, h: 32 },
+    agents: { x: 82, y: 1, w: 200, h: 32 },
     manage: { x: 284, y: 9, w: 16, h: 16 },
     wissen: { x: 299, y: 9, w: 16, h: 16 },
     order: { x: 316, y: 8, w: 48, h: 18 },
@@ -43,7 +43,7 @@
     skills: { x: 382, y: 52, w: 96, h: 216 },
   };
   const CHIPS = [['claude', 'Claude', 86], ['design', 'Design', 114], ['code', 'Code', 138], ['seo', 'SEO/GEO', 162],
-    ['redaktion', 'Redaktion', 186], ['research', 'Research', 210], ['qa', 'QA', 234]];
+    ['redaktion', 'Redaktion', 186], ['research', 'Research', 210], ['qa', 'QA', 234], ['video', 'Video', 258]];
   const chipX = (id) => CHIPS.find((c) => c[0] === id)[2];
 
   // ---------- kleine Bausteine ----------
