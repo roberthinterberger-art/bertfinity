@@ -570,11 +570,17 @@
       }
     }
 
-    // Lage von Bert und Text am Ende: als Block mittig im sichtbaren Himmel, über dem Boden.
+    // Lage von Bert und Text am Ende: Bert ganz groß, als Block mittig im sichtbaren Bild
+    // (darf über den Boden reichen). Vergrößert so, dass jeder Bert-Pixel eine ganze Zahl
+    // Bildschirm-Pixel bekommt, damit das Pixel-Porträt scharf bleibt.
     function bertLayout() {
-      const w = BERT.naturalWidth || 53, h = BERT.naturalHeight || 75;
-      const blockH = h + 44;
-      const top = Math.max(-topExtra + 18, Math.min((VIEW_H - topExtra) / 2 - blockH / 2 - 4, GROUND * T - blockH - 6));
+      const bw = BERT.naturalWidth || 53, bh = BERT.naturalHeight || 75;
+      const visH = VIEW_H + topExtra;
+      const TEXT_H = 44, MARGIN = 12;
+      const raw = Math.min((visH - TEXT_H - 2 * MARGIN) / bh, (viewW * 0.8) / bw);
+      const zoom = Math.max(1, Math.floor(raw * S)) / S;
+      const w = Math.round(bw * zoom), h = Math.round(bh * zoom);
+      const top = -topExtra + Math.max(MARGIN, (visH - (h + TEXT_H)) / 2);
       return { w, h, top, cy: top + h / 2 };
     }
 
@@ -684,6 +690,14 @@
           { t: 'R: von vorn' },
         ], mid);
       } else if (state === 'win') {
+        // Sobald Bert kommt, tritt die Spielwelt zurück: Porträt und Text stehen frei.
+        const veil = winT - BERT_AT;
+        if (veil > 0 && BERT.complete && BERT.naturalWidth) {
+          ctx.globalAlpha = 0.72 * Math.min(1, veil / 0.5);
+          ctx.fillStyle = P.bg;
+          ctx.fillRect(0, -topExtra, viewW, VIEW_H + topExtra);
+          ctx.globalAlpha = 1;
+        }
         for (const r of rockets) {
           if (r.spark) text(r.ch, r.x, r.y, { size: 7, color: r.color, align: 'center', bold: true, alpha: Math.max(0, 1 - r.t / r.life) });
           else text('·', r.x, r.y, { size: 9, color: r.color, align: 'center', bold: true });
