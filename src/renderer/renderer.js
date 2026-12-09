@@ -48,7 +48,8 @@ bf.pty.onExit(({ id }) => {
   const once = tab.term.onKey(() => { once.dispose(); startShell(tab, tab.project); });
 });
 
-function createTab(project) {
+// restore: { id, cwd, transcript } eines früheren Gesprächs, das in diesem Tab weiterlaufen soll.
+function createTab(project, restore) {
   const key = `t${++tabCounter}`;
   const host = document.createElement('div');
   host.className = 'term-host';
@@ -85,9 +86,62 @@ function createTab(project) {
   tab.btn = btn;
 
   activateTab(tab);
-  if (project) openProjectIn(tab, project);
+  if (restore) resumeIn(tab, project, restore);
+  else if (project) openProjectIn(tab, project);
   else startShell(tab);
   return tab;
+}
+
+// ---------- Tabs und Gespräche über einen Neustart retten ----------
+// Gemerkt wird je Tab: Projektordner und das letzte Gespräch, in dem schon etwas steht
+// (Sitzungs-ID, Ordner, Verlaufsdatei). Beim Start öffnet Bertfinity die Tabs wieder und
+// setzt die Gespräche mit `claude --resume` fort. Den Verlauf selbst speichert Claude ohnehin.
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+let restoring = true; // bis die gemerkten Tabs wieder offen sind, nichts überschreiben
+
+function saveTabs() {
+  if (restoring) return;
+  const list = [...tabs.values()].filter((t) => !t.game).map((t) => ({
+    project: t.project || null,
+    resume: t.resume || null,
+    active: t === active || undefined,
+  })).filter((t) => t.project || t.resume);
+  try { localStorage.setItem('bf.tabs', JSON.stringify(list)); } catch { /* egal */ }
+}
+
+async function restoreTabs() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem('bf.tabs') || '[]'); } catch { /* kaputt: neu anfangen */ }
+  if (!Array.isArray(list)) list = [];
+  let activeTab = null;
+  for (const t of list.slice(0, 12)) {
+    const project = typeof t?.project === 'string' && await bf.fs.isDir(t.project) ? t.project : null;
+    let resume = null;
+    const r = t?.resume;
+    if (r && UUID.test(r.id || '') && typeof r.transcript === 'string'
+        && (await bf.fs.existing([r.transcript])).length) resume = r;
+    if (!project && !resume) continue;
+    const tab = createTab(project, resume);
+    if (t.active) activeTab = tab;
+  }
+  if (!tabs.size) createTab();
+  if (activeTab) activateTab(activeTab);
+  restoring = false;
+  saveTabs();
+}
+
+// Früheres Gespräch im Tab fortsetzen (wie openProjectIn, nur mit --resume).
+async function resumeIn(tab, project, r) {
+  tab.project = project || null;
+  tab.resume = r;
+  if (project) {
+    addRecent(project);
+    try { tab.kunde = (await bf.kunden.forProject(project)) ?? null; } catch { tab.kunde = null; }
+  }
+  if (tab === active) { currentProject = tab.project; renderKunde(); renderProjectPanel(); loadSkills(); }
+  renderTabs();
+  const cwd = r.cwd && await bf.fs.isDir(r.cwd) ? r.cwd : project;
+  await startShell(tab, cwd, `${await bf.claudeCmd()} --resume ${r.id}`);
 }
 
 function tabLabel(tab) {
@@ -106,6 +160,7 @@ function renderTabs() {
     tab.btn.classList.toggle('waiting', tab.claudeState === 'waiting');
   }
   $('#tabs').classList.toggle('single', tabs.size === 1);
+  saveTabs();
 }
 
 function activateTab(tab) {
@@ -389,6 +444,11 @@ bf.onHook((ev) => {
     tab.prompted = ev.source === 'resume';
   }
   if (ev.event === 'UserPromptSubmit') tab.prompted = true;
+  // Gespräch zum Wiederherstellen merken, sobald darin etwas steht (ein leeres ersetzt kein altes).
+  if (tab.prompted && ev.event !== 'SessionEnd' && UUID.test(ev.session_id || '') && ev.transcript
+      && !ev.agent_id && tab.resume?.id !== ev.session_id) {
+    tab.resume = { id: ev.session_id, cwd: ev.cwd || tab.project || null, transcript: ev.transcript };
+  }
   if (ev.transcript && ev.transcript !== tab.transcript) { tab.transcript = ev.transcript; tab.chat = null; }
   // Rückfragen und Plan-Freigaben stehen nur im Terminal: so lange das Ausgabefeld zurückstellen.
   if (ev.event === 'PreToolUse' && /^(AskUserQuestion|ExitPlanMode)$/.test(ev.tool_name)) tab.asking = true;
@@ -528,6 +588,7 @@ function renderPopover(chip) {
 // ---------- Projekt / Drop-Zone ----------
 async function openProjectIn(tab, dir) {
   tab.project = dir;
+  addRecent(dir);
   // Kunde, der diesem Projektordner zugeordnet ist ('' = bewusst keiner, null = nichts gemerkt).
   try { tab.kunde = (await bf.kunden.forProject(dir)) ?? null; } catch { tab.kunde = null; }
   if (tab === active) renderKunde();
@@ -561,6 +622,7 @@ function renderProjectPanel() {
 $('#projectClose').onclick = () => {
   const tab = active;
   tab.project = null;
+  tab.resume = null; // Projekt bewusst geschlossen: das Gespräch nicht wiederherstellen
   tab.kunde = null;
   renderKunde();
   currentProject = null;
@@ -568,6 +630,51 @@ $('#projectClose').onclick = () => {
   renderTabs();
   loadSkills();
   startShell(tab);
+};
+
+// ---------- Letzte Projekte (Schnellauswahl unter der Drop-Zone) ----------
+const RECENT_MAX = 12;
+const RECENT_CLEAR = '__leeren';
+const recentSel = $('#recentSel');
+
+function recentList() {
+  try {
+    const l = JSON.parse(localStorage.getItem('bf.recent') || '[]');
+    return Array.isArray(l) ? l.filter((p) => typeof p === 'string') : [];
+  } catch { return []; }
+}
+function setRecent(list) {
+  try { localStorage.setItem('bf.recent', JSON.stringify(list.slice(0, RECENT_MAX))); } catch { /* egal */ }
+  renderRecent();
+}
+function addRecent(dir) { setRecent([dir, ...recentList().filter((p) => p !== dir)]); }
+
+function renderRecent() {
+  const list = recentList();
+  $('#recentPick').hidden = !list.length;
+  const opt = (value, text, title) => { const o = document.createElement('option'); o.value = value; o.textContent = text; if (title) o.title = title; return o; };
+  const name = (p) => p.split('/').pop() || p;
+  // Gleiche Ordnernamen bekommen den übergeordneten Ordner dazu.
+  const twice = new Set(list.map(name).filter((n, i, a) => a.indexOf(n) !== i));
+  recentSel.replaceChildren(
+    opt('', 'Letzte Projekte …'),
+    ...list.map((p) => opt(p, twice.has(name(p)) ? `${name(p)} – ${p.split('/').slice(-2, -1)[0] || '/'}` : name(p), p)),
+    opt(RECENT_CLEAR, 'Liste leeren'),
+  );
+  recentSel.value = '';
+}
+
+recentSel.onchange = async () => {
+  const p = recentSel.value;
+  recentSel.value = '';
+  if (!p) return;
+  if (p === RECENT_CLEAR) { setRecent([]); return; }
+  if (!await bf.fs.isDir(p)) {
+    setRecent(recentList().filter((x) => x !== p));
+    noticeBox(`Den Ordner „${p.split('/').pop()}“ gibt es nicht mehr. Er wurde aus der Liste genommen.`);
+    return;
+  }
+  openProject(p);
 };
 
 // ---------- Kunde je Tab ----------
@@ -906,7 +1013,8 @@ $('#desktopBtn').onclick = () => {
 // ---------- Start ----------
 // Erst wenn auch composer.js geladen ist.
 document.addEventListener('DOMContentLoaded', () => {
-  createTab();
+  renderRecent();
+  restoreTabs().catch(() => { restoring = false; if (!tabs.size) createTab(); });
   loadAgents();
   loadKunden();
 });

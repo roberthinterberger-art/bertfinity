@@ -12,6 +12,7 @@ im Terminal installiert und angemeldet.
    (Unter macOS 13 und 14 geht auch: Rechtsklick auf die App > Öffnen.)
 
 3. Einen Projektordner links in Bertfinity ziehen. Claude startet dort.
+   Darunter merkt sich „Zuletzt“ die letzten Projekte zum schnellen Öffnen.
 
 Gut zu wissen:
 
@@ -34,6 +35,9 @@ Gut zu wissen:
   siehst du wieder das Terminal. Schickst du etwas, während Claude noch
   arbeitet, steht es als blasse Nachricht mit „Wartet“ unten, bis
   Claude es liest.
+- Neustart: Beendest du Bertfinity, öffnet es beim nächsten Start alle
+  Tabs wieder, und Claude setzt die Gespräche dort fort, wo du aufgehört
+  hast. Schließt du einen Tab oder ein Projekt selbst, bleibt es zu.
 - „Memory speichern“ (unten links): Claude hält den Stand des Gesprächs
   fest, damit du später mit „weiter“ anknüpfen kannst. Der Projektordner
   bekommt dabei im Finder das orange Etikett. Den Projektstand schreibt

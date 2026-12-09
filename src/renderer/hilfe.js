@@ -32,8 +32,9 @@
     council: { x: 366, y: 8, w: 94, h: 18 },
     help: { x: 461, y: 9, w: 17, h: 16 },
     drop: { x: 4, y: 38, w: 80, h: 38 },
-    kunde: { x: 4, y: 78, w: 80, h: 14 },
-    tree: { x: 4, y: 93, w: 80, h: 70 },
+    recent: { x: 4, y: 76, w: 80, h: 13 },
+    kunde: { x: 4, y: 89, w: 80, h: 13 },
+    tree: { x: 4, y: 102, w: 80, h: 62 },
     memory: { x: 4, y: 225, w: 80, h: 43 },
     tabs: { x: 88, y: 34, w: 206, h: 16 },
     toggles: { x: 296, y: 35, w: 82, h: 14 },
@@ -79,16 +80,19 @@
 
   const T = [
     {
-      id: 'projekt', g: 'start', t: 'Projekt öffnen und Tabs', map: ['drop', 'tabs'],
+      id: 'projekt', g: 'start', t: 'Projekt öffnen und Tabs', map: ['drop', 'recent', 'tabs'],
       s: 'Ein Projekt ist ein Ordner auf deinem Mac. Claude arbeitet immer in genau einem Ordner.',
       steps: [
         'Zieh einen Ordner links auf „Projekt hierher ziehen“ oder klick darauf und wähl ihn aus.',
         'Claude startet sofort in diesem Ordner. Darunter siehst du seine Dateien.',
         'Für ein weiteres Projekt öffnest du mit + oder ⌘T einen neuen Tab. ⌘1 bis ⌘9 springen zu einem Tab, ⌘W schließt ihn.',
+        'Unter „Zuletzt“ findest du die Projekte, die du zuletzt geöffnet hast. Ein Klick öffnet eins davon.',
+        'Beendest du Bertfinity, kommen beim nächsten Start alle Tabs zurück, und Claude setzt die Gespräche fort, wo du aufgehört hast.',
       ],
-      k: 'ordner öffnen ziehen drop tab tabs neuer projekt starten',
+      k: 'ordner öffnen ziehen drop tab tabs neuer projekt starten zuletzt letzte projekte verlauf gespräch wiederherstellen neustart',
       show: [
         { sel: '#dropzone', title: 'Projekt hierher ziehen', text: 'Ordner hierher ziehen oder klicken und auswählen.' },
+        { sel: '#recentPick', title: 'Zuletzt', text: 'Die zuletzt geöffneten Projekte. Eins wählen, und Claude startet dort. Erscheint, sobald du ein Projekt geöffnet hast.' },
         { sel: '#tabs', title: 'Tabs', text: 'Jeder Tab ist ein eigenes Terminal mit eigenem Projekt. Das Lämpchen leuchtet, solange Claude dort arbeitet.' },
       ],
       focus: { x: 0, y: 30, w: 210, h: 118 },
@@ -96,8 +100,8 @@
         ring(R.drop, 'glow'),
         box(30, 48, 26, 18, 'folder', 'move', null, [120, 70]),
         fig('claude', 'work', 48, 36, 20, 'move', [120, 70]),
-        box(8, 95, 60, 5, 'txt b', 'in3', 'Sommerkampagne'),
-        line(12, 105, 44, 'grow2'), line(12, 113, 56, 'grow2'), line(12, 121, 38, 'grow2'),
+        box(8, 104, 60, 5, 'txt b', 'in3', 'Sommerkampagne'),
+        line(12, 114, 44, 'grow2'), line(12, 122, 56, 'grow2'), line(12, 130, 38, 'grow2'),
         box(92, 37, 48, 11, 'tabname', 'in3', 'Sommerkampagne'),
       ],
     },
@@ -592,10 +596,11 @@
     add('m-circ m-help', 464, 11, 12, 12, '?');
     add('m-left', 0, 34, 88, 236);
     add('m-drop', 6, 40, 76, 34, 'Projekt hierher ziehen');
-    add('m-kunde', 6, 80, 76, 10).innerHTML = '<span>Kunde</span><i>Automatisch</i>';
-    add('m-ln w', 8, 97, 36, 3);
-    add('m-ico', 64, 96, 6, 5); add('m-ico cloud', 73, 96, 6, 5);
-    for (let i = 0; i < 6; i++) add('m-ln', 12, 105 + i * 8, [46, 38, 54, 30, 42, 36][i], 2.5);
+    add('m-kunde', 6, 78, 76, 10).innerHTML = '<span>Zuletzt</span><i>Letzte Projekte …</i>';
+    add('m-kunde', 6, 91, 76, 10).innerHTML = '<span>Kunde</span><i>Automatisch</i>';
+    add('m-ln w', 8, 106, 36, 3);
+    add('m-ico', 64, 105, 6, 5); add('m-ico cloud', 73, 105, 6, 5);
+    for (let i = 0; i < 6; i++) add('m-ln', 12, 114 + i * 8, [46, 38, 54, 30, 42, 36][i], 2.5);
     add('m-btn big', 6, 228, 76, 16, 'Memory speichern');
     add('m-btn', 6, 247, 76, 9, 'Browser öffnen');
     add('m-btn', 6, 258, 76, 9, 'Claude Desktop');
@@ -863,7 +868,7 @@
     const cap = h('p', 'hilfe-cap', 'Fahr mit der Maus über die Karte und klick auf eine Stelle.');
     const spots = [
       ['agents', 'agenten'], ['manage', 'verwalten'], ['wissen', 'wissen'], ['order', 'auftrag'], ['council', 'rat'],
-      ['help', 'tipps'], ['drop', 'projekt'], ['kunde', 'kunden'], ['tree', 'dateien'], ['memory', 'memory'],
+      ['help', 'tipps'], ['drop', 'projekt'], ['recent', 'projekt'], ['kunde', 'kunden'], ['tree', 'dateien'], ['memory', 'memory'],
       ['tabs', 'projekt'], ['toggles', 'eingabe'], ['term', 'claude'], ['composer', 'eingabe'], ['usage', 'limit'], ['skills', 'skills'],
     ];
     for (const [r, id] of spots) {

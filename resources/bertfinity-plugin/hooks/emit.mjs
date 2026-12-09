@@ -26,6 +26,7 @@ process.stdin.on('end', () => {
     notification_type: ev.notification_type,
     subagent_type: ev.tool_input?.subagent_type,
     transcript: ev.agent_id ? undefined : ev.transcript_path,
+    cwd: ev.agent_id ? undefined : ev.cwd, // damit Bertfinity das Gespräch nach einem Neustart im richtigen Ordner fortsetzt
   };
   const c = net.createConnection(sock, () => c.end(JSON.stringify(msg) + '\n'));
   c.on('error', () => process.exit(0));

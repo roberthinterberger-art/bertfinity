@@ -576,6 +576,7 @@ button.agent:hover { border-color: #3a3c42; }
 }
 .kunde-pick select:hover { border-color: #3a3c42; color: var(--text); }
 .kunde-pick select:focus-visible { border-color: var(--accent); }
+.kunde-pick .kunde-label { min-width: 44px; } /* „Zuletzt“ und „Kunde“ untereinander bündig */
 .kunde-pick.set select { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 
 /* ---------- Kunden im Agentur-Wissen ---------- */
