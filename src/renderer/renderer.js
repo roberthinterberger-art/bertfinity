@@ -546,6 +546,7 @@ bf.onHook((ev) => {
   tab.lastHook = Date.now();
   if (ev.session_id && ev.event !== 'SessionEnd' && ev.session_id !== tab.sessionId) {
     tab.sessionId = ev.session_id;
+    tab.ctxSnooze = 0; // neues Gespräch: „Später“ gilt nicht mehr
     tab.prompted = ev.source === 'resume';
     refreshHistory(tab); // das bisherige Gespräch zählt jetzt zu den früheren
   }
@@ -564,6 +565,7 @@ bf.onHook((ev) => {
     case 'SessionStart':
       tab.claudeRunning = true; // Claude ist bereit, arbeitet aber noch nicht
       tab.claudeState = 'off';
+      setTimeout(() => measureCtx(tab), 500); // z. B. fortgesetztes langes Gespräch
       break;
     case 'UserPromptSubmit':
       tab.claudeRunning = true;
@@ -583,6 +585,7 @@ bf.onHook((ev) => {
     case 'Stop':
     case 'StopFailure':
       tab.claudeState = 'off';
+      setTimeout(() => measureCtx(tab), 500); // Claude schreibt die Antwort gerade noch in den Verlauf
       break;
     case 'SessionEnd':
       tab.claudeRunning = false;
@@ -1154,13 +1157,12 @@ $('#ctxLater').onclick = () => {
   active.ctxSnooze = (active.ctx || 0) + CTX_SNOOZE;
   renderCtxHint();
 };
-setInterval(async () => {
-  for (const tab of tabs.values()) {
-    if (!tab.transcript || !tab.claudeRunning || tab.game) continue;
-    try { tab.ctx = await bf.context(tab.transcript); } catch { /* egal */ }
-  }
-  renderCtxHint();
-}, 10000);
+// Nur messen, wenn Claude eine Antwort fertig hat (Stop) oder ein Gespräch beginnt.
+async function measureCtx(tab) {
+  if (!tab.transcript || tab.game) return;
+  try { tab.ctx = await bf.context(tab.transcript); } catch { /* egal */ }
+  if (tab === active) renderCtxHint();
+}
 
 $('#desktopBtn').onclick = () => {
   if (!active) return;
