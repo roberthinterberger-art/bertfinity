@@ -26,6 +26,13 @@ Gut zu wissen:
   dabei in den Papierkorb. Von Hand: Menü „Bertfinity“ > „Nach Updates
   suchen …“. Dort lässt sich das automatische Suchen auch abschalten.
 
+- Rückfragen von Claude: Menü „Bertfinity“ > „Rückfragen von Claude“.
+  „Automatisch entscheiden“ ist wie bisher. „Bei heiklen Befehlen
+  fragen“: Vor Löschen, Hochladen, Veröffentlichen, sudo und E-Mail-
+  Versand fragt Claude dich, du erlaubst mit einem Klick. „Bei jedem
+  Befehl fragen“: Dateien ändert Claude frei, jeden Befehl erlaubst du.
+  Gilt, sobald Claude im Tab neu startet.
+
 - Eingabefeld: Du schreibst unten in ein Feld. Mit dem Schalter
   „Eingabefeld“ oben rechts wechselst du zum reinen Terminal.
   Einen blassen Vorschlag im Feld übernimmst du mit Pfeil rechts oder Tab.

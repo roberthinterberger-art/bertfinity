@@ -546,6 +546,23 @@
       ],
     },
     {
+      id: 'rueckfragen', g: 'mehr', t: 'Rückfragen von Claude', map: [],
+      s: 'Du bestimmst, wie viel Claude allein entscheidet und wann es dich vorher fragt.',
+      steps: [
+        'Menü „Bertfinity“ > „Rückfragen von Claude“.',
+        '„Automatisch entscheiden“: wie bisher. Claude arbeitet so, wie es eingestellt ist, und sperrt Riskantes selbst.',
+        '„Bei heiklen Befehlen fragen“: Vor dem Löschen, Hochladen, Veröffentlichen (git push, Releases), sudo und dem Senden von E-Mails fragt Claude dich. Du erlaubst es mit einem Klick.',
+        '„Bei jedem Befehl fragen“: Dateien ändert Claude ohne Frage, jeden anderen Befehl musst du erlauben.',
+        'Die Wahl gilt, sobald Claude im Tab neu startet. Geplante Aufgaben sind nicht betroffen.',
+      ],
+      k: 'rückfrage fragen erlauben auto modus automatisch sperre gesperrt blockiert berechtigung erlaubnis heikel löschen',
+      show: [],
+      focus: { x: 150, y: 60, w: 180, h: 150 },
+      scene: () => [
+        box(150, 70, 120, 60, 'card', 'in1', 'Darf ich?\nrm alt.txt\n✓ Ja   ✗ Nein'),
+      ],
+    },
+    {
       id: 'tipps', g: 'mehr', t: 'Tastenkürzel und Tipps', map: ['help'],
       s: 'Die wichtigsten Abkürzungen auf einen Blick.',
       steps: [],
@@ -846,7 +863,7 @@
       const show = h('button', 'hilfe-show', 'Zeig’s mir in der App');
       show.onclick = () => { closeHelp(true); startTour(t.show, { back: t.id }); };
       actions.append(show);
-    } else if (t.id === 'updates') {
+    } else if (t.id === 'updates' || t.id === 'rueckfragen') {
       actions.append(h('span', 'hilfe-note', 'Das steht im Menü „Bertfinity“ ganz oben links.'));
     }
     const i = T.indexOf(t);

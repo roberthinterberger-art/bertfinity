@@ -25,6 +25,8 @@ let win;
 const team = require('./agents')({ ipcMain, dialog, shell, getWin: () => win, dataDir: DATA_DIR });
 // Agentur-Wissen (Handbuch, Notizen je Agent, Auftragsmappen, Kunden) im Datenordner.
 const wissen = require('./wissen')({ ipcMain, shell, dialog, getWin: () => win, dataDir: DATA_DIR, team });
+// Rückfragen von Claude (Menü „Bertfinity“): Einstellungsdatei für `claude` in den Tabs.
+const rueckfragen = require('./rueckfragen')({ dataDir: DATA_DIR, pluginDir: PLUGIN_DIR });
 // Eigene Agenten geändert (auch von Kollegen im geteilten Ordner): Leiste neu laden.
 team.onChange(() => { try { win?.webContents.send('agents:changed'); } catch { /* Fenster zu */ } });
 
@@ -166,9 +168,10 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd, tab }) => {
       BERTFINITY_PLUGIN: PLUGIN_DIR,
       BERTFINITY_TEAM: team.teamDir,
       BERTFINITY_AGENTUR: wissen.dir,
+      BERTFINITY_SETTINGS: rueckfragen.settingsPath(),
       ...(isZsh ? { ZDOTDIR: path.join(RES_DIR, 'zsh'), BERTFINITY_USER_ZDOTDIR: process.env.ZDOTDIR || '' } : {}),
       // bash: `claude` lädt in Bertfinity automatisch beide Plugins.
-      'BASH_FUNC_claude%%': '() {  command claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" --settings "$BERTFINITY_PLUGIN/statusline-settings.json" "$@"; }',
+      'BASH_FUNC_claude%%': '() {  command claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" --settings "${BERTFINITY_SETTINGS:-$BERTFINITY_PLUGIN/statusline-settings.json}" "$@"; }',
     },
   });
   proc.onData((data) => send('pty:data', { id, data }));
@@ -218,7 +221,7 @@ function startHookServer() {
 
 const isBash = /bash$/.test(process.env.SHELL || '');
 const isZsh = /zsh$/.test(process.env.SHELL || '/bin/zsh');
-ipcMain.handle('app:claudeCmd', () => (isBash || isZsh ? 'claude' : `claude --plugin-dir ${shq(PLUGIN_DIR)} --plugin-dir ${shq(team.teamDir)} --settings ${shq(path.join(PLUGIN_DIR, 'statusline-settings.json'))}`));
+ipcMain.handle('app:claudeCmd', () => (isBash || isZsh ? 'claude' : `claude --plugin-dir ${shq(PLUGIN_DIR)} --plugin-dir ${shq(team.teamDir)} --settings ${shq(rueckfragen.settingsPath())}`));
 
 ipcMain.handle('fs:isDir', (_e, p) => {
   try { return fs.statSync(p).isDirectory(); } catch { return false; }
@@ -404,6 +407,17 @@ function buildMenu() {
         { label: 'Über Bertfinity', click: cmd('about') },
         { label: 'Nach Updates suchen …', click: () => updater.checkNow(), enabled: app.isPackaged },
         { label: 'Automatisch nach Updates suchen', type: 'checkbox', checked: updater.enabled(), enabled: app.isPackaged, click: (item) => updater.setEnabled(item.checked) },
+        { type: 'separator' },
+        {
+          label: 'Rückfragen von Claude',
+          submenu: [
+            { label: 'Automatisch entscheiden (wie Claude eingestellt ist)', type: 'radio', checked: rueckfragen.modus() === 'auto', click: () => rueckfragen.setModus('auto') },
+            { label: 'Bei heiklen Befehlen fragen', type: 'radio', checked: rueckfragen.modus() === 'heikel', click: () => rueckfragen.setModus('heikel') },
+            { label: 'Bei jedem Befehl fragen (Dateien ändern ohne Frage)', type: 'radio', checked: rueckfragen.modus() === 'befehle', click: () => rueckfragen.setModus('befehle') },
+            { type: 'separator' },
+            { label: 'Gilt ab dem nächsten Start von Claude im Tab', enabled: false },
+          ],
+        },
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },

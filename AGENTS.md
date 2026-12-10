@@ -33,6 +33,7 @@ src/
     tasks.js      geplante Aufgaben: speichern, launchd-Zeitpläne, Postfach
     transcript.js Claudes Gesprächsverlauf (JSONL) für das Ausgabefeld lesen
     fintag.js     oranges Finder-Etikett setzen
+    rueckfragen.js Menü „Rückfragen von Claude“: schreibt <Datenordner>/claude-einstellungen.json (Statuszeile + je nach Wahl permissions.ask für heikle Befehle bzw. defaultMode acceptEdits); `claude` in den Tabs bekommt sie per --settings über BERTFINITY_SETTINGS
     updater.js    Updates von GitHub-Releases prüfen, laden, Signatur prüfen, App austauschen
   preload/
     preload.js    sichere Brücke Oberfläche ↔ Hauptprozess (contextBridge)
