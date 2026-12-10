@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('bf', {
   },
   onHook: (cb) => ipcRenderer.on('hook:event', (_e, m) => cb(m)),
   transcript: (file, offset) => ipcRenderer.invoke('transcript:read', { file, offset }),
+  history: (cwd) => ipcRenderer.invoke('transcript:history', cwd),
   claudeCmd: () => ipcRenderer.invoke('app:claudeCmd'),
   tasks: {
     list: () => ipcRenderer.invoke('tasks:list'),

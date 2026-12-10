@@ -130,4 +130,82 @@ function read(p, offset = 0) {
   }
 }
 
-module.exports = { read };
+// ---------- Frühere Gespräche eines Projektordners ----------
+// Claude legt sie unter ~/.claude/projects/<Ordnerpfad, Sonderzeichen als „-“>/<id>.jsonl ab.
+// Sehr lange Pfade kürzt Claude und hängt etwas an: dann zählt der Anfang des Namens.
+const SID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function projectDirs(cwd) {
+  const name = String(cwd).replace(/[^a-zA-Z0-9]/g, '-');
+  const out = [];
+  for (const root of roots()) {
+    const exact = path.join(root, name);
+    if (fs.existsSync(exact)) { out.push(exact); continue; }
+    if (name.length <= 200) continue;
+    try {
+      for (const d of fs.readdirSync(root)) if (d.startsWith(name.slice(0, 200))) out.push(path.join(root, d));
+    } catch { /* kein Ordner */ }
+  }
+  return out;
+}
+
+// Anfang und Ende einer (womöglich großen) Verlaufsdatei lesen.
+function readEnds(file, size) {
+  const HEAD = 1024 * 1024, TAIL = 512 * 1024;
+  const fd = fs.openSync(file, 'r');
+  try {
+    const take = (pos, len) => { const b = Buffer.alloc(len); const n = fs.readSync(fd, b, 0, len, pos); return b.toString('utf8', 0, n); };
+    if (size <= HEAD + TAIL) return { head: take(0, size), tail: '' };
+    return { head: take(0, HEAD), tail: take(size - TAIL, TAIL) };
+  } finally { fs.closeSync(fd); }
+}
+
+function lastTitle(text) {
+  let custom = null, ai = null;
+  for (const line of text.split('\n')) {
+    if (line.includes('"custom-title"')) { try { const d = JSON.parse(line); if (d.customTitle) custom = d.customTitle; } catch { /* halbe Zeile */ } }
+    else if (line.includes('"ai-title"')) { try { const d = JSON.parse(line); if (d.aiTitle) ai = d.aiTitle; } catch { /* halbe Zeile */ } }
+  }
+  return custom || ai;
+}
+
+function summarize(file, stat) {
+  const { head, tail } = readEnds(file, stat.size);
+  let first = null, cwd = null;
+  for (const line of head.split('\n')) {
+    if (!line.startsWith('{')) continue;
+    let d;
+    try { d = JSON.parse(line); } catch { continue; }
+    if (!cwd && typeof d.cwd === 'string') cwd = d.cwd;
+    if (!first && d.type === 'user' && !d.isMeta && !d.isSidechain) first = userText(d.message?.content);
+    if (first && cwd) break;
+  }
+  if (!first) return null; // noch nichts geschrieben: kein Gespräch zum Fortsetzen
+  const title = lastTitle(tail) || lastTitle(head) || first;
+  return { title: short(title, 90), first: short(first, 140), cwd };
+}
+
+function history(cwd, limit = 12) {
+  if (typeof cwd !== 'string' || !path.isAbsolute(cwd)) return [];
+  const files = [];
+  for (const dir of projectDirs(cwd)) {
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch { continue; }
+    for (const n of names) {
+      if (!n.endsWith('.jsonl') || !SID.test(n.slice(0, -6))) continue;
+      const file = path.join(dir, n);
+      try { const st = fs.statSync(file); if (st.isFile()) files.push({ file, id: n.slice(0, -6), st }); } catch { /* weg */ }
+    }
+  }
+  files.sort((a, b) => b.st.mtimeMs - a.st.mtimeMs);
+  const out = [];
+  for (const f of files) {
+    if (out.length >= limit) break;
+    let s = null;
+    try { s = summarize(f.file, f.st); } catch { /* unlesbar: auslassen */ }
+    if (s) out.push({ id: f.id, transcript: f.file, cwd: s.cwd || cwd, title: s.title, first: s.first, time: f.st.mtimeMs });
+  }
+  return out;
+}
+
+module.exports = { read, history };

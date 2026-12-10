@@ -88,12 +88,14 @@
         'Für ein weiteres Projekt öffnest du mit + oder ⌘T einen neuen Tab. ⌘1 bis ⌘9 springen zu einem Tab, ⌘W schließt ihn.',
         'Unter „Zuletzt“ findest du die Projekte, die du zuletzt geöffnet hast. Ein Klick öffnet eins davon.',
         'Beendest du Bertfinity, kommen beim nächsten Start alle Tabs zurück, und Claude setzt die Gespräche fort, wo du aufgehört hast.',
+        'Frühere Gespräche holst du über die kleine Sprechblase mit dem Kreispfeil im Tab zurück. Ein Klick zeigt die letzten Gespräche dieses Projekts, ein Klick auf eins setzt es fort.',
       ],
-      k: 'ordner öffnen ziehen drop tab tabs neuer projekt starten zuletzt letzte projekte verlauf gespräch wiederherstellen neustart',
+      k: 'ordner öffnen ziehen drop tab tabs neuer projekt starten zuletzt letzte projekte verlauf gespräch gespräche frühere alte wiederherstellen fortsetzen resume sprechblase neustart',
       show: [
         { sel: '#dropzone', title: 'Projekt hierher ziehen', text: 'Ordner hierher ziehen oder klicken und auswählen.' },
         { sel: '#recentPick', title: 'Zuletzt', text: 'Die zuletzt geöffneten Projekte. Eins wählen, und Claude startet dort. Erscheint, sobald du ein Projekt geöffnet hast.' },
         { sel: '#tabs', title: 'Tabs', text: 'Jeder Tab ist ein eigenes Terminal mit eigenem Projekt. Das Lämpchen leuchtet, solange Claude dort arbeitet.' },
+        { sel: '.tab.on .tab-hist:not([hidden])', title: 'Frühere Gespräche', text: 'Zeigt die letzten Gespräche dieses Projekts. Ein Klick auf eins setzt es fort.', missing: 'Die Sprechblase erscheint im Tab, sobald es in diesem Projekt frühere Gespräche gibt.' },
       ],
       focus: { x: 0, y: 30, w: 210, h: 118 },
       scene: () => [

@@ -79,9 +79,10 @@ function createTab(project, restore) {
 
   const btn = document.createElement('div');
   btn.className = 'tab';
-  btn.innerHTML = '<span class="light"></span><span class="tab-name"></span><button class="tab-close" title="Tab schließen (⌘W)">✕</button>';
+  btn.innerHTML = `<span class="light"></span><span class="tab-name"></span><button class="tab-hist" title="Frühere Gespräche" hidden>${HIST_ICON}</button><button class="tab-close" title="Tab schließen (⌘W)">✕</button>`;
   btn.onclick = () => activateTab(tab);
   btn.querySelector('.tab-close').onclick = (e) => { e.stopPropagation(); closeTab(tab); };
+  btn.querySelector('.tab-hist').onclick = (e) => { e.stopPropagation(); toggleHistory(tab); };
   $('#tabs').insertBefore(btn, $('#newTab'));
   tab.btn = btn;
 
@@ -90,6 +91,92 @@ function createTab(project, restore) {
   else if (project) openProjectIn(tab, project);
   else startShell(tab);
   return tab;
+}
+
+// ---------- Frühere Gespräche (Sprechblase mit Kreispfeil im Tab) ----------
+// Zeigt die letzten Gespräche des Projektordners (Claude speichert sie ohnehin) und setzt
+// eines mit `claude --resume` fort: im selben Tab, wenn dort gerade nichts läuft, sonst in
+// einem neuen. Das Zeichen erscheint nur, wenn es frühere Gespräche gibt.
+const HIST_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path d="M3.2 2.5h9.6a1.7 1.7 0 0 1 1.7 1.7v5.6a1.7 1.7 0 0 1-1.7 1.7H7.4L4.4 14v-2.5H3.2a1.7 1.7 0 0 1-1.7-1.7V4.2a1.7 1.7 0 0 1 1.7-1.7z"/>'
+  + '<path d="M10.3 6.9a2.3 2.3 0 1 1-.9-1.8"/><path d="M9.6 3.9l-.2 1.3 1.3.2"/></svg>';
+
+const histPop = document.createElement('div');
+histPop.className = 'popover hist-pop';
+histPop.hidden = true;
+document.body.append(histPop);
+histPop.addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => closeHistory());
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && histTab) closeHistory(); });
+let histTab = null;
+
+async function refreshHistory(tab) {
+  const dir = tab.project;
+  let n = 0;
+  if (dir) {
+    try { n = (await bf.history(dir)).filter((h) => h.id !== tab.sessionId).length; } catch { n = 0; }
+  }
+  if (tab.closed || tab.project !== dir) return;
+  if (n !== tab.histCount) { tab.histCount = n; renderTabs(); }
+}
+
+function closeHistory() { histTab = null; histPop.hidden = true; }
+
+function histWhen(ms) {
+  const d = new Date(ms);
+  const time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(new Date()) - day(d)) / 86_400_000);
+  if (diff === 0) return `Heute ${time}`;
+  if (diff === 1) return `Gestern ${time}`;
+  return `${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })} ${time}`;
+}
+
+async function toggleHistory(tab) {
+  if (histTab === tab) { closeHistory(); return; }
+  if (tab !== active) activateTab(tab);
+  histTab = tab;
+  const r = tab.btn.querySelector('.tab-hist').getBoundingClientRect();
+  histPop.style.left = `${Math.max(8, Math.min(r.left - 12, window.innerWidth - 348))}px`;
+  histPop.style.top = `${r.bottom + 6}px`;
+  histPop.innerHTML = '<div class="pop-head">Frühere Gespräche</div><div class="pop-empty">Einen Moment …</div>';
+  histPop.hidden = false;
+  let list = [];
+  try { list = await bf.history(tab.project); } catch { list = []; }
+  if (histTab !== tab) return;
+  histPop.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = 'pop-head';
+  head.textContent = `Frühere Gespräche in „${tabLabel(tab)}“`;
+  histPop.append(head);
+  if (!list.length) {
+    const p = document.createElement('div');
+    p.className = 'pop-empty';
+    p.textContent = 'Hier gibt es noch keine früheren Gespräche.';
+    histPop.append(p);
+    return;
+  }
+  for (const h of list) {
+    const open = [...tabs.values()].find((t) => t.sessionId === h.id && t.claudeRunning);
+    const row = document.createElement('button');
+    row.className = 'pop-mail hist-row' + (open ? ' open' : '');
+    row.title = h.first;
+    row.innerHTML = '<span class="pm-title"></span><span class="pm-date"></span>';
+    row.querySelector('.pm-title').textContent = h.title;
+    row.querySelector('.pm-date').textContent = histWhen(h.time)
+      + (open ? (open === tab ? ' · läuft hier' : ` · offen in „${tabLabel(open)}“`) : '');
+    row.onclick = () => { closeHistory(); resumeFromHistory(tab, h, open); };
+    histPop.append(row);
+  }
+}
+
+function resumeFromHistory(tab, h, open) {
+  if (open) { activateTab(open); return; }
+  const r = { id: h.id, cwd: h.cwd || tab.project, transcript: h.transcript };
+  // Läuft im Tab schon ein Gespräch mit Inhalt (oder arbeitet Claude), nichts davon wegnehmen.
+  const inUse = tab.claudeState !== 'off' || tab.running.size > 0 || (tab.claudeRunning && tab.prompted);
+  if (inUse) createTab(tab.project, r);
+  else resumeIn(tab, tab.project, r);
 }
 
 // ---------- Tabs und Gespräche über einen Neustart retten ----------
@@ -140,6 +227,7 @@ async function resumeIn(tab, project, r) {
   }
   if (tab === active) { currentProject = tab.project; renderKunde(); renderProjectPanel(); loadSkills(); }
   renderTabs();
+  refreshHistory(tab);
   const cwd = r.cwd && await bf.fs.isDir(r.cwd) ? r.cwd : project;
   await startShell(tab, cwd, `${await bf.claudeCmd()} --resume ${r.id}`);
 }
@@ -153,6 +241,7 @@ function renderTabs() {
   renderHandoff();
   for (const tab of tabs.values()) {
     tab.btn.querySelector('.tab-name').textContent = tabLabel(tab);
+    tab.btn.querySelector('.tab-hist').hidden = !(tab.project && tab.histCount > 0 && !tab.game);
     tab.btn.title = tab.project || tabLabel(tab);
     tab.btn.classList.toggle('on', tab === active);
     const busy = tab.claudeState !== 'off' || tab.running.size > 0;
@@ -189,6 +278,7 @@ function closeTab(tab, force) {
     return;
   }
   tab.closed = true;
+  if (histTab === tab) closeHistory();
   if (tab.ptyId) { ptyToTab.delete(tab.ptyId); bf.pty.kill(tab.ptyId); }
   tab.term.dispose();
   tab.host.remove();
@@ -442,6 +532,7 @@ bf.onHook((ev) => {
   if (ev.session_id && ev.event !== 'SessionEnd' && ev.session_id !== tab.sessionId) {
     tab.sessionId = ev.session_id;
     tab.prompted = ev.source === 'resume';
+    refreshHistory(tab); // das bisherige Gespräch zählt jetzt zu den früheren
   }
   if (ev.event === 'UserPromptSubmit') tab.prompted = true;
   // Gespräch zum Wiederherstellen merken, sobald darin etwas steht (ein leeres ersetzt kein altes).
@@ -598,6 +689,7 @@ async function openProjectIn(tab, dir) {
     loadSkills();
   }
   renderTabs();
+  refreshHistory(tab);
   await startShell(tab, dir, await bf.claudeCmd());
 }
 
@@ -623,6 +715,8 @@ $('#projectClose').onclick = () => {
   const tab = active;
   tab.project = null;
   tab.resume = null; // Projekt bewusst geschlossen: das Gespräch nicht wiederherstellen
+  tab.histCount = 0;
+  if (histTab === tab) closeHistory();
   tab.kunde = null;
   renderKunde();
   currentProject = null;

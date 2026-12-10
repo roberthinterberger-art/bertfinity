@@ -295,6 +295,12 @@ button.agent:hover { border-color: #3a3c42; }
 .tab:hover .tab-close, .tab.on .tab-close { opacity: 1; }
 .tab-close:hover { background: var(--panel-2); color: var(--text); }
 .tabs.single .tab-close { visibility: hidden; }
+.tab-hist { display: grid; place-items: center; background: none; border: 0; color: var(--muted); width: 20px; height: 18px; margin-right: -4px; border-radius: 4px; opacity: 0; padding: 0; }
+.tab-hist[hidden] { display: none; }
+.tab:hover .tab-hist, .tab.on .tab-hist, .tab-hist:focus-visible { opacity: 1; }
+.tab-hist:hover { background: var(--panel-2); color: var(--text); }
+.hist-pop .pop-mail { padding-left: 8px; }
+.hist-row.open .pm-title { color: var(--muted); }
 .tab-new { background: none; border: 0; color: var(--muted); font-size: 17px; width: 30px; height: 28px; border-radius: 6px; }
 .tab-new:hover { color: var(--text); background: var(--panel-2); }
 #terminal { flex: 1; min-height: 0; position: relative; }
