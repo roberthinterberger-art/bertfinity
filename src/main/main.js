@@ -396,6 +396,12 @@ ipcMain.handle('app:openRepo', () => shell.openExternal('https://github.com/robe
 ipcMain.handle('app:openSpendenwand', () => shell.openExternal('https://github.com/roberthinterberger-art/bertfinity/discussions/1'));
 ipcMain.handle('app:checkUpdates', () => { if (app.isPackaged) updater.checkNow(); return app.isPackaged; });
 
+function setRueckfragen(m) {
+  if (rueckfragen.setModus(m)) return;
+  buildMenu(); // Häkchen zurück auf die vorige Wahl
+  dialog.showMessageBox(win, { type: 'warning', message: 'Die Einstellung konnte nicht gespeichert werden.', detail: 'Es bleibt bei der vorigen Wahl. Ist der Datenordner von Bertfinity beschreibbar?' });
+}
+
 // Menü: Standard-Bearbeiten (Kopieren/Einfügen im Terminal) plus Tabs.
 function buildMenu() {
   const cmd = (c) => () => send('menu', c);
@@ -411,9 +417,9 @@ function buildMenu() {
         {
           label: 'Rückfragen von Claude',
           submenu: [
-            { label: 'Automatisch entscheiden (wie Claude eingestellt ist)', type: 'radio', checked: rueckfragen.modus() === 'auto', click: () => rueckfragen.setModus('auto') },
-            { label: 'Bei heiklen Befehlen fragen', type: 'radio', checked: rueckfragen.modus() === 'heikel', click: () => rueckfragen.setModus('heikel') },
-            { label: 'Bei jedem Befehl fragen (Dateien ändern ohne Frage)', type: 'radio', checked: rueckfragen.modus() === 'befehle', click: () => rueckfragen.setModus('befehle') },
+            { label: 'Automatisch entscheiden (wie Claude eingestellt ist)', type: 'radio', checked: rueckfragen.modus() === 'auto', click: () => setRueckfragen('auto') },
+            { label: 'Bei heiklen Befehlen fragen', type: 'radio', checked: rueckfragen.modus() === 'heikel', click: () => setRueckfragen('heikel') },
+            { label: 'Bei Befehlen fragen (Dateien ändern und Lesen ohne Frage)', type: 'radio', checked: rueckfragen.modus() === 'befehle', click: () => setRueckfragen('befehle') },
             { type: 'separator' },
             { label: 'Gilt ab dem nächsten Start von Claude im Tab', enabled: false },
           ],

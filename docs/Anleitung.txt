@@ -28,10 +28,11 @@ Gut zu wissen:
 
 - Rückfragen von Claude: Menü „Bertfinity“ > „Rückfragen von Claude“.
   „Automatisch entscheiden“ ist wie bisher. „Bei heiklen Befehlen
-  fragen“: Vor Löschen, Hochladen, Veröffentlichen, sudo und E-Mail-
-  Versand fragt Claude dich, du erlaubst mit einem Klick. „Bei jedem
-  Befehl fragen“: Dateien ändert Claude frei, jeden Befehl erlaubst du.
-  Gilt, sobald Claude im Tab neu startet.
+  fragen“: Bei den üblichen Befehlen zum Löschen, Hochladen und
+  Veröffentlichen, bei sudo und E-Mails fragt Claude dich vorher, du
+  antwortest im Terminal mit einer Taste (keine feste Sperre). „Bei
+  Befehlen fragen“: Dateien ändern und lesen darf Claude frei, andere
+  Befehle erlaubst du. Gilt, sobald Claude im Tab neu startet.
 
 - Eingabefeld: Du schreibst unten in ein Feld. Mit dem Schalter
   „Eingabefeld“ oben rechts wechselst du zum reinen Terminal.

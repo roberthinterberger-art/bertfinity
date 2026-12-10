@@ -551,8 +551,8 @@
       steps: [
         'Menü „Bertfinity“ > „Rückfragen von Claude“.',
         '„Automatisch entscheiden“: wie bisher. Claude arbeitet so, wie es eingestellt ist, und sperrt Riskantes selbst.',
-        '„Bei heiklen Befehlen fragen“: Vor dem Löschen, Hochladen, Veröffentlichen (git push, Releases), sudo und dem Senden von E-Mails fragt Claude dich. Du erlaubst es mit einem Klick.',
-        '„Bei jedem Befehl fragen“: Dateien ändert Claude ohne Frage, jeden anderen Befehl musst du erlauben.',
+        '„Bei heiklen Befehlen fragen“: Bei den üblichen Befehlen zum Löschen, Hochladen, Veröffentlichen (git push, Releases), bei sudo und beim Senden oder Löschen von E-Mails fragt Claude dich vorher. Du antwortest im Terminal mit einer Taste. Eine feste Sperre ist das nicht: Ausgefallene Schreibweisen eines Befehls erkennt die Liste nicht.',
+        '„Bei Befehlen fragen“: Dateien ändern und lesen darf Claude ohne Frage, andere Befehle musst du erlauben. Was du früher mit „nicht mehr fragen“ erlaubt hast, bleibt erlaubt.',
         'Die Wahl gilt, sobald Claude im Tab neu startet. Geplante Aufgaben sind nicht betroffen.',
       ],
       k: 'rückfrage fragen erlauben auto modus automatisch sperre gesperrt blockiert berechtigung erlaubnis heikel löschen',

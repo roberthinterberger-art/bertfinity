@@ -9,14 +9,17 @@ const fs = require('node:fs');
 // Heikle Befehle und Aktionen: Hier fragt Claude immer, auch im Auto-Modus
 // (ask-Regeln greifen vor der automatischen Entscheidung).
 const HEIKEL = [
-  'Bash(rm)', 'Bash(rm *)', 'Bash(rmdir *)',
+  'Bash(rm)', 'Bash(rm *)', 'Bash(rmdir *)', 'Bash(unlink *)', 'Bash(trash *)', 'Bash(find * -delete*)',
   'Bash(sudo *)',
-  'Bash(git push)', 'Bash(git push *)', 'Bash(git reset --hard *)', 'Bash(git clean *)',
+  'Bash(git push)', 'Bash(git push *)', 'Bash(git * push*)', 'Bash(git reset --hard *)', 'Bash(git clean *)',
   'Bash(gh release *)', 'Bash(gh pr merge *)', 'Bash(gh repo delete *)',
   'Bash(npm publish *)',
+  'Bash(curl * -T *)', 'Bash(curl * --upload-file *)',
   'Bash(scp *)', 'Bash(rsync *)', 'Bash(ssh *)', 'Bash(sftp *)', 'Bash(ftp *)',
-  'Bash(launchctl *)', 'Bash(killall *)', 'Bash(diskutil *)',
+  'Bash(launchctl *)', 'Bash(killall *)', 'Bash(diskutil *)', 'Bash(osascript *)',
   'mcp__claude_ai_Gmail__send_message', 'mcp__claude_ai_Gmail__reply', 'mcp__claude_ai_Gmail__forward',
+  'mcp__claude_ai_Gmail__trash_message', 'mcp__claude_ai_Gmail__trash_thread',
+  'mcp__claude_ai_Gmail__delete_draft', 'mcp__claude_ai_Gmail__delete_label',
 ];
 
 const MODI = ['auto', 'heikel', 'befehle'];
@@ -32,28 +35,46 @@ module.exports = function rueckfragen({ dataDir, pluginDir }) {
     } catch { return 'auto'; }
   };
 
+  // Über Temp-Datei und Umbenennen: claude liest nie eine halbe Datei, eine
+  // Verknüpfung an der Stelle wird ersetzt statt überschrieben.
+  // Scheitert es, bleibt die alte Datei (ohne sie startet claude nicht) und
+  // setModus() stellt die vorige Wahl wieder her, damit Menü und Datei passen.
   function write() {
-    const base = JSON.parse(fs.readFileSync(path.join(pluginDir, 'statusline-settings.json'), 'utf8'));
-    const m = modus();
-    if (m === 'heikel') base.permissions = { ask: HEIKEL };
-    if (m === 'befehle') base.permissions = { defaultMode: 'acceptEdits', ask: HEIKEL };
+    const tmp = `${file}.${process.pid}.tmp`;
     try {
+      const base = JSON.parse(fs.readFileSync(path.join(pluginDir, 'statusline-settings.json'), 'utf8'));
+      const m = modus();
+      if (m === 'heikel') base.permissions = { ask: HEIKEL };
+      if (m === 'befehle') base.permissions = { defaultMode: 'acceptEdits', ask: HEIKEL };
       fs.mkdirSync(dataDir, { recursive: true });
-      fs.writeFileSync(file, JSON.stringify(base, null, 2));
-    } catch (err) { console.error('Bertfinity: Claude-Einstellungen nicht geschrieben:', err.message); }
+      fs.writeFileSync(tmp, JSON.stringify(base, null, 2), { mode: 0o600 });
+      fs.renameSync(tmp, file);
+      return true;
+    } catch (err) {
+      console.error('Bertfinity: Claude-Einstellungen nicht geschrieben:', err.message);
+      try { fs.rmSync(tmp, { force: true }); } catch { /* egal */ }
+      return false;
+    }
   }
 
-  function setModus(m) {
-    if (!MODI.includes(m)) return;
+  const savePrefs = (m) => {
     try {
       fs.mkdirSync(dataDir, { recursive: true });
       fs.writeFileSync(prefsFile, JSON.stringify({ modus: m }, null, 2));
-    } catch { /* egal */ }
-    write();
+      return true;
+    } catch { return false; }
+  };
+
+  function setModus(m) {
+    if (!MODI.includes(m)) return false;
+    const vorher = modus();
+    if (savePrefs(m) && write()) return true;
+    savePrefs(vorher);
+    return false;
   }
 
   write();
-  // Fehlt die Datei (Schreibfehler), nimmt claude die reine Statuszeile wie früher.
+  // Fehlt die Datei (nie geschrieben), nimmt claude die reine Statuszeile wie früher.
   const settingsPath = () => (fs.existsSync(file) ? file : path.join(pluginDir, 'statusline-settings.json'));
   return { modus, setModus, settingsPath };
 };
