@@ -81,6 +81,11 @@
         <button class="composer-toggle" id="composerToggle" role="switch" aria-checked="true" title="Auf Terminal umstellen">Eingabefeld <span class="knob"></span></button>
         <button class="composer-toggle chat-toggle" id="chatToggle" role="switch" aria-checked="true" title="Ausgabe im Terminal zeigen">Ausgabefeld <span class="knob"></span></button>
       </div>
+      <div class="ctx-hint" id="ctxHint" hidden>
+        <span class="ctx-text" id="ctxText">Dieses Gespräch ist lang geworden. Claude wird dann ungenauer. Stand speichern und frisch weitermachen?</span>
+        <button class="primary" id="ctxFresh">Speichern und neu anfangen</button>
+        <button class="ghost" id="ctxLater">Später</button>
+      </div>
       <div id="terminal">
         <div class="no-tabs" id="noTabs" hidden>
           <p>Kein Tab offen.</p>

@@ -1038,12 +1038,15 @@ $('#browserBtn').onclick = async () => {
 // Der Befehl läuft sichtbar im Tab: richtiger Ordner, und Fehler meldet Claude selbst.
 function renderHandoff() {
   const h = active?.handoff;
-  $('#desktopLabel').textContent = h ? `${h.step} (abbrechen)` : 'Claude Desktop';
+  $('#desktopLabel').textContent = h?.mode === 'desktop' ? `${h.step} (abbrechen)` : 'Claude Desktop';
+  renderCtxHint();
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function handOver(tab) {
+// mode 'desktop': an Claude Desktop übergeben. mode 'fresh': speichern, dann /clear
+// (der Hook gibt dem neuen Gespräch den Projektstand mit; das alte bleibt unter „Frühere Gespräche“).
+async function handOver(tab, mode = 'desktop') {
   const id = tab.sessionId;
   const ready = () => { const f = composer.find(tab); return f && !f.draft; };
   if (!tab.ptyId || !tab.claudeRunning) return noticeBox('In diesem Tab läuft Claude gerade nicht.');
@@ -1052,7 +1055,7 @@ async function handOver(tab) {
   if (composer.draft(tab).trim() || !ready()) return noticeBox('Die Eingabezeile ist nicht frei. Bitte den Text absenden oder löschen, offene Rückfragen beantworten und noch einmal klicken.');
 
   const pty = tab.ptyId;
-  const h = { step: 'Speichert …', cancelled: false, submitted: false, stopped: false, failed: false, ended: false };
+  const h = { mode, step: 'Speichert …', cancelled: false, submitted: false, stopped: false, failed: false, ended: false };
   h.onEvent = (ev) => {
     if (ev.session_id !== id) return;
     if (ev.event === 'UserPromptSubmit') h.submitted = true;
@@ -1095,6 +1098,13 @@ async function handOver(tab) {
     if (!await until(() => h.stopped, 30 * 60000, () => h.failed || h.ended || idle())) return 'Das Speichern wurde nicht fertig.';
     if (!await until(() => ready() && tab.claudeState === 'off' && !tab.running.size, 10000)) return 'Claude ist nach dem Speichern nicht zur Ruhe gekommen.';
     if (composer.draft(tab).trim()) return 'Im Eingabefeld steht inzwischen neuer Text.';
+    if (mode === 'fresh') {
+      h.step = 'Fängt neu an …';
+      renderHandoff();
+      if (!await say('/clear')) return 'Das neue Gespräch ließ sich nicht starten.';
+      tab.ctx = 0;
+      return null;
+    }
     h.step = 'Übergibt …';
     renderHandoff();
     if (!await say('/exit')) return 'Claude ließ sich nicht beenden.';
@@ -1110,12 +1120,51 @@ async function handOver(tab) {
   tab.handoff = null;
   renderHandoff();
   if (tab.closed || h.cancelled || !problem) return;
-  noticeBox(`${problem} Das Gespräch wurde nicht an Claude Desktop übergeben.`);
+  noticeBox(mode === 'fresh'
+    ? `${problem} Das Gespräch läuft unverändert weiter.`
+    : `${problem} Das Gespräch wurde nicht an Claude Desktop übergeben.`);
 }
+
+// ---------- Hinweis bei langen Gesprächen ----------
+// Je voller Claudes Gedächtnis im Gespräch ist, desto ungenauer wird es („Context Rot“).
+// Ab CTX_LIMIT Tokens schlägt Bertfinity vor, den Stand zu speichern und neu anzufangen.
+// „Später“ fragt erst wieder, wenn das Gespräch um CTX_SNOOZE weiter gewachsen ist.
+const CTX_LIMIT = 150000;
+const CTX_SNOOZE = 60000;
+function renderCtxHint() {
+  const t = active;
+  const h = t?.handoff;
+  const show = !!t && !t.game && t.claudeRunning && (
+    h?.mode === 'fresh'
+    || (!h && t.ctx >= CTX_LIMIT && t.ctx >= (t.ctxSnooze || 0) && t.claudeState === 'off' && !t.running.size));
+  const box = $('#ctxHint');
+  if (box.hidden === !show && (!show || box.dataset.step === (h?.mode === 'fresh' ? h.step : ''))) return;
+  box.hidden = !show;
+  box.dataset.step = h?.mode === 'fresh' ? h.step : '';
+  $('#ctxText').textContent = h?.mode === 'fresh'
+    ? `${h.step} Claude hält zuerst den Stand fest, dann beginnt ein neues Gespräch.`
+    : 'Dieses Gespräch ist lang geworden. Claude wird dann ungenauer. Stand speichern und frisch weitermachen? Das alte Gespräch bleibt unter „Frühere Gespräche“.';
+  $('#ctxFresh').hidden = h?.mode === 'fresh';
+  $('#ctxLater').textContent = h?.mode === 'fresh' ? 'Abbrechen' : 'Später';
+}
+$('#ctxFresh').onclick = () => { if (active && !active.handoff) handOver(active, 'fresh'); };
+$('#ctxLater').onclick = () => {
+  if (!active) return;
+  if (active.handoff?.mode === 'fresh') { active.handoff.cancelled = true; return; }
+  active.ctxSnooze = (active.ctx || 0) + CTX_SNOOZE;
+  renderCtxHint();
+};
+setInterval(async () => {
+  for (const tab of tabs.values()) {
+    if (!tab.transcript || !tab.claudeRunning || tab.game) continue;
+    try { tab.ctx = await bf.context(tab.transcript); } catch { /* egal */ }
+  }
+  renderCtxHint();
+}, 10000);
 
 $('#desktopBtn').onclick = () => {
   if (!active) return;
-  if (active.handoff) { active.handoff.cancelled = true; return; }
+  if (active.handoff) { if (active.handoff.mode === 'desktop') active.handoff.cancelled = true; return; }
   handOver(active);
 };
 

@@ -194,9 +194,13 @@
         'Den Projektstand legt Claude auch im Projektordner ab (versteckter Ordner .bertfinity). Liegt der Ordner in der Cloud, können Kollegen und dein zweiter Mac damit weitermachen. Persönliches bleibt privat.',
         'Später, auch in einer neuen Sitzung, sagst du einfach „weiter“.',
         'Der Projektordner bekommt dabei im Finder das orange Etikett.',
+        'Wird ein Gespräch sehr lang, arbeitet Claude ungenauer (man nennt das „Context Rot“). Bertfinity zeigt dann über dem Terminal einen Hinweis. „Speichern und neu anfangen“ lässt Claude den Stand festhalten und beginnt ein frisches Gespräch, das den Stand gleich mitbekommt. Das alte Gespräch bleibt unter „Frühere Gespräche“. „Später“ fragt erst wieder, wenn das Gespräch noch deutlich länger geworden ist.',
       ],
-      k: 'memory gedächtnis speichern weiter stand projektstand cloud kollegen bertfinity etikett orange finder',
-      show: [{ sel: '#memoryBtn', title: 'Memory speichern', text: 'Ein Klick, und Claude schreibt den Stand für „weiter“ auf.' }],
+      k: 'memory gedächtnis speichern weiter stand projektstand cloud kollegen bertfinity etikett orange finder lang langes gespräch context rot kontext neu anfangen frisch clear ungenau',
+      show: [
+        { sel: '#memoryBtn', title: 'Memory speichern', text: 'Ein Klick, und Claude schreibt den Stand für „weiter“ auf.' },
+        { sel: '#ctxHint:not([hidden])', title: 'Langes Gespräch', text: 'Stand speichern und frisch weitermachen, damit Claude genau bleibt.', missing: 'Dieser Hinweis erscheint über dem Terminal, wenn ein Gespräch sehr lang geworden ist.' },
+      ],
       focus: { x: 0, y: 140, w: 220, h: 130 },
       scene: () => [
         cur(40, 234),

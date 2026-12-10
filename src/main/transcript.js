@@ -208,4 +208,36 @@ function history(cwd, limit = 12) {
   return out;
 }
 
-module.exports = { read, history };
+// ---------- Wie voll ist Claudes Gedächtnis im Gespräch? ----------
+// Die letzte Antwort im Hauptgespräch nennt, wie viel Text Claude dafür lesen musste
+// (Tokens). Nach /compact zählt erst die nächste Antwort.
+function context(p) {
+  if (!allowed(p)) return 0;
+  let fd;
+  try {
+    fd = fs.openSync(p, 'r');
+    const size = fs.fstatSync(fd).size;
+    const len = Math.min(size, 1024 * 1024);
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len);
+    const lines = buf.toString('utf8').split('\n');
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i];
+      if (line.includes('"compact_boundary"')) return 0;
+      if (!line.includes('"usage"') || !line.includes('"assistant"')) continue;
+      let d;
+      try { d = JSON.parse(line); } catch { continue; }
+      if (d.type !== 'assistant' || d.isSidechain) continue;
+      const u = d.message?.usage;
+      if (!u) continue;
+      return (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+    }
+    return 0;
+  } catch {
+    return 0;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+module.exports = { read, history, context };

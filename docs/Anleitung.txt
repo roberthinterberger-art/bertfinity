@@ -50,6 +50,11 @@ Gut zu wissen:
   Liegt der Ordner in der Cloud, haben ihn auch Kollegen und dein zweiter
   Mac. Persönliches bleibt privat auf deinem Mac. Spozfinder lädt den
   Ordner .bertfinity nie auf den Server, Git lässt ihn aus.
+- Lange Gespräche: Ist ein Gespräch sehr lang geworden, arbeitet Claude
+  ungenauer. Dann erscheint über dem Terminal ein Hinweis. „Speichern
+  und neu anfangen“ hält den Stand fest und beginnt ein frisches
+  Gespräch, das den Stand gleich kennt. Das alte bleibt unter „Frühere
+  Gespräche“.
 - „Browser öffnen“ (unten links): Claude öffnet ein Chrome-Fenster, das es
   steuern kann. Braucht Chrome mit der Erweiterung „Claude in Chrome“.
 - „Claude Desktop“ (unten links): speichert den Stand,
