@@ -82,6 +82,11 @@
         <button class="composer-toggle chat-toggle" id="chatToggle" role="switch" aria-checked="true" title="Ausgabe im Terminal zeigen">Ausgabefeld <span class="knob"></span></button>
       </div>
       <div id="terminal">
+        <div class="no-tabs" id="noTabs" hidden>
+          <p>Kein Tab offen.</p>
+          <button class="primary" id="noTabsNew">Neuer Tab</button>
+          <p class="no-tabs-hint">oder ⌘T</p>
+        </div>
         <div class="chat" id="chat" hidden>
           <div class="chat-list" id="chatList"></div>
           <div class="chat-list chat-queue" id="chatQueue" hidden></div>

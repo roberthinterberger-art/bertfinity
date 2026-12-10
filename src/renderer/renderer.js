@@ -248,7 +248,7 @@ function renderTabs() {
     tab.btn.classList.toggle('busy', busy);
     tab.btn.classList.toggle('waiting', tab.claudeState === 'waiting');
   }
-  $('#tabs').classList.toggle('single', tabs.size === 1);
+  $('#noTabs').hidden = tabs.size > 0;
   saveTabs();
 }
 
@@ -272,6 +272,7 @@ function activateTab(tab) {
 }
 
 function closeTab(tab, force) {
+  if (!tab) return;
   const busy = tab.claudeState !== 'off' || tab.running.size > 0;
   if (busy && !force) {
     confirmBox(`In „${tabLabel(tab)}“ arbeitet Claude gerade. Tab trotzdem schließen?`, 'Schließen', () => closeTab(tab, true));
@@ -284,13 +285,27 @@ function closeTab(tab, force) {
   tab.host.remove();
   tab.btn.remove();
   tabs.delete(tab.key);
-  if (!tabs.size) { createTab(); return; }
+  if (!tabs.size) { showNoTabs(); return; }
   if (active === tab) activateTab([...tabs.values()].at(-1));
   else renderTabs();
 }
 
+// Alle Tabs zu: leere Fläche mit „Neuer Tab“, Leisten ohne Tab.
+function showNoTabs() {
+  active = null;
+  currentProject = null;
+  renderKunde();
+  renderProjectPanel();
+  rebuildDynamicChips();
+  refreshLights();
+  renderTabs();
+  loadSkills();
+}
+$('#noTabsNew').onclick = () => createTab();
+
 function cycleTab(dir) {
   const list = [...tabs.values()];
+  if (!list.length) return;
   const i = list.indexOf(active);
   activateTab(list[(i + dir + list.length) % list.length]);
 }
@@ -377,7 +392,7 @@ async function ensureClaude(tab) {
 
 // Sorgt dafür, dass im aktiven Tab Claude läuft, und fügt dann Text ein.
 async function pasteToClaude(text, direct) {
-  if (active?.game) createTab(); // aus dem Spiel-Tab: Claude in einem neuen Tab
+  if (!active || active.game) createTab(); // kein Tab offen oder Spiel-Tab: Claude in einem neuen Tab
   const tab = active;
   if (!tab) return;
   await ensureClaude(tab);
@@ -641,7 +656,7 @@ function renderPopover(chip) {
   pop.innerHTML = '';
   const head = document.createElement('div');
   head.className = 'pop-head';
-  head.textContent = id === 'claude' ? `Claude · ${tabLabel(active)}` : (cfg ? (cfg.team ? `${cfg.label}-Team` : cfg.label) : chip.querySelector('.name').textContent);
+  head.textContent = id === 'claude' ? (active ? `Claude · ${tabLabel(active)}` : 'Claude') : (cfg ? (cfg.team ? `${cfg.label}-Team` : cfg.label) : chip.querySelector('.name').textContent);
   pop.append(head);
   if (id === 'claude') {
     const p = document.createElement('div');

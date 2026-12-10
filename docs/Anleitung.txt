@@ -38,6 +38,8 @@ Gut zu wissen:
 - Neustart: Beendest du Bertfinity, öffnet es beim nächsten Start alle
   Tabs wieder, und Claude setzt die Gespräche dort fort, wo du aufgehört
   hast. Schließt du einen Tab oder ein Projekt selbst, bleibt es zu.
+- Auch der letzte Tab lässt sich schließen (✕ oder ⌘W). Dann öffnet
+  „Neuer Tab“ in der Mitte oder ⌘T wieder einen.
 - Frühere Gespräche: Die kleine Sprechblase mit dem Kreispfeil im Tab
   zeigt die letzten Gespräche des Projekts. Ein Klick auf eins setzt es
   fort (in einem neuen Tab, wenn im aktuellen gerade ein Gespräch läuft).
