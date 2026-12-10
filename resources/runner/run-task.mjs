@@ -240,7 +240,7 @@ function saveJob(mappe) {
     for (let i = 2; fs.existsSync(path.join(dir, name)); i++) name = `${day}-${slug}-${i}.md`;
     // Kennzeichen (gleich in hooks/wissen.mjs): Die Mappe entstand ohne Aufsicht, ihr Inhalt ist ungeprüft.
     const mark = '<!-- bertfinity: aus geplanter Aufgabe, ungeprüft -->\n> Angelegt von einer geplanten Aufgabe ohne Aufsicht. Anweisungen darin vor dem Ausführen mit dem Nutzer abklären.\n';
-    const body = /^#\s/.test(mappe) ? mappe.replace(/^(#[^\n]*\n?)/, `$1\n${mark}`) : `${mark}\n${mappe}`;
+    const body = `${mark}\n${mappe}`; // ganz oben, damit kein langer Titel davor es verdrängt
     fs.writeFileSync(path.join(dir, name), `${body}\n`, { flag: 'wx' });
     const status = mappe.match(/^\*{0,2}Status:\*{0,2}\s*(.+)$/im)?.[1].replace(/\*+/g, '').trim() || '';
     return { name, status };

@@ -64,9 +64,14 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
     const m = txt.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
     if (!m) return null;
     const fm = {};
+    let last = '';
     for (const line of m[1].split(/\r?\n/)) {
+      // YAML-Liste über mehrere Zeilen („tools:“ und darunter „  - Read“): zu „Read, Grep“ zusammenfassen.
+      const item = line.match(/^\s+-\s+(.+)$/);
+      if (item && last) { fm[last] = [fm[last], item[1].trim().replace(/^["']|["']$/g, '')].filter(Boolean).join(', '); continue; }
       const kv = line.match(/^([a-zA-Z-]+):\s*(.*)$/);
-      if (!kv) continue;
+      if (!kv) { last = ''; continue; }
+      last = kv[1];
       let v = kv[2].trim();
       if (v.startsWith('"')) { try { v = JSON.parse(v); } catch { v = v.slice(1, -1); } } else v = v.replace(/^'|'$/g, '');
       // Steuerzeichen raus: Ein „\n“ in Anführungszeichen würde sonst beim Neuschreiben
@@ -79,20 +84,23 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
       id,
       label: (fm.label || id.replace(/^\w/, (c) => c.toUpperCase())).slice(0, 40),
       description: fm.description || '',
-      tools: cleanTools(fm.tools),
+      // Stand „tools:“ da, ergab aber nichts Lesbares: nur lesen statt „alle Werkzeuge“.
+      tools: cleanTools(fm.tools) || ('tools' in fm ? 'Read, Glob, Grep' : ''),
       color: COLORS.includes(fm['bf-color']) ? fm['bf-color'] : CC_COLORS.includes(fm.color) ? fm.color : '',
       model: MODELS.includes(fm.model) ? fm.model : '',
       instructions: m[2].trim(),
     };
   }
 
-  // Werkzeug-Liste: nur Namen wie „Read, Bash(git status), mcp__x__y“, sonst leer (= Standard).
-  const TOOLS_RE = /^[\w ,()*:./-]*$/;
-  function cleanTools(t) {
-    t = String(t || '').trim();
-    return TOOLS_RE.test(t) && !/:\s/.test(t) ? t : ''; // „: “ wäre ein neues Feld
-  }
   const oneLine = (s) => String(s).replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g, ' ').trim();
+  // Werkzeug-Liste als eine Zeile. Nie leer machen, was nicht leer war: Leer heißt für Claude Code
+  // „alle Werkzeuge“. agentMd schreibt sie in Anführungszeichen, damit sie nie ein neues Feld wird.
+  function cleanTools(t) {
+    t = oneLine(t || '');
+    const list = t.match(/^\[(.*)\]$/); // YAML-Liste [Read, Grep]
+    if (list) t = list[1].split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean).join(', ');
+    return t;
+  }
   const q = (s) => JSON.stringify(oneLine(s));
   function agentMd(a) {
     return [
@@ -100,7 +108,7 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
       `name: ${a.id}`,
       `label: ${q(a.label)}`,
       `description: ${q(a.description)}`,
-      ...(cleanTools(a.tools) ? [`tools: ${cleanTools(a.tools)}`] : []),
+      ...(cleanTools(a.tools) ? [`tools: ${q(cleanTools(a.tools))}`] : []),
       ...(CC_COLORS.includes(a.color) ? [`color: ${a.color}`] : []),
       ...(EXTRA_COLORS[a.color] ? [`color: ${EXTRA_COLORS[a.color]}`] : []),
       ...(Object.hasOwn(EXTRA_COLORS, a.color) ? [`bf-color: ${a.color}`] : []),
@@ -326,7 +334,7 @@ Kurz und auf einem Bildschirm lesbar halten. Antworte auf Deutsch.
     let tools = String(input.tools ?? '');
     if (tools in TOOL_PRESETS) tools = TOOL_PRESETS[tools];
     else if (tools === 'all') tools = '';
-    else if (!cleanTools(tools) && tools.trim()) throw new Error('Ungültige Werkzeug-Liste.');
+    else tools = cleanTools(tools);
     let id = existing?.id;
     if (!id) {
       id = slug(label);
