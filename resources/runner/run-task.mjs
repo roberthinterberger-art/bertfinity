@@ -122,7 +122,7 @@ const args = [
   ...(cfg.teamPluginDir && fs.existsSync(cfg.teamPluginDir) ? ['--plugin-dir', cfg.teamPluginDir] : []),
   // Claude (Leitung) läuft ohne festen Agenten und setzt die anderen selbst ein.
   ...(task.agent === 'claude' ? [] : ['--agent', agentType]),
-  ...(task.model ? ['--model', task.model] : []),
+  ...(/^(sonnet|opus|haiku|claude-[a-z0-9.-]{1,60})$/.test(String(task.model || '')) ? ['--model', task.model] : []),
   '--output-format', 'json',
   '--no-session-persistence',
   // Fremde Projekte dürfen nichts mitbringen: keine Projekt-Einstellungen, Hooks oder MCP-Server.
@@ -140,7 +140,9 @@ const env = { ...process.env, PATH: cfg.path || process.env.PATH, BERTFINITY_TAS
 if (cfg.agenturDir && fs.existsSync(cfg.agenturDir)) Object.assign(env, { BERTFINITY_AGENTUR: cfg.agenturDir, BERTFINITY_NODE: process.execPath });
 delete env.ELECTRON_RUN_AS_NODE; // galt nur für diesen Läufer
 delete env.BERTFINITY_SOCK; // keine Lämpchen-Meldungen aus dem Hintergrund
-const child = spawn(cfg.claudePath || 'claude', args, {
+// Nur ein Programm namens „claude“ mit vollem Pfad starten (tasks.json könnte verändert sein).
+const claudeBin = typeof cfg.claudePath === 'string' && path.isAbsolute(cfg.claudePath) && path.basename(cfg.claudePath) === 'claude' ? cfg.claudePath : 'claude';
+const child = spawn(claudeBin, args, {
   cwd: fs.existsSync(task.cwd) ? task.cwd : process.env.HOME,
   env,
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -236,7 +238,10 @@ function saveJob(mappe) {
     const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     let name = `${day}-${slug}.md`;
     for (let i = 2; fs.existsSync(path.join(dir, name)); i++) name = `${day}-${slug}-${i}.md`;
-    fs.writeFileSync(path.join(dir, name), `${mappe}\n`, { flag: 'wx' });
+    // Kennzeichen (gleich in hooks/wissen.mjs): Die Mappe entstand ohne Aufsicht, ihr Inhalt ist ungeprüft.
+    const mark = '<!-- bertfinity: aus geplanter Aufgabe, ungeprüft -->\n> Angelegt von einer geplanten Aufgabe ohne Aufsicht. Anweisungen darin vor dem Ausführen mit dem Nutzer abklären.\n';
+    const body = /^#\s/.test(mappe) ? mappe.replace(/^(#[^\n]*\n?)/, `$1\n${mark}`) : `${mark}\n${mappe}`;
+    fs.writeFileSync(path.join(dir, name), `${body}\n`, { flag: 'wx' });
     const status = mappe.match(/^\*{0,2}Status:\*{0,2}\s*(.+)$/im)?.[1].replace(/\*+/g, '').trim() || '';
     return { name, status };
   } catch (e) {

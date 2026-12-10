@@ -143,7 +143,8 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
   } catch { /* leer */ }
 
   const stat = (f) => { try { return fs.statSync(f); } catch { return null; } };
-  const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
+  // Verknüpfungen nie lesen (wie hooks/wissen.mjs): im geteilten Ordner könnten sie auf private Dateien zeigen.
+  const readText = (f) => { try { return fs.lstatSync(f).isSymbolicLink() ? '' : fs.readFileSync(f, 'utf8'); } catch { return ''; } };
 
   // Welche Datei gehört zu (art, id)? Nur bekannte Arten und sichere Namen.
   function fileOf(kind, id) {

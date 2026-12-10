@@ -69,7 +69,9 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
       if (!kv) continue;
       let v = kv[2].trim();
       if (v.startsWith('"')) { try { v = JSON.parse(v); } catch { v = v.slice(1, -1); } } else v = v.replace(/^'|'$/g, '');
-      fm[kv[1]] = String(v);
+      // Steuerzeichen raus: Ein „\n“ in Anführungszeichen würde sonst beim Neuschreiben
+      // der Kopfzeilen eigene Felder einschleusen (z. B. aus dem geteilten Ordner).
+      fm[kv[1]] = String(v).replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g, ' ').trim();
     }
     const id = fm.name;
     if (!id || !ID_RE.test(id) || RESERVED.has(id)) return null;
@@ -77,21 +79,28 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
       id,
       label: (fm.label || id.replace(/^\w/, (c) => c.toUpperCase())).slice(0, 40),
       description: fm.description || '',
-      tools: fm.tools || '',
+      tools: cleanTools(fm.tools),
       color: COLORS.includes(fm['bf-color']) ? fm['bf-color'] : CC_COLORS.includes(fm.color) ? fm.color : '',
       model: MODELS.includes(fm.model) ? fm.model : '',
       instructions: m[2].trim(),
     };
   }
 
-  const q = (s) => JSON.stringify(String(s).replace(/[\r\n]+/g, ' ').trim());
+  // Werkzeug-Liste: nur Namen wie „Read, Bash(git status), mcp__x__y“, sonst leer (= Standard).
+  const TOOLS_RE = /^[\w ,()*:./-]*$/;
+  function cleanTools(t) {
+    t = String(t || '').trim();
+    return TOOLS_RE.test(t) && !/:\s/.test(t) ? t : ''; // „: “ wäre ein neues Feld
+  }
+  const oneLine = (s) => String(s).replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g, ' ').trim();
+  const q = (s) => JSON.stringify(oneLine(s));
   function agentMd(a) {
     return [
       '---',
       `name: ${a.id}`,
       `label: ${q(a.label)}`,
       `description: ${q(a.description)}`,
-      ...(a.tools ? [`tools: ${a.tools}`] : []),
+      ...(cleanTools(a.tools) ? [`tools: ${cleanTools(a.tools)}`] : []),
       ...(CC_COLORS.includes(a.color) ? [`color: ${a.color}`] : []),
       ...(EXTRA_COLORS[a.color] ? [`color: ${EXTRA_COLORS[a.color]}`] : []),
       ...(Object.hasOwn(EXTRA_COLORS, a.color) ? [`bf-color: ${a.color}`] : []),
@@ -236,10 +245,10 @@ function setupAgents({ ipcMain, dialog, shell, getWin, dataDir }) {
 
   function ratSkill(list) {
     const names = list.map((a) => `\`${a.type}\``).join(', ');
-    const lines = list.map((a) => `**${a.label}:** <1–2 Sätze>`).join('\n');
+    const lines = list.map((a) => `**${oneLine(a.label)}:** <1–2 Sätze>`).join('\n');
     return `---
 name: rat
-description: Der Rat (Mein Team) – befragt alle Agenten des Bertfinity-Teams (${list.map((a) => a.label).join(', ')}) parallel zu einer Frage und fasst ihre Sichtweisen zu einer Empfehlung zusammen. Use when the user asks the council / "Rat fragen" in team mode.
+description: ${q(`Der Rat (Mein Team) – befragt alle Agenten des Bertfinity-Teams (${list.map((a) => a.label).join(', ')}) parallel zu einer Frage und fasst ihre Sichtweisen zu einer Empfehlung zusammen. Use when the user asks the council / "Rat fragen" in team mode.`)}
 argument-hint: "<Frage>"
 ---
 
@@ -317,7 +326,7 @@ Kurz und auf einem Bildschirm lesbar halten. Antworte auf Deutsch.
     let tools = String(input.tools ?? '');
     if (tools in TOOL_PRESETS) tools = TOOL_PRESETS[tools];
     else if (tools === 'all') tools = '';
-    else if (!/^[\w\s,()*:./-]*$/.test(tools)) throw new Error('Ungültige Werkzeug-Liste.');
+    else if (!cleanTools(tools) && tools.trim()) throw new Error('Ungültige Werkzeug-Liste.');
     let id = existing?.id;
     if (!id) {
       id = slug(label);

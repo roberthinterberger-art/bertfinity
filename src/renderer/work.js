@@ -297,7 +297,7 @@ async function openReport(meta, cfg) {
   const lessons = el('div', 'lessons');
   if (meta.lessons?.length) {
     lessons.append(el('h3', 'lessons-head', 'Was das Team gelernt hat'),
-      el('p', 'hint', 'Übernehmen schreibt den Punkt mit Datum ins Agentur-Wissen. Du kannst ihn dort jederzeit ändern oder löschen.'));
+      el('p', 'hint', 'Diese Punkte schrieb Claude ohne Aufsicht. Lies sie, bevor du sie übernimmst: Übernehmen schreibt den Punkt mit Datum ins Agentur-Wissen, und Claude hält sich ab dann daran. Du kannst ihn dort jederzeit ändern oder löschen.'));
     meta.lessons.forEach((l, i) => {
       const who = l.target === 'notiz' ? `Notizen ${window.BF_AGENTS.find((a) => a.id === l.agent)?.label || l.agent}` : 'Handbuch';
       const row = el('div', 'lesson' + (l.state ? ` ${l.state}` : ''));

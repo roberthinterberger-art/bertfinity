@@ -66,7 +66,7 @@ function createWindow() {
   if (process.env.BF_SNAPSHOT) {
     win.showInactive();
     win.webContents.once('did-finish-load', () => setTimeout(async () => {
-      if (process.env.BF_SNAPSHOT_JS) await win.webContents.executeJavaScript(process.env.BF_SNAPSHOT_JS);
+      if (process.env.BF_SNAPSHOT_JS && !app.isPackaged) await win.webContents.executeJavaScript(process.env.BF_SNAPSHOT_JS);
       await new Promise((r) => setTimeout(r, 300));
       const img = await win.webContents.capturePage();
       fs.writeFileSync(process.env.BF_SNAPSHOT, img.toPNG());
@@ -201,7 +201,8 @@ function startHookServer() {
   const server = net.createServer((c) => {
     let buf = '';
     c.setEncoding('utf8');
-    c.on('data', (d) => { buf += d; });
+    // Ein Hook-Ereignis ist klein; mehr als 256 KB je Verbindung ist kaputt oder Absicht.
+    c.on('data', (d) => { buf += d; if (buf.length > 256 * 1024) { buf = ''; c.destroy(); } });
     c.on('end', () => {
       for (const line of buf.split('\n')) {
         if (!line.trim()) continue;
@@ -427,7 +428,7 @@ function buildMenu() {
     { role: 'editMenu' },
     {
       label: 'Darstellung',
-      submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools' }],
+      submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])],
     },
     { role: 'windowMenu' },
     {

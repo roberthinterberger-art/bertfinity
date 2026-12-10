@@ -174,7 +174,8 @@ ${intervals}
       enabled: input.enabled !== false,
       allowWrite: input.allowWrite === true,
       ...(input.agent === 'claude' && input.auftrag === true ? { auftrag: true } : {}),
-      ...(input.model ? { model: String(input.model) } : {}),
+      // Nur bekannte Kurznamen oder echte Modell-Kennungen, nichts, das wie eine Option aussieht.
+      ...(/^(sonnet|opus|haiku|claude-[a-z0-9.-]{1,60})$/.test(String(input.model || '')) ? { model: String(input.model) } : {}),
     };
     if (!validTask(task)) throw new Error('Ungültige Angaben (Uhrzeit, Tage oder Datum prüfen).');
     if (task.once && task.enabled && onceAt(task) <= new Date()) throw new Error('Datum und Uhrzeit liegen in der Vergangenheit.');
