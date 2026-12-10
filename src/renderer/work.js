@@ -183,7 +183,7 @@ function openTaskForm(cfg, task) {
     <label class="check warn"><input type="checkbox" name="allowWrite"> Darf Dateien ändern und Befehle ausführen</label>
     <p class="hint warn-text" hidden>Achtung: Der Agent läuft unbeaufsichtigt und liest dabei Webseiten. Eine präparierte Seite könnte ihn zu Befehlen verleiten. Nur für vertrauenswürdige Projekte einschalten.</p>
     <label class="check sandbox-opt" hidden><input type="checkbox" name="sandbox"> Im geschützten Modus laufen</label>
-    <p class="hint sandbox-opt" hidden>Befehle dürfen dann nur im Projektordner schreiben, nicht ins Internet und nicht an Schlüssel und Passwörter. Recherche im Web und Arbeiten im Projekt gehen weiter. Nicht möglich sind dann z. B. Programme installieren (npm install), git push oder Hochladen per Befehl.</p>
+    <p class="hint sandbox-opt" hidden>Befehle dürfen dann nur im Projektordner schreiben, nicht ins Internet und nicht an die üblichen Ablagen für Zugangsdaten (z. B. SSH-Schlüssel). Recherche im Web und Arbeiten im Projekt gehen weiter. Nicht möglich sind dann z. B. Programme installieren (npm install), git push oder Hochladen per Befehl.</p>
     <p class="hint">Ohne Häkchen darf der Agent nur im Projektordner lesen und im Web suchen. Läuft auch, wenn Bertfinity geschlossen ist. Schläft der Mac zur Uhrzeit, holt macOS die Aufgabe beim Aufwachen nach. Jeder Lauf verbraucht Claude-Kontingent.</p>
     <p class="error" hidden></p>
     <div class="actions">

@@ -79,7 +79,7 @@ Gut zu wissen:
 - Geschützter Modus (freiwillig): Darf eine Aufgabe Dateien ändern,
   kannst du „Im geschützten Modus laufen“ anhaken. Ihre Befehle dürfen
   dann nur im Projektordner schreiben, nicht ins Internet und nicht an
-  Schlüssel oder Passwörter. Recherche im Web geht weiter. Nicht möglich
+  die üblichen Ablagen für Zugangsdaten (z. B. SSH-Schlüssel). Recherche im Web geht weiter. Nicht möglich
   sind dann z. B. Programme installieren, git push oder Hochladen per
   Befehl. Ohne Häkchen läuft alles wie bisher.
 - Agentur-Wissen (Buch-Symbol oben): das Handbuch für alle und die
