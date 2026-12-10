@@ -182,6 +182,8 @@ function openTaskForm(cfg, task) {
     <p class="hint job-only">Mit Auftragsmappe. Bei wichtigen Entscheidungen hält Claude an und wartet auf dein OK im Postfach. Was das Team dabei lernt, kommt als Vorschlag ins Postfach.</p>
     <label class="check warn"><input type="checkbox" name="allowWrite"> Darf Dateien ändern und Befehle ausführen</label>
     <p class="hint warn-text" hidden>Achtung: Der Agent läuft unbeaufsichtigt und liest dabei Webseiten. Eine präparierte Seite könnte ihn zu Befehlen verleiten. Nur für vertrauenswürdige Projekte einschalten.</p>
+    <label class="check sandbox-opt" hidden><input type="checkbox" name="sandbox"> Im geschützten Modus laufen</label>
+    <p class="hint sandbox-opt" hidden>Befehle dürfen dann nur im Projektordner schreiben, nicht ins Internet und nicht an Schlüssel und Passwörter. Recherche im Web und Arbeiten im Projekt gehen weiter. Nicht möglich sind dann z. B. Programme installieren (npm install), git push oder Hochladen per Befehl.</p>
     <p class="hint">Ohne Häkchen darf der Agent nur im Projektordner lesen und im Web suchen. Läuft auch, wenn Bertfinity geschlossen ist. Schläft der Mac zur Uhrzeit, holt macOS die Aufgabe beim Aufwachen nach. Jeder Lauf verbraucht Claude-Kontingent.</p>
     <p class="error" hidden></p>
     <div class="actions">
@@ -196,6 +198,7 @@ function openTaskForm(cfg, task) {
   box.cwd.value = t.cwd;
   box.enabled.checked = t.enabled;
   box.allowWrite.checked = !!t.allowWrite;
+  box.sandbox.checked = !!t.sandbox;
   box.auftrag.checked = !!t.auftrag;
   for (const n of box.querySelectorAll('.job-only')) n.hidden = cfg.id !== 'claude';
   box.once.value = t.once || isoDay(soon);
@@ -231,7 +234,10 @@ function openTaskForm(cfg, task) {
     if (dir) box.cwd.value = dir;
   };
   const warn = box.querySelector('.warn-text');
-  const syncWarn = () => { warn.hidden = !box.allowWrite.checked; };
+  const syncWarn = () => {
+    warn.hidden = !box.allowWrite.checked;
+    box.querySelectorAll('.sandbox-opt').forEach((e) => { e.hidden = !box.allowWrite.checked; });
+  };
   box.allowWrite.onchange = syncWarn;
   syncWarn();
   box.querySelector('[data-act=cancel]').onclick = closeModal;
@@ -269,6 +275,7 @@ function openTaskForm(cfg, task) {
         cwd,
         enabled: box.enabled.checked,
         allowWrite: box.allowWrite.checked,
+        sandbox: box.allowWrite.checked && box.sandbox.checked,
         auftrag: cfg.id === 'claude' && box.auftrag.checked,
       });
       await loadWork();

@@ -76,6 +76,12 @@ Gut zu wissen:
 - Laufende geplante Aufgabe stoppen: Klick auf den Agenten, dann auf ■
   neben der Aufgabe. Nur dieser Durchgang wird abgebrochen, der
   Zeitplan bleibt.
+- Geschützter Modus (freiwillig): Darf eine Aufgabe Dateien ändern,
+  kannst du „Im geschützten Modus laufen“ anhaken. Ihre Befehle dürfen
+  dann nur im Projektordner schreiben, nicht ins Internet und nicht an
+  Schlüssel oder Passwörter. Recherche im Web geht weiter. Nicht möglich
+  sind dann z. B. Programme installieren, git push oder Hochladen per
+  Befehl. Ohne Häkchen läuft alles wie bisher.
 - Agentur-Wissen (Buch-Symbol oben): das Handbuch für alle und die
   Notizen jedes Agenten. Claude trägt dort ein, was das Team aus
   Aufträgen und deinen Rückmeldungen lernt. Du kannst alles lesen und

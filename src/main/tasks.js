@@ -173,6 +173,7 @@ ${intervals}
       cwd,
       enabled: input.enabled !== false,
       allowWrite: input.allowWrite === true,
+      ...(input.allowWrite === true && input.sandbox === true ? { sandbox: true } : {}),
       ...(input.agent === 'claude' && input.auftrag === true ? { auftrag: true } : {}),
       // Nur bekannte Kurznamen oder echte Modell-Kennungen, nichts, das wie eine Option aussieht.
       ...(/^(sonnet|opus|haiku|claude-[a-z0-9.-]{1,60})$/.test(String(input.model || '')) ? { model: String(input.model) } : {}),

@@ -429,8 +429,9 @@
         'Schreib, was er tun soll, und wähl Uhrzeit und Tage oder einmalig ein Datum.',
         'Die Aufgabe läuft auch, wenn Bertfinity geschlossen ist. Der Mac muss dafür eingeschaltet sein.',
         '▶ startet sie sofort, ■ stoppt einen laufenden Durchgang. Bei Claude kannst du „Als Auftrag ausführen“ anhaken.',
+        'Darf die Aufgabe Dateien ändern, kannst du zusätzlich „Im geschützten Modus laufen“ anhaken (freiwillig, sonst wie bisher). Befehle dürfen dann nur im Projektordner schreiben, nicht ins Internet und nicht an Schlüssel. Recherche im Web geht weiter. Programme installieren, git push oder Hochladen per Befehl gehen dann nicht.',
       ],
-      k: 'aufgabe aufgaben geplant zeitplan regelmäßig täglich montag uhrzeit automatisch hintergrund stoppen',
+      k: 'aufgabe aufgaben geplant zeitplan regelmäßig täglich montag uhrzeit automatisch hintergrund stoppen geschützt geschützter modus sandbox sicherheit sicher',
       show: [{ sel: '#agents', title: 'Klick auf einen Agenten', text: 'Im aufgeklappten Fenster stehen seine geplanten Aufgaben und „+ Aufgabe hinzufügen“.' }],
       focus: { x: 140, y: 0, w: 200, h: 132 },
       scene: () => [

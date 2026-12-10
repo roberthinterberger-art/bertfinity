@@ -129,6 +129,12 @@ const args = [
   '--setting-sources', 'user',
   '--strict-mcp-config',
   '--permission-mode', 'dontAsk',
+  // Geschützter Modus (freiwillig, je Aufgabe): Befehle laufen in der Sandbox von Claude Code –
+  // schreiben nur im Projekt, kein Netz, keine Schlüssel. Startet die Sandbox nicht, läuft
+  // die Aufgabe nicht (failIfUnavailable), und kein Befehl darf aus ihr heraus.
+  ...(task.allowWrite && task.sandbox ? ['--settings', JSON.stringify({ sandbox: {
+    enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: true,
+  } })] : []),
   '--allowedTools', allowed.join(','),
   ...(denied.length ? ['--disallowedTools', denied.join(',')] : []),
   '--', prompt,
