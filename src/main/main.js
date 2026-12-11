@@ -1,5 +1,5 @@
 // Bertfinity – Hauptprozess: Fenster, Terminal-Prozesse (PTY), IPC.
-const { app, BrowserWindow, ipcMain, shell, Menu, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, dialog, nativeImage } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -43,6 +43,11 @@ const updater = require('./updater')({
 
 // Mitteilungen und Zahl am Dock-Symbol (Menü „Bertfinity“ > „Mitteilungen“). Siehe mitteilungen.js.
 const mitteilungen = require('./mitteilungen')({ ipcMain, dataDir: DATA_DIR, getWin: () => win, send: (c, p) => send(c, p) });
+
+// Dateiliste: Vorschaubilder, Quick Look, Öffnen, Projektordner beobachten (nur im Projekt des Tabs).
+const tabCwd = new Map(); // Tab -> { dir, id }: Ordner, in dem main die laufende Shell des Tabs gestartet hat
+const dateien = require('./dateien')({ ipcMain, shell, nativeImage, getWin: () => win, send: (c, p) => send(c, p), tabCwd: (t) => tabCwd.get(t)?.dir });
+app.on('will-quit', () => dateien.stopAll());
 
 const sessions = new Map(); // id -> { proc }
 let nextId = 1;
@@ -153,11 +158,12 @@ function cleanEnv() {
 ipcMain.handle('pty:create', (_e, { cols, rows, cwd, tab }) => {
   const id = nextId++;
   const shellPath = process.env.SHELL || '/bin/zsh';
+  const startDir = cwd && fs.existsSync(cwd) ? cwd : os.homedir();
   const proc = pty.spawn(shellPath, ['-l'], {
     name: 'xterm-256color',
     cols: cols || 120,
     rows: rows || 32,
-    cwd: cwd && fs.existsSync(cwd) ? cwd : os.homedir(),
+    cwd: startDir,
     env: {
       ...cleanEnv(),
       TERM: 'xterm-256color',
@@ -178,8 +184,10 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd, tab }) => {
     },
   });
   proc.onData((data) => send('pty:data', { id, data }));
+  if (typeof tab === 'string' && /^t\d{1,6}$/.test(tab)) tabCwd.set(tab, { dir: startDir, id });
   proc.onExit(({ exitCode }) => {
     sessions.delete(id);
+    for (const [t, v] of tabCwd) if (v.id === id) tabCwd.delete(t); // Shell zu (Tab geschlossen): vergessen
     send('pty:exit', { id, exitCode });
   });
   sessions.set(id, { proc });
@@ -315,7 +323,7 @@ ipcMain.handle('fs:list', (_e, dir) => {
   try {
     return fs.readdirSync(dir, { withFileTypes: true })
       .filter((d) => !d.name.startsWith('.') && d.name !== 'node_modules')
-      .map((d) => ({ name: d.name, path: path.join(dir, d.name), dir: d.isDirectory() }))
+      .map((d) => ({ name: d.name, path: path.join(dir, d.name), dir: d.isDirectory() && !/\.(pages|numbers|key)$/i.test(d.name) })) // iWork-Pakete wie Dateien
       .sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name, 'de'));
   } catch { return []; }
 });

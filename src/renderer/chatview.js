@@ -50,6 +50,71 @@ const chatview = (() => {
       el.dataset.abs = abs[i];
       el.title = 'In Spozfinder zeigen';
     });
+    addShots(tab, els, abs, ok);
+  }
+
+  // ---------- Bilder aus dem Projekt unter dem Absatz, der sie nennt ----------
+  // Nur Bilder (und PDFs, die schon ein Vorschaubild in der Dateiliste haben) im Projektordner,
+  // die es gibt. Das Bild ist ein gerastertes Vorschaubild aus dem Hauptprozess (PNG als
+  // data:-Adresse), nie die Datei selbst und nie SVG. Höchstens vier je Antwort.
+  const SHOT = /\.(png|jpe?g|webp|gif|svg)$/i;
+  const SHOTS_MAX = 4;
+  const shotsOf = new WeakMap(); // .chat-text -> { seen, n, extra, row, more }
+  function addShots(tab, els, abs, ok) {
+    if (!tab?.project) return;
+    const root = tab.project.replace(/\/$/, '') + '/';
+    els.forEach((el, i) => {
+      const p = abs[i];
+      if (!p || !ok.has(p) || !p.startsWith(root) || p.includes('/../')) return;
+      if (!SHOT.test(p) && !(/\.pdf$/i.test(p) && typeof hasThumb === 'function' && hasThumb(p))) return;
+      const msg = el.closest('.chat-text');
+      const block = el.closest('.chat-text > *');
+      if (!msg || !block) return;
+      let st = shotsOf.get(msg);
+      if (!st) shotsOf.set(msg, (st = { seen: new Set(), n: 0, extra: 0, row: null, more: null }));
+      if (st.seen.has(p)) return;
+      st.seen.add(p);
+      if (st.n >= SHOTS_MAX) {
+        st.extra++;
+        st.more ||= Object.assign(document.createElement('span'), { className: 'chat-shots-more' });
+        st.more.textContent = `+${st.extra} weitere in der Dateiliste`;
+        st.row?.append(st.more);
+        return;
+      }
+      st.n++;
+      let row = block.nextElementSibling;
+      if (!row?.classList.contains('chat-shots')) {
+        row = document.createElement('div');
+        row.className = 'chat-shots';
+        block.after(row);
+      }
+      st.row = row;
+      row.append(shotTile(tab, p));
+    });
+  }
+  function shotTile(tab, p) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chat-shot';
+    b.dataset.abs = p;
+    b.title = 'Klick: Vorschau';
+    const img = document.createElement('img');
+    img.alt = '';
+    img.draggable = false;
+    const name = document.createElement('span');
+    name.className = 'chat-shot-name';
+    name.textContent = p.split('/').pop();
+    b.append(img, name);
+    const drop = () => { const row = b.parentElement; b.remove(); if (row && !row.querySelector('.chat-shot')) row.remove(); };
+    let tries = 0;
+    const load = () => bf.files.thumb(tab.key, p, 'big').then((r) => {
+      const url = r?.url;
+      if (typeof url === 'string' && /^data:image\/png;base64,/.test(url)) img.src = url;
+      else if (r?.retry && ++tries <= 4 && b.isConnected) setTimeout(load, 800 * tries);
+      else drop();
+    }, drop);
+    load();
+    return b;
   }
   function markdown(src) {
     const lines = src.replace(/\r\n?/g, '\n').split('\n');
@@ -291,6 +356,13 @@ const chatview = (() => {
   setInterval(() => { if (on && active?.transcript) pull(active); }, 400);
 
   view.addEventListener('click', (e) => {
+    const shot = e.target.closest('.chat-shot');
+    if (shot) {
+      e.preventDefault();
+      if (rendered) bf.files.quickLook(rendered.key, shot.dataset.abs).catch(() => {});
+      if (typeof clearFileMark === 'function' && rendered === active) clearFileMark(shot.dataset.abs);
+      return;
+    }
     const f = e.target.closest('.file-link');
     if (f) { e.preventDefault(); bf.spoz.reveal(f.dataset.abs); return; }
     const a = e.target.closest('a[href]');

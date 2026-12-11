@@ -57,6 +57,18 @@ Gut zu wissen:
   siehst du wieder das Terminal. Schickst du etwas, während Claude noch
   arbeitet, steht es als blasse Nachricht mit „Wartet“ unten, bis
   Claude es liest.
+- Dateiliste links: Bilder, PDFs und Gestaltungsdateien zeigen ein
+  kleines Vorschaubild. Ein Klick markiert eine Datei, die Leertaste
+  zeigt sie groß (Quick Look, bei Bildern, PDFs, Texten und Videos),
+  ein Doppelklick öffnet sie im passenden
+  Programm. Das geht für Bilder, PDFs, Text-, Office-, Gestaltungs- und
+  Mediendateien (alte Office-Formate .doc/.xls/.ppt und SVG nicht). Alles andere, auch Programme und Skripte, zeigt
+  Bertfinity im Finder. An Claude gibst du eine Datei
+  mit der kleinen Sprechblase rechts in der Zeile (oder ⌘Enter).
+  Die Liste hält sich selbst aktuell: Neue Dateien bekommen einen
+  vollen Punkt, geänderte einen Ring, bis du sie ansiehst. Nennt
+  Claude im Ausgabefeld ein Bild aus dem Projekt, erscheint darunter
+  ein kleines Bild; ein Klick zeigt es groß.
 - Neustart: Beendest du Bertfinity, öffnet es beim nächsten Start alle
   Tabs wieder, und Claude setzt die Gespräche dort fort, wo du aufgehört
   hast. Schließt du einen Tab oder ein Projekt selbst, bleibt es zu.

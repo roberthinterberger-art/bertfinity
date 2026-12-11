@@ -226,6 +226,8 @@ async function restoreTabs() {
 // Früheres Gespräch im Tab fortsetzen (wie openProjectIn, nur mit --resume).
 async function resumeIn(tab, project, r) {
   tab.project = project || null;
+  tab.treeOpen = new Set();
+  tab.treeSel = null;
   tab.resume = r;
   if (project) {
     addRecent(project);
@@ -236,8 +238,11 @@ async function resumeIn(tab, project, r) {
   if (tab === active) { currentProject = tab.project; renderKunde(); renderProjectPanel(); loadSkills(); }
   renderTabs();
   refreshHistory(tab);
-  const cwd = r.cwd && await bf.fs.isDir(r.cwd) ? r.cwd : project;
+  // Früherer Ordner nur, wenn er im Projekt liegt (sonst nimmt main ihn nicht für die Dateiliste an).
+  const inProject = !project || r.cwd === project || r.cwd?.startsWith(project + '/');
+  const cwd = r.cwd && inProject && await bf.fs.isDir(r.cwd) ? r.cwd : project;
   await startShell(tab, cwd, `${await bf.claudeCmd()} --resume ${r.id}`);
+  if (tab.project === project) watchFiles(tab);
 }
 
 function tabLabel(tab) {
@@ -291,6 +296,7 @@ function closeTab(tab, force) {
     return;
   }
   tab.closed = true;
+  watchFiles(tab); // Ordner nicht mehr beobachten
   if (histTab === tab) closeHistory();
   if (tab.ptyId) { ptyToTab.delete(tab.ptyId); bf.pty.kill(tab.ptyId); }
   tab.term.dispose();
@@ -841,6 +847,8 @@ function renderPopover(chip) {
 // ---------- Projekt / Drop-Zone ----------
 async function openProjectIn(tab, dir) {
   tab.project = dir;
+  tab.treeOpen = new Set();
+  tab.treeSel = null;
   addRecent(dir);
   // Kunde, der diesem Projektordner zugeordnet ist ('' = bewusst keiner, null = nichts gemerkt).
   try { tab.kunde = (await bf.kunden.forProject(dir)) ?? null; } catch { tab.kunde = null; }
@@ -855,6 +863,7 @@ async function openProjectIn(tab, dir) {
   renderTabs();
   refreshHistory(tab);
   await startShell(tab, dir, await bf.claudeCmd());
+  if (tab.project === dir) watchFiles(tab); // erst jetzt kennt main den Ordner der Shell
 }
 
 // Ordner öffnen: im aktuellen Tab, wenn dort noch kein Projekt läuft, sonst in einem neuen.
@@ -878,6 +887,7 @@ function renderProjectPanel() {
 $('#projectClose').onclick = () => {
   const tab = active;
   tab.project = null;
+  watchFiles(tab);
   tab.resume = null; // Projekt bewusst geschlossen: das Gespräch nicht wiederherstellen
   tab.histCount = 0;
   if (histTab === tab) closeHistory();
@@ -1042,35 +1052,369 @@ $('#projectUpload').onclick = async () => {
   if (!r.ok) noticeBox('Spozfinder ließ sich nicht öffnen.');
 };
 
+// ---------- Dateiliste (Projektbaum) ----------
+// Klick markiert eine Datei, Doppelklick oder Enter öffnet sie im Standardprogramm, die Leertaste
+// zeigt sie in Quick Look (noch einmal: zu). An Claude geht sie nur über den Knopf rechts in der
+// Zeile oder ⌘Enter. Bilder, PDFs und Gestaltungsdateien bekommen ein Vorschaubild, sobald die
+// Zeile sichtbar wird (macht der Hauptprozess, dateien.js; hier kommt nur PNG als data:-Adresse an).
+// Der Hauptprozess beobachtet den Projektordner. Neues bekommt einen vollen Punkt, Geändertes
+// einen Ring, bis man die Datei markiert, öffnet, ansieht oder an Claude gibt (je Projekt, nur
+// in dieser Sitzung; beim ersten Öffnen ist nichts neu).
+const treeEl = $('#tree');
+const treeSvg = (body, size = 16) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const TREE_PAGE = '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>';
+const TREE_ICONS = {
+  dir: treeSvg('<path d="M3 6.5h6l2 2h10V19H3z"/>'),
+  image: treeSvg('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-9 8"/>'),
+  pdf: treeSvg(`${TREE_PAGE}<rect x="8" y="13" width="8" height="5" rx="1" fill="currentColor" fill-opacity=".5"/>`),
+  text: treeSvg(`${TREE_PAGE}<path d="M9 12h6M9 15h6M9 18h4"/>`),
+  design: treeSvg(`${TREE_PAGE}<rect x="8.5" y="11" width="7" height="7"/><path d="M8.5 11l7 7"/>`),
+  video: treeSvg('<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M17 10l4-2v8l-4-2"/>'),
+  other: treeSvg(TREE_PAGE),
+};
+const GIVE_ICON = treeSvg('<path d="M4 5h16v11h-9l-5 4v-4H4z"/><path d="M9 10.5h6M12.5 8l2.5 2.5-2.5 2.5"/>', 14);
+const TREE_KINDS = Object.entries({
+  image: 'png jpg jpeg webp gif svg heic tif tiff',
+  pdf: 'pdf',
+  text: 'md txt json js css html csv',
+  design: 'indd idml ai psd eps afdesign fig sketch',
+  video: 'mp4 mov webm m4v',
+}).flatMap(([kind, list]) => list.split(' ').map((e) => [e, kind]));
+const KIND_OF = new Map(TREE_KINDS);
+const fileKind = (name) => KIND_OF.get((name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase()) || 'other';
+const THUMB_KINDS = new Set(['image', 'pdf', 'design']);
+const thumbCache = new Map();  // Pfad -> data-URL ('' = gibt keins)
+const fileMarks = new Map();   // Projekt -> Map(Pfad -> 'new' | 'changed')
+const knownPaths = new Set();  // in dieser Sitzung schon gelistet (dann ist eine Änderung kein „neu“)
+const arriving = new Map();    // Pfad -> Zeit: Zeile leuchtet beim nächsten Zeichnen einmal auf
+let treeFocus = null;          // Pfad der Zeile mit Fokus (übersteht Neuzeichnen)
+let qlPath = null;             // gerade in Quick Look gezeigt
+let refocusing = false;
+
+const marksFor = (project) => {
+  if (!fileMarks.has(project)) fileMarks.set(project, new Map());
+  return fileMarks.get(project);
+};
+// Hat die Dateiliste schon ein Vorschaubild? (chatview.js: PDFs nur dann im Ausgabefeld)
+function hasThumb(p) { return !!thumbCache.get(p); }
+
+function watchFiles(tab) {
+  const run = tab.project && !tab.closed ? bf.files.watch(tab.key, tab.project) : bf.files.unwatch(tab.key);
+  run.catch(() => {});
+}
+
+// Vorschaubilder nur für sichtbare Zeilen (plus etwas Vorlauf) anfordern: nach dem Zeichnen,
+// beim Scrollen und bei Größenänderung. Bewusst ohne IntersectionObserver, der in verdeckten
+// Fenstern nicht meldet.
+let thumbTimer = null;
+function scheduleThumbs() {
+  if (thumbTimer) return;
+  thumbTimer = setTimeout(() => {
+    thumbTimer = null;
+    const box = treeEl.getBoundingClientRect();
+    for (const li of treeEl.querySelectorAll('li.want-thumb')) {
+      if (li.offsetParent === null) continue; // zugeklappt
+      const r = li.getBoundingClientRect();
+      if (r.bottom < box.top - 120 || r.top > box.bottom + 120) continue;
+      li.classList.remove('want-thumb');
+      loadThumb(li);
+    }
+  }, 60);
+}
+treeEl.addEventListener('scroll', scheduleThumbs, { passive: true });
+new ResizeObserver(scheduleThumbs).observe(treeEl);
+
+function showThumb(li, url) {
+  const ti = li.querySelector('.ti');
+  if (!ti || !/^data:image\/png;base64,/.test(url)) return;
+  const img = document.createElement('img');
+  img.alt = '';
+  img.draggable = false;
+  img.src = url;
+  ti.querySelector('svg')?.remove();
+  ti.prepend(img);
+  li.classList.add('has-thumb');
+}
+
+// main antwortet { url } | { none } (gibt keins: merken) | { retry } (z. B. Warteschlange voll,
+// Datei wird noch geschrieben, Projekt noch nicht angemeldet): später noch einmal, höchstens 6-mal.
+async function loadThumb(li) {
+  const p = li.dataset.path;
+  const tab = active;
+  if (!tab || !li.isConnected) return;
+  if (thumbCache.has(p)) { if (thumbCache.get(p)) showThumb(li, thumbCache.get(p)); return; }
+  let r = null;
+  try { r = await bf.files.thumb(tab.key, p, 'list'); } catch { r = { retry: true }; }
+  const url = typeof r?.url === 'string' ? r.url : '';
+  if (!url && !r?.none) {
+    const tries = Number(li.dataset.tries || 0) + 1;
+    li.dataset.tries = tries;
+    if (tries <= 6 && li.isConnected) { li.classList.add('want-thumb'); setTimeout(scheduleThumbs, 700 * tries); }
+    return;
+  }
+  thumbCache.set(p, url);
+  if (thumbCache.size > 3000) thumbCache.delete(thumbCache.keys().next().value);
+  if (url && li.isConnected && li.dataset.path === p) showThumb(li, url);
+}
+
+function treeRow(tab, item, depth) {
+  const li = document.createElement('li');
+  li.className = item.dir ? 'dir' : 'file';
+  li.dataset.path = item.path;
+  li.style.setProperty('--depth', depth);
+  li.tabIndex = 0;
+  li.setAttribute('role', 'treeitem');
+  const kind = item.dir ? 'dir' : fileKind(item.name);
+  const tw = document.createElement('span');
+  tw.className = 'tw';
+  const ti = document.createElement('span');
+  ti.className = 'ti';
+  ti.innerHTML = TREE_ICONS[kind]; // feste Zeichen, kein Text von außen
+  const tn = document.createElement('span');
+  tn.className = 'tn';
+  tn.textContent = item.name;
+  li.append(tw, ti, tn);
+  if (item.dir) {
+    li.title = `${item.path}\nRechtsklick: in Spozfinder zeigen`;
+    li.setAttribute('aria-expanded', 'false');
+  } else {
+    li.title = `${item.path}\nDoppelklick: öffnen\nLeertaste: Vorschau\nRechtsklick: in Spozfinder zeigen`;
+    const give = document.createElement('button');
+    give.type = 'button';
+    give.className = 'give';
+    give.tabIndex = -1;
+    give.title = 'An Claude geben (fügt den Dateinamen ins Eingabefeld ein)';
+    give.setAttribute('aria-label', 'An Claude geben');
+    give.innerHTML = GIVE_ICON;
+    li.append(give);
+    const mark = marksFor(tab.project).get(item.path);
+    if (mark) li.classList.add(mark === 'new' ? 'm-new' : 'm-changed');
+    if (Date.now() - (arriving.get(item.path) || 0) < 3000) li.classList.add('arrive');
+    arriving.delete(item.path);
+    if (THUMB_KINDS.has(kind)) {
+      if (thumbCache.get(item.path)) showThumb(li, thumbCache.get(item.path));
+      else if (!thumbCache.has(item.path)) li.classList.add('want-thumb');
+    }
+  }
+  if (tab.treeSel === item.path) li.classList.add('sel');
+  return li;
+}
+
 async function renderTree(ul, dir, depth) {
+  const tab = active;
+  if (!tab) return;
   const token = (ul.dataset.token = String(Math.random()));
   const items = await bf.fs.list(dir);
-  if (ul.dataset.token !== token) return; // inzwischen neu angefordert
-  ul.innerHTML = '';
+  if (ul.dataset.token !== token || active !== tab || !ul.isConnected) return; // inzwischen neu angefordert
+  ul.dataset.dir = dir;
+  ul.dataset.depth = depth;
+  ul.replaceChildren();
+  tab.treeOpen ||= new Set();
+  const opening = [];
   for (const item of items) {
-    const li = document.createElement('li');
-    li.className = item.dir ? 'dir' : 'file';
-    li.style.setProperty('--depth', depth);
-    li.textContent = item.name;
-    li.title = `${item.path}\nRechtsklick: in Spozfinder zeigen`;
-    li.oncontextmenu = (e) => { e.preventDefault(); bf.spoz.reveal(item.path); };
-    li.tabIndex = 0;
-    li.setAttribute('role', 'treeitem');
-    li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); li.click(); } };
+    knownPaths.add(item.path);
+    const li = treeRow(tab, item, depth);
     ul.append(li);
     if (item.dir && depth < 4) {
       const sub = document.createElement('ul');
       sub.hidden = true;
+      sub.setAttribute('role', 'group');
       ul.append(sub);
-      li.onclick = async () => {
-        if (sub.hidden && !sub.childElementCount) await renderTree(sub, item.path, depth + 1);
-        sub.hidden = !sub.hidden;
-        li.classList.toggle('open', !sub.hidden);
-      };
-    } else if (!item.dir) {
-      // Klick fügt @Pfad ins Terminal ein – so kann man Claude Dateien zeigen.
-      li.onclick = () => paste(`${pathRef(item.path.replace(currentProject + '/', ''))} `);
+      if (tab.treeOpen.has(item.path)) opening.push(setDirOpen(li, true));
     }
+  }
+  // Fokus ging beim Neuzeichnen verloren: zurück auf dieselbe Datei.
+  if (treeFocus && (!document.activeElement || document.activeElement === document.body)) {
+    const li = [...ul.children].find((l) => l.dataset.path === treeFocus);
+    refocusing = true; // nur Fokus zurück, kein neues Markieren (sonst wäre „geändert“ gleich weg)
+    try { li?.focus({ preventScroll: true }); } finally { refocusing = false; }
+  }
+  scheduleThumbs();
+  await Promise.all(opening);
+  refreshDirDots();
+}
+
+async function setDirOpen(li, open) {
+  const sub = li.nextElementSibling;
+  if (!li.classList.contains('dir') || sub?.tagName !== 'UL') return;
+  const tab = active;
+  const p = li.dataset.path;
+  if (open) tab.treeOpen.add(p); else tab.treeOpen.delete(p);
+  li.classList.toggle('open', open);
+  li.setAttribute('aria-expanded', String(open));
+  sub.hidden = !open;
+  if (open && !sub.childElementCount) await renderTree(sub, p, Number(li.style.getPropertyValue('--depth')) + 1);
+  if (open) scheduleThumbs();
+  refreshDirDots();
+}
+
+// Zugeklappte Ordner mit Neuem darin bekommen einen kleinen Punkt.
+function refreshDirDots() {
+  const marks = active?.project ? marksFor(active.project) : new Map();
+  const keys = [...marks.keys()];
+  for (const li of treeEl.querySelectorAll('li.dir')) {
+    const p = li.dataset.path + '/';
+    li.classList.toggle('m-inside', keys.some((k) => k.startsWith(p)));
+  }
+}
+
+function clearFileMark(p) {
+  const tab = active;
+  if (!tab?.project || !marksFor(tab.project).delete(p)) return;
+  for (const li of treeEl.querySelectorAll('li.file')) {
+    if (li.dataset.path === p) li.classList.remove('m-new', 'm-changed');
+  }
+  refreshDirDots();
+}
+
+function selectRow(li) {
+  if (!active) return;
+  for (const o of treeEl.querySelectorAll('li.sel')) if (o !== li) o.classList.remove('sel');
+  li.classList.add('sel');
+  active.treeSel = li.dataset.path;
+  if (li.classList.contains('file')) clearFileMark(li.dataset.path);
+}
+
+async function openFile(li) {
+  const tab = active;
+  const p = li.dataset.path;
+  if (!tab) return;
+  selectRow(li);
+  let r = { ok: false, reason: 'failed' };
+  try { r = await bf.files.open(tab.key, p); } catch { /* bleibt failed */ }
+  const name = p.split('/').pop();
+  if (r.reason === 'finder') setNote(tab, 'quiet', `„${name}“ öffnet Bertfinity nicht selbst (nur Bilder, PDFs, Text-, Office-, Gestaltungs- und Mediendateien; nie Programme oder Skripte). Die Datei wird im Finder gezeigt.`);
+  else if (r.reason === 'failed') setNote(tab, 'warn', `„${name}“ ließ sich nicht öffnen. Vielleicht gibt es auf diesem Mac kein Programm dafür.`);
+  else if (r.reason === 'missing' || r.reason === 'outside') renderProjectPanel();
+}
+
+async function quickLook(li) {
+  const p = li.dataset.path;
+  if (!active) return;
+  selectRow(li);
+  if (qlPath === p) { qlPath = null; bf.files.closeQuickLook().catch(() => {}); return; }
+  let r = false;
+  try { r = await bf.files.quickLook(active.key, p); } catch { /* keine Vorschau */ }
+  if (r === true) qlPath = p;
+  else if (r === 'finder') setNote(active, 'quiet', `Für „${p.split('/').pop()}“ gibt es in Bertfinity keine Vorschau. Die Datei wird im Finder gezeigt.`);
+}
+// Kommt das Fenster wieder nach vorn, ist Quick Look meist zu (dort mit Leertaste oder Esc geschlossen).
+window.addEventListener('focus', () => { qlPath = null; });
+
+function giveToClaude(li) {
+  const tab = active;
+  if (!tab?.project) return;
+  selectRow(li);
+  const p = li.dataset.path;
+  paste(`${pathRef(p.startsWith(tab.project + '/') ? p.slice(tab.project.length + 1) : p)} `);
+}
+
+const visibleRows = () => [...treeEl.querySelectorAll('li')].filter((l) => l.offsetParent !== null);
+const rowOf = (e) => e.target.closest?.('#tree li');
+
+// Kein Fokus auf den Knopf „An Claude geben“: sonst gäbe die Leertaste die Datei noch einmal.
+treeEl.addEventListener('mousedown', (e) => { if (e.target.closest('.give')) e.preventDefault(); });
+treeEl.addEventListener('focusin', (e) => {
+  const li = rowOf(e);
+  if (!li) return;
+  treeFocus = li.dataset.path;
+  if (!refocusing) selectRow(li);
+});
+treeEl.addEventListener('focusout', (e) => { if (!treeEl.contains(e.relatedTarget)) treeFocus = null; });
+treeEl.addEventListener('click', (e) => {
+  const li = rowOf(e);
+  if (!li) return;
+  if (e.target.closest('.give')) { giveToClaude(li); return; }
+  if (li.classList.contains('dir')) setDirOpen(li, !li.classList.contains('open'));
+  else selectRow(li);
+});
+treeEl.addEventListener('dblclick', (e) => {
+  const li = rowOf(e);
+  if (li?.classList.contains('file') && !e.target.closest('.give')) openFile(li);
+});
+treeEl.addEventListener('contextmenu', (e) => {
+  const li = rowOf(e);
+  if (!li) return;
+  e.preventDefault();
+  bf.spoz.reveal(li.dataset.path);
+});
+treeEl.addEventListener('keydown', (e) => {
+  const li = rowOf(e);
+  if (!li || e.altKey || e.ctrlKey) return;
+  const isDir = li.classList.contains('dir');
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (isDir) setDirOpen(li, !li.classList.contains('open'));
+    else if (e.metaKey) giveToClaude(li);
+    else openFile(li);
+  } else if (e.key === ' ' && !e.metaKey) {
+    e.preventDefault();
+    if (!isDir) quickLook(li);
+  } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.metaKey) {
+    e.preventDefault();
+    const rows = visibleRows();
+    const next = rows[rows.indexOf(li) + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (next) { next.focus(); selectRow(next); next.scrollIntoView({ block: 'nearest' }); }
+  } else if (e.key === 'ArrowRight' && isDir && !li.classList.contains('open')) {
+    e.preventDefault();
+    setDirOpen(li, true);
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    if (isDir && li.classList.contains('open')) setDirOpen(li, false);
+    else {
+      const up = li.parentElement?.previousElementSibling; // zum Ordner darüber
+      if (up?.tagName === 'LI') { up.focus(); selectRow(up); }
+    }
+  }
+});
+
+// Projektordner hat sich geändert (Hauptprozess, gebündelt): betroffene Ordner neu zeichnen.
+let lastHop = 0;
+bf.files.onChanged((m) => {
+  const tab = tabs.get(m?.tab);
+  if (!tab?.project || tab.closed) return;
+  if (m.many) { if (tab === active) renderProjectPanel(); return; }
+  const root = tab.project + '/';
+  const marks = marksFor(tab.project);
+  const dirs = new Set();
+  let fresh = false;
+  for (const [k, t] of arriving) if (Date.now() - t > 3000) arriving.delete(k);
+  for (const c of Array.isArray(m.changes) ? m.changes : []) {
+    if (typeof c?.path !== 'string' || !c.path.startsWith(root)) continue;
+    dirs.add(c.path.slice(0, c.path.lastIndexOf('/')));
+    thumbCache.delete(c.path);
+    if (c.kind === 'gone') {
+      for (const k of [...marks.keys()]) if (k === c.path || k.startsWith(c.path + '/')) marks.delete(k);
+      knownPaths.delete(c.path);
+      continue;
+    }
+    if (c.kind !== 'file') continue;
+    const isNew = !!c.born && !knownPaths.has(c.path);
+    if (marks.get(c.path) !== 'new') marks.set(c.path, isNew ? 'new' : 'changed');
+    arriving.set(c.path, Date.now());
+    if (isNew) fresh = true;
+  }
+  if (tab !== active) return;
+  for (const ul of [treeEl, ...treeEl.querySelectorAll('ul')]) {
+    if (!dirs.has(ul.dataset.dir)) continue;
+    if (ul.hidden) ul.replaceChildren(); // zugeklappt: beim Aufklappen neu lesen
+    else renderTree(ul, ul.dataset.dir, Number(ul.dataset.depth));
+  }
+  refreshDirDots();
+  if (fresh) hopClaude();
+});
+
+// Pixel-Freude: Neue Datei da – Claudes Figur oben hüpft einmal (höchstens alle 20 s).
+// Nur am Bild, nicht am Schild (.agent), damit die Lämpchen-Zustände unberührt bleiben.
+function hopClaude() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || Date.now() - lastHop < 20000) return;
+  lastHop = Date.now();
+  for (const av of document.querySelectorAll('.agent[data-id="claude"] .av')) {
+    av.classList.remove('hop');
+    av.getBoundingClientRect();
+    av.classList.add('hop');
+    av.addEventListener('animationend', () => av.classList.remove('hop'), { once: true });
+    setTimeout(() => av.classList.remove('hop'), 600); // verdeckte Figur meldet kein animationend
   }
 }
 

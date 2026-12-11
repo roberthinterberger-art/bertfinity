@@ -152,20 +152,30 @@
       ],
     },
     {
-      id: 'dateien', g: 'start', t: 'Dateien an Claude geben', map: ['tree'],
-      s: 'Zeig Claude, um welche Datei es geht, statt den Pfad abzutippen.',
+      id: 'dateien', g: 'start', t: 'Dateien ansehen und an Claude geben', map: ['tree'],
+      s: 'Links siehst du, was im Projekt liegt und was Claude gerade gemacht hat, ohne in den Finder zu wechseln.',
       steps: [
-        'Klick im Projektbaum links auf eine Datei: Sie landet als @Verweis im Eingabefeld.',
-        'Oder zieh Dateien und Ordner aus dem Finder ins Eingabefeld.',
-        'Mit + im Eingabefeld wählst du Dateien zum Anhängen aus.',
+        'Bilder, PDFs und Gestaltungsdateien zeigen in der Liste ein kleines Vorschaubild, andere Dateien ein Symbol.',
+        'Ein Klick markiert eine Datei. Die Leertaste zeigt sie groß in der Vorschau (Quick Look, bei Bildern, PDFs, Gestaltungsdateien, Texten und Videos), noch einmal Leertaste schließt sie. Ein Doppelklick öffnet sie im passenden Programm, Enter geht auch. Mit den Pfeiltasten gehst du durch die Liste.',
+        'Die Liste hält sich selbst aktuell. Neue Dateien bekommen einen vollen Punkt, geänderte einen Ring, ein zugeklappter Ordner einen kleinen Punkt, wenn darin etwas Neues liegt. Der Punkt verschwindet, sobald du die Datei markierst oder ansiehst.',
+        'An Claude geben: Klick auf die kleine Sprechblase rechts in der Zeile (oder ⌘Enter). Die Datei landet als @Verweis im Eingabefeld.',
+        'Nennt Claude im Ausgabefeld ein Bild aus dem Projekt, erscheint darunter ein kleines Bild. Ein Klick darauf zeigt es groß.',
+        'Rechtsklick auf eine Datei zeigt sie in Spozfinder. Du kannst auch Dateien aus dem Finder ins Eingabefeld ziehen oder sie mit + anhängen.',
       ],
-      k: 'datei dateien pfad anhängen ziehen baum @ verweis bild pdf',
-      show: [{ sel: '#tree', title: 'Projektbaum', text: 'Ein Klick auf eine Datei fügt sie als @Verweis ein. Ordner klappen auf.', missing: 'Den Projektbaum siehst du, sobald ein Projekt offen ist.' }],
+      k: 'datei dateien pfad anhängen ziehen baum liste @ verweis bild bilder pdf vorschau vorschaubild quick look leertaste doppelklick öffnen neu geändert punkt ergebnis ergebnisse sehen',
+      show: [
+        { sel: '#tree', title: 'Deine Dateien', text: 'Bilder und PDFs mit Vorschaubild. Klick markiert, Leertaste zeigt groß, Doppelklick öffnet. Neues hat einen Punkt.', missing: 'Die Dateiliste siehst du, sobald ein Projekt offen ist.' },
+        { sel: '#tree li.file', title: 'An Claude geben', text: 'Fährst du über eine Zeile oder markierst sie, erscheint rechts die kleine Sprechblase. Ein Klick darauf (oder ⌘Enter) gibt die Datei an Claude.', missing: 'Sobald das Projekt Dateien hat, steht hier die erste.' },
+      ],
       focus: { x: 0, y: 84, w: 372, h: 186 },
       scene: () => [
-        box(6, 112, 70, 8, 'hl', 'in1', 'logo.svg'),
-        cur(44, 116),
-        box(126, 246, 46, 10, 'pill', 'move2', '@logo.svg', [-110, -130]),
+        box(6, 112, 76, 8, 'hl', 'in1', 'logo.png'),
+        box(8, 113, 6, 6, 'thumb', 'in1'),
+        box(12.5, 111.8, 2.6, 2.6, 'dot', 'in2'),
+        box(150, 70, 96, 70, 'win', 'in3'),
+        box(162, 82, 72, 50, 'thumb big', 'in3'),
+        cur(74, 116, 'click', [36, 30]),
+        box(126, 246, 46, 10, 'pill', 'move2', '@logo.png', [-110, -130]),
       ],
     },
     {
@@ -617,6 +627,7 @@
   // Rundgang für Einsteiger: die wichtigsten Stellen der Reihe nach.
   const TOUR = [
     { sel: '#dropzone', title: 'Hier fängt alles an', text: 'Zieh einen Projektordner hierher oder klick und wähl ihn aus. Claude startet dann in diesem Ordner, jedes Projekt in einem eigenen Tab.' },
+    { sel: '#tree', title: 'Deine Dateien', text: 'Hier siehst du, was im Projekt liegt, mit kleinen Vorschaubildern. Leertaste zeigt eine Datei groß, Doppelklick öffnet sie. Was Claude neu macht, bekommt einen Punkt. An Claude gibst du eine Datei mit der kleinen Sprechblase rechts in der Zeile.' },
     { sel: '#agents', title: 'Dein Team', text: 'Jede Figur ist ein Agent. Grau heißt Ruhe, grün heißt: Sie arbeitet. Bernstein bei Claude heißt: Claude wartet auf dich. Klick auf eine Figur für Postfach und geplante Aufgaben.' },
     { sel: '#composerToggle, #chatToggle', title: 'Eingabefeld und Ausgabefeld', text: 'Eingeschaltet schreibst du unten in ein Feld und liest Claudes Antworten wie in einem Chat. Ausgeschaltet siehst du das reine Terminal.' },
     { sel: '#orderBtn', title: 'Auftrag geben', text: 'Für größere Aufgaben: Claude plant als Projektleiter, verteilt an die Agenten und lässt prüfen. Vor dem Veröffentlichen fragt Claude dich immer.' },
@@ -652,7 +663,10 @@
     add('m-kunde', 6, 91, 76, 10).innerHTML = '<span>Kunde</span><i>Automatisch</i>';
     add('m-ln w', 8, 106, 36, 3);
     add('m-ico', 64, 105, 6, 5); add('m-ico cloud', 73, 105, 6, 5);
-    for (let i = 0; i < 6; i++) add('m-ln', 12, 114 + i * 8, [46, 38, 54, 30, 42, 36][i], 2.5);
+    for (let i = 0; i < 6; i++) {
+      add('m-thumb' + (i === 1 ? ' img' : ''), 9, 113 + i * 8, 4, 4);
+      add('m-ln', 16, 114 + i * 8, [42, 34, 50, 28, 38, 32][i], 2.5);
+    }
     add('m-btn big', 6, 228, 76, 16, 'Stand merken');
     add('m-btn', 6, 247, 76, 9, 'Browser öffnen');
     add('m-btn', 6, 258, 76, 9, 'Claude Desktop');
@@ -940,7 +954,7 @@
     const actions = h('div', 'hilfe-actions');
     const tour = h('button', 'hilfe-show', 'Rundgang starten');
     tour.onclick = () => { closeHelp(true); startTour(TOUR); };
-    actions.append(tour, h('span', 'hilfe-note', `${TOUR.length} Stationen, etwa zwei Minuten.`));
+    actions.append(tour, h('span', 'hilfe-note', `${TOUR.filter((st) => visibleRect(st.sel)).length} Stationen, etwa zwei Minuten.`));
     intro.append(actions);
     body.append(st, cap, intro);
   }

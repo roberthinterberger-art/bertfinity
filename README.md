@@ -69,7 +69,7 @@ Bertfinity sammelt keine Daten: keine Statistik, keine Konten, keine Werbung. Be
 
 ## Lizenz
 
-Bertfinity steht unter der [MIT-Lizenz](LICENSE).
+Bertfinity ist kostenlos und bleibt es. Jeder darf es nutzen, auch beruflich und in Firmen, und für sich anpassen. Was nicht erlaubt ist: Bertfinity oder eine umgebaute Fassung als eigenes, konkurrierendes Produkt anbieten, verkaufen oder unter anderem Namen verbreiten. Rechtlich gilt ab Version 0.2.20 die [PolyForm Shield License 1.0.0](LICENSE); Versionen bis 0.2.19 bleiben unter MIT. Name, App-Symbol und Figuren sind gesondert geschützt (Figuren: CC BY-NC-ND 4.0). Alles Weitere steht in [LICENSE](LICENSE).
 
 Mitgelieferte Teile anderer Urheber behalten ihre eigene Lizenz, die jeweils im Ordner liegt:
 

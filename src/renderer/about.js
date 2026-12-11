@@ -59,7 +59,7 @@
     spende.append(sw);
     box.append(spende);
 
-    box.append(el('p', 'about-legal', `© ${ABOUT.year} ${ABOUT.author}. Freie Software unter der MIT-Lizenz, ohne Gewähr. `
+    box.append(el('p', 'about-legal', `© ${ABOUT.year} ${ABOUT.author}. Kostenlos nutzbar, auch beruflich; nicht weiterverkaufen (PolyForm Shield 1.0.0, siehe LICENSE), ohne Gewähr. `
       + 'Claude und Claude Code sind Marken von Anthropic. Bertfinity ist ein unabhängiges Hobbyprojekt.'));
 
     const close = el('div', 'actions');

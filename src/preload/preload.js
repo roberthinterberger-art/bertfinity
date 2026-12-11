@@ -18,6 +18,16 @@ contextBridge.exposeInMainWorld('bf', {
     prepareStand: (dir) => ipcRenderer.invoke('stand:prepare', dir),
     existing: (paths) => ipcRenderer.invoke('fs:existing', paths),
   },
+  // Dateiliste (dateien.js): nur Dateien im Projektordner des Tabs. size: 'list' | 'big'.
+  files: {
+    watch: (tab, dir) => ipcRenderer.invoke('files:watch', { tab, dir }),
+    unwatch: (tab) => ipcRenderer.invoke('files:unwatch', tab),
+    thumb: (tab, file, size) => ipcRenderer.invoke('files:thumb', { tab, file, size }),
+    quickLook: (tab, file) => ipcRenderer.invoke('files:quickLook', { tab, file }),
+    closeQuickLook: () => ipcRenderer.invoke('files:closeQuickLook'),
+    open: (tab, file) => ipcRenderer.invoke('files:open', { tab, file }),
+    onChanged: (cb) => ipcRenderer.on('files:changed', (_e, m) => cb(m)),
+  },
   onMenu: (cb) => ipcRenderer.on('menu', (_e, c) => cb(c)),
   // „Über Bertfinity“
   appInfo: () => ipcRenderer.invoke('app:info'),
