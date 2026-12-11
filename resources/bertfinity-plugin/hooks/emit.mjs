@@ -24,6 +24,8 @@ process.stdin.on('end', () => {
     agent_type: ev.agent_type,
     tool_name: ev.tool_name,
     notification_type: ev.notification_type,
+    // Nur die Fehlerart (z. B. rate_limit), nicht den Fehlertext: daraus macht die App einen deutschen Hinweis.
+    error: ev.hook_event_name === 'StopFailure' && typeof ev.error === 'string' ? ev.error.slice(0, 40) : undefined,
     subagent_type: ev.tool_input?.subagent_type,
     transcript: ev.agent_id ? undefined : ev.transcript_path,
     cwd: ev.agent_id ? undefined : ev.cwd, // damit Bertfinity das Gespräch nach einem Neustart im richtigen Ordner fortsetzt

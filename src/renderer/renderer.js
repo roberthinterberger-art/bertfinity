@@ -79,8 +79,14 @@ function createTab(project, restore) {
 
   const btn = document.createElement('div');
   btn.className = 'tab';
-  btn.innerHTML = `<span class="light"></span><span class="tab-name"></span><button class="tab-hist" title="Frühere Gespräche" hidden>${HIST_ICON}</button><button class="tab-close" title="Tab schließen (⌘W)">✕</button>`;
+  btn.innerHTML = `<span class="light"></span><span class="tab-name"></span><button class="tab-kunde" hidden></button><button class="tab-hist" title="Frühere Gespräche" hidden>${HIST_ICON}</button><button class="tab-close" title="Tab schließen (⌘W)">✕</button>`;
   btn.onclick = () => activateTab(tab);
+  // Kundenschild: öffnet die Kundenwahl links (dieselbe Auswahl wie „Kunde“).
+  btn.querySelector('.tab-kunde').onclick = (e) => {
+    e.stopPropagation();
+    if (tab !== active) activateTab(tab);
+    try { kundeSel.showPicker(); } catch { kundeSel.focus(); }
+  };
   btn.querySelector('.tab-close').onclick = (e) => { e.stopPropagation(); closeTab(tab); };
   btn.querySelector('.tab-hist').onclick = (e) => { e.stopPropagation(); toggleHistory(tab); };
   $('#tabs').insertBefore(btn, $('#newTab'));
@@ -224,6 +230,8 @@ async function resumeIn(tab, project, r) {
   if (project) {
     addRecent(project);
     try { tab.kunde = (await bf.kunden.forProject(project)) ?? null; } catch { tab.kunde = null; }
+    tab.autoCwd = null;
+    refreshAutoKunde(tab);
   }
   if (tab === active) { currentProject = tab.project; renderKunde(); renderProjectPanel(); loadSkills(); }
   renderTabs();
@@ -246,7 +254,9 @@ function renderTabs() {
     tab.btn.classList.toggle('on', tab === active);
     const busy = tab.claudeState !== 'off' || tab.running.size > 0;
     tab.btn.classList.toggle('busy', busy);
-    tab.btn.classList.toggle('waiting', tab.claudeState === 'waiting');
+    tab.btn.classList.toggle('waiting', tab.claudeState === 'waiting' || !!tab.asking);
+    tab.btn.classList.toggle('failed', !!tab.failed && !busy);
+    renderTabKunde(tab);
   }
   $('#noTabs').hidden = tabs.size > 0;
   saveTabs();
@@ -255,7 +265,9 @@ function renderTabs() {
 function activateTab(tab) {
   active = tab;
   currentProject = tab.project;
+  if (document.hasFocus()) markSeen(tab);
   renderKunde();
+  renderNote();
   for (const t of tabs.values()) t.host.hidden = t !== tab;
   for (const t of tabs.values()) t.game?.setActive(t === tab); // Spiel-Tab (spiel.js) pausiert im Hintergrund
   requestAnimationFrame(() => {
@@ -285,6 +297,8 @@ function closeTab(tab, force) {
   tab.host.remove();
   tab.btn.remove();
   tabs.delete(tab.key);
+  if (tab.unseen) sendBadge();
+  bf.notify.seen(tab.key);
   if (!tabs.size) { showNoTabs(); return; }
   if (active === tab) activateTab([...tabs.values()].at(-1));
   else renderTabs();
@@ -295,6 +309,7 @@ function showNoTabs() {
   active = null;
   currentProject = null;
   renderKunde();
+  renderNote();
   renderProjectPanel();
   rebuildDynamicChips();
   refreshLights();
@@ -350,7 +365,7 @@ async function startShellNow(tab, cwd, command) {
   await reportKunde(tab); // vor dem Start, damit der Hook den Kunden schon kennt
   tab.ptyId = await bf.pty.create({ cols: tab.term.cols, rows: tab.term.rows, cwd, tab: tab.key });
   ptyToTab.set(tab.ptyId, tab);
-  if (command) bf.pty.write(tab.ptyId, command + '\r');
+  if (command) { bf.pty.write(tab.ptyId, command + '\r'); tab.claudeLaunchedAt = Date.now(); } // Befehl ist immer claude …
   if (tab === active) tab.term.focus();
 }
 
@@ -375,29 +390,130 @@ function pathRef(p) {
   return /\s/.test(p) ? `@"${p.replace(/"/g, '')}"` : `@${p}`;
 }
 
-// Sorgt dafür, dass im Tab Claude läuft.
+// Sorgt dafür, dass im Tab Claude läuft. true, wenn Claude bereit ist. Startet Claude nicht
+// rechtzeitig (Rückfrage im Terminal, Anmeldung fehlt, Statusmeldungen aus), wird nichts
+// eingefügt – sonst landete der Text in der Shell –, und über dem Terminal steht ein Hinweis.
 async function ensureClaude(tab) {
   if (tab.starting) await tab.starting.catch(() => {}); // Shell startet gerade noch
-  if (!tab.claudeRunning) {
-    if (!tab.ptyId) await startShell(tab, tab.project);
-    bf.pty.write(tab.ptyId, (await bf.claudeCmd()) + '\r');
-    await new Promise((resolve) => {
-      const t0 = Date.now();
-      const iv = setInterval(() => {
-        if (tab.claudeRunning || Date.now() - t0 > 15000) { clearInterval(iv); setTimeout(resolve, 600); }
-      }, 150);
-    });
+  if (tab.claudeRunning) return true;
+  // Ohne Statusmeldungen weiß Bertfinity nie, ob Claude läuft: nichts schreiben, nichts einfügen.
+  if (hookDown) {
+    setNote(tab, 'warn', `${HOOK_DOWN} Darum weiß Bertfinity nicht, ob Claude im Tab läuft, und hat nichts eingefügt.`);
+    return false;
   }
+  if (!tab.ptyId) await startShell(tab, tab.project);
+  if (tab.closed || !tab.ptyId) return false;
+  // Den Startbefehl nur schicken, wenn nicht gerade schon einer unterwegs ist (Projekt öffnen,
+  // Neustart) und wirklich die Shell vorn ist – sonst landete „claude“ in Claudes Eingabe
+  // oder beantwortete die Vertrauensfrage. Andernfalls nur auf den Start warten.
+  const recent = Date.now() - (tab.claudeLaunchedAt || 0) < 20000;
+  let atShell = false;
+  // Frisch geöffnete Shell: Startdateien laufen evtl. noch kurz vorn, bis zu 3 s warten.
+  for (const t0 = Date.now(); !recent && !tab.closed && tab.ptyId && Date.now() - t0 < 3000; await sleep(150)) {
+    try { atShell = await bf.pty.atShell(tab.ptyId); } catch { atShell = false; }
+    if (atShell) break;
+  }
+  if (tab.closed || !tab.ptyId) return false;
+  if (tab.claudeRunning) return true;
+  if (!recent && atShell) {
+    bf.pty.write(tab.ptyId, (await bf.claudeCmd()) + '\r');
+    tab.claudeLaunchedAt = Date.now();
+  }
+  const ok = await new Promise((resolve) => {
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      if (tab.closed) { clearInterval(iv); resolve(false); }
+      else if (tab.claudeRunning) { clearInterval(iv); setTimeout(() => resolve(true), 600); }
+      else if (Date.now() - t0 > 15000) { clearInterval(iv); resolve(false); }
+    }, 150);
+  });
+  if (!ok && !tab.closed) {
+    setNote(tab, 'warn', hookDown
+      ? `${HOOK_DOWN} Darum weiß Bertfinity nicht, ob Claude im Tab läuft, und hat nichts eingefügt.`
+      : 'Claude ist in diesem Tab nicht rechtzeitig gestartet, darum wurde nichts eingefügt. Schau ins Terminal: Vielleicht wartet dort eine Frage (zum Beispiel, ob du dem Ordner vertraust) oder die Anmeldung fehlt (dann /login). Danach bitte noch einmal klicken.',
+      { start: true });
+  }
+  return ok;
 }
 
-// Sorgt dafür, dass im aktiven Tab Claude läuft, und fügt dann Text ein.
+// Sorgt dafür, dass im aktiven Tab Claude läuft, und fügt dann Text ein. true, wenn eingefügt.
 async function pasteToClaude(text, direct) {
   if (!active || active.game) createTab(); // kein Tab offen oder Spiel-Tab: Claude in einem neuen Tab
   const tab = active;
-  if (!tab) return;
-  await ensureClaude(tab);
-  if (tab === active) paste(text, direct);
+  if (!tab) return false;
+  if (!await ensureClaude(tab)) return false;
+  if (tab !== active) return false;
+  paste(text, direct);
+  return true;
 }
+
+// ---------- Hinweise über dem Terminal ----------
+// Je Tab höchstens ein Hinweis (tab.note = { kind, text }); kind: err (rot), warn, quiet (leise).
+// Dazu ein allgemeiner (globalNote), z. B. wenn die Statusmeldungen ausfallen. Nur Text, nie HTML.
+let globalNote = null;
+let hookDown = false;
+const HOOK_DOWN = 'Bertfinity bekommt gerade keine Statusmeldungen von Claude. Das Terminal läuft normal, aber Lämpchen, Ausgabefeld und Mitteilungen bleiben still. Ein Neustart von Bertfinity hilft meistens.';
+// extra: { start: true } = Claude startete nicht; { composer: true } = Hinweis aus composer.js.
+function setNote(tab, kind, text, extra) {
+  if (!tab) return;
+  tab.note = text ? { ...extra, kind, text } : null;
+  if (tab === active) renderNote();
+}
+function renderNote() {
+  const n = active?.note || globalNote;
+  const box = $('#tabNote');
+  box.hidden = !n;
+  if (!n) return;
+  box.dataset.kind = n.kind;
+  $('#tabNoteText').textContent = n.text;
+}
+$('#tabNoteClose').onclick = () => {
+  if (active?.note) setNote(active, null);
+  else { globalNote = null; renderNote(); }
+  focusTerminal();
+};
+function showHookDown() {
+  if (hookDown) return;
+  hookDown = true;
+  globalNote = { kind: 'warn', text: HOOK_DOWN };
+  renderNote();
+}
+bf.onHookDown(showHookDown);
+
+// Claude-Fehler (StopFailure, Feld „error“ laut Claude-Code-Doku) auf Deutsch, mit Ausweg.
+// Unbekannte Arten bekommen den allgemeinen Satz.
+const FEHLER = {
+  authentication_failed: 'Claude hat abgebrochen: Die Anmeldung ist abgelaufen oder ungültig. Gib hier /login ein, melde dich neu an und schick die Nachricht dann noch einmal.',
+  oauth_org_not_allowed: 'Claude hat abgebrochen: Mit dieser Anmeldung darf Claude Code hier nicht arbeiten. Gib /login ein und melde dich mit dem richtigen Konto an.',
+  rate_limit: 'Claude hat abgebrochen: Das Nutzungslimit ist erreicht. Wann es weitergeht, steht im Terminal (und rechts oben bei den Balken). Danach die Nachricht noch einmal schicken.',
+  server_error: 'Claude hat abgebrochen: Die Server von Claude sind gerade überlastet oder gestört. Warte ein paar Minuten und schick die Nachricht noch einmal.',
+  billing_error: 'Claude hat abgebrochen: Mit der Abrechnung deines Claude-Kontos stimmt etwas nicht. Schau auf claude.ai in den Einstellungen nach.',
+  account_on_hold: 'Claude hat abgebrochen: Dein Claude-Konto ist gerade gesperrt. Schau auf claude.ai in den Einstellungen nach.',
+  max_output_tokens: 'Claude hat abgebrochen: Die Antwort wurde zu lang. Bitte Claude, in kleineren Schritten weiterzumachen.',
+};
+const FEHLER_SONST = 'Claude hat mit einem Fehler abgebrochen. Schick die Nachricht noch einmal. Hilft das nicht, steht der genaue Fehler im Terminal.';
+
+// ---------- Mitteilungen (macOS) und Zahl am Dock ----------
+// Nur wenn das Fenster nicht vorn liegt. Je Tab und Art (fertig, wartet, fehler) höchstens eine
+// Mitteilung, bis der Tab angesehen wurde. Die Zahl am Dock zählt ungesehene Tabs.
+function sendBadge() { bf.notify.badge([...tabs.values()].filter((t) => t.unseen).length); }
+function notifyTab(tab, kind) {
+  if (tab.game || tab.closed || document.hasFocus()) return;
+  tab.notified ||= new Set();
+  if (!tab.unseen) { tab.unseen = true; sendBadge(); }
+  if (tab.notified.has(kind)) return;
+  tab.notified.add(kind);
+  bf.notify.tab(tab.key, kind, tabLabel(tab));
+}
+function markSeen(tab) {
+  if (!tab || (!tab.unseen && !tab.notified?.size)) return;
+  tab.unseen = false;
+  tab.notified?.clear();
+  sendBadge();
+  bf.notify.seen(tab.key);
+}
+window.addEventListener('focus', () => markSeen(active));
+bf.notify.onOpen((key) => { const t = tabs.get(key); if (t) { activateTab(t); markSeen(t); } });
 function focusTerminal() { if (composer.visible()) composer.focus(); else active?.term.focus(); }
 
 // ---------- Agenten-Leiste ----------
@@ -558,13 +674,29 @@ bf.onHook((ev) => {
   }
   if (ev.transcript && ev.transcript !== tab.transcript) { tab.transcript = ev.transcript; tab.chat = null; }
   // Rückfragen und Plan-Freigaben stehen nur im Terminal: so lange das Ausgabefeld zurückstellen.
-  if (ev.event === 'PreToolUse' && /^(AskUserQuestion|ExitPlanMode)$/.test(ev.tool_name)) tab.asking = true;
+  if (ev.event === 'PreToolUse' && /^(AskUserQuestion|ExitPlanMode)$/.test(ev.tool_name)) { tab.asking = true; notifyTab(tab, 'wartet'); }
   else if (/^(PostToolUse|PostToolUseFailure|UserPromptSubmit|Stop|StopFailure|SessionEnd)$/.test(ev.event)) tab.asking = false;
+  // Fehler-Hinweis gilt bis zur nächsten Nachricht oder einem neuen Start von Claude.
+  if (/^(UserPromptSubmit|SessionStart)$/.test(ev.event)) {
+    tab.failed = false;
+    if (tab.note && !tab.note.composer) {
+      // Claude startete zu langsam: Hinweis ersetzen, damit der Nutzer weiß, dass er jetzt klicken kann.
+      if (ev.event === 'SessionStart' && tab.note.start) setNote(tab, 'quiet', 'Claude läuft jetzt in diesem Tab. Bitte noch einmal klicken.');
+      else setNote(tab, null);
+    }
+  }
+  // Kunde bei „Automatisch“: wie der Hook nach dem Ordner, in dem Claude gerade arbeitet.
+  if (ev.cwd && !ev.agent_id && ev.cwd !== tab.autoCwd) {
+    tab.autoCwd = ev.cwd;
+    refreshAutoKunde(tab);
+  }
   tab.handoff?.onEvent(ev);
   switch (ev.event) {
     case 'SessionStart':
       tab.claudeRunning = true; // Claude ist bereit, arbeitet aber noch nicht
       tab.claudeState = 'off';
+      tab.composerSeen = false; // composer.js: Eingabezeile in diesem Gespräch schon erkannt?
+      tab.lastStop = 0;
       setTimeout(() => measureCtx(tab), 500); // z. B. fortgesetztes langes Gespräch
       break;
     case 'UserPromptSubmit':
@@ -573,6 +705,7 @@ bf.onHook((ev) => {
       break;
     case 'PermissionRequest':
       tab.claudeState = 'waiting';
+      notifyTab(tab, 'wartet');
       break;
     case 'PreToolUse':
     case 'PostToolUse':
@@ -581,11 +714,22 @@ bf.onHook((ev) => {
     case 'Notification':
       if (ev.notification_type === 'permission_prompt') tab.claudeState = 'waiting';
       if (ev.notification_type === 'idle_prompt') tab.claudeState = 'off';
+      // Nur belegte Arten (Claude-Code-Doku), die auf den Nutzer warten; alle anderen ignorieren.
+      if (/^(permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input)$/.test(ev.notification_type || '')) notifyTab(tab, 'wartet');
       break;
     case 'Stop':
     case 'StopFailure':
       tab.claudeState = 'off';
+      tab.lastStop = Date.now();
       setTimeout(() => measureCtx(tab), 500); // Claude schreibt die Antwort gerade noch in den Verlauf
+      if (ev.event === 'StopFailure') {
+        tab.failed = true;
+        const err = typeof ev.error === 'string' && Object.hasOwn(FEHLER, ev.error) ? FEHLER[ev.error] : FEHLER_SONST;
+        setNote(tab, 'err', err);
+        notifyTab(tab, 'fehler');
+      } else {
+        notifyTab(tab, 'fertig');
+      }
       break;
     case 'SessionEnd':
       tab.claudeRunning = false;
@@ -700,6 +844,8 @@ async function openProjectIn(tab, dir) {
   addRecent(dir);
   // Kunde, der diesem Projektordner zugeordnet ist ('' = bewusst keiner, null = nichts gemerkt).
   try { tab.kunde = (await bf.kunden.forProject(dir)) ?? null; } catch { tab.kunde = null; }
+  tab.autoCwd = null;
+  refreshAutoKunde(tab);
   if (tab === active) renderKunde();
   if (tab === active) {
     currentProject = dir;
@@ -736,6 +882,8 @@ $('#projectClose').onclick = () => {
   tab.histCount = 0;
   if (histTab === tab) closeHistory();
   tab.kunde = null;
+  tab.autoCwd = null;
+  tab.kundeAuto = null;
   renderKunde();
   currentProject = null;
   renderProjectPanel();
@@ -803,7 +951,8 @@ function renderKunde() {
   kundeSel.innerHTML = '';
   const add = (value, label) => { const o = document.createElement('option'); o.value = value; o.textContent = label; kundeSel.append(o); return o; };
   // Nichts gewählt: „Automatisch“ (Kunde nach Ordner), „Kein Kunde“ bleibt bewusst wählbar.
-  if (id === null) add(AUTO, 'Automatisch').hidden = true;
+  const auto = id === null && kundenCache.find((x) => x.id === active?.kundeAuto);
+  if (id === null) add(AUTO, auto ? `Automatisch: ${auto.name}` : 'Automatisch').hidden = true;
   add('', 'Kein Kunde');
   for (const k of kundenCache) add(k.id, k.name);
   const sep = document.createElement('option');
@@ -818,6 +967,33 @@ function renderKunde() {
   kundeSel.title = k ? `Dieser Tab arbeitet für ${k.name}.` : id === null ? 'Automatisch: Claude nimmt den Kunden, der dem Ordner zugeordnet ist, sonst keinen.' : 'Bewusst kein Kunde';
 }
 
+// Kunde, den der Hook bei „Automatisch“ nähme: nach dem Ordner, in dem Claude arbeitet, sonst Projekt.
+function refreshAutoKunde(tab) {
+  const dir = tab.autoCwd || tab.project;
+  if (!dir) { tab.kundeAuto = null; renderTabs(); return; }
+  bf.kunden.forProject(dir).then((id) => {
+    if ((tab.autoCwd || tab.project) !== dir || tab.closed) return;
+    tab.kundeAuto = id || null;
+    renderTabs();
+    if (tab === active) renderKunde();
+  }).catch(() => {});
+}
+
+// Kundenschild im Tab: gewählter Kunde, bei „Automatisch“ der erkannte (falls einer).
+function renderTabKunde(tab) {
+  const el = tab.btn.querySelector('.tab-kunde');
+  const id = tab.kunde === null ? tab.kundeAuto : tab.kunde;
+  const k = !tab.game && id && kundenCache.find((x) => x.id === id);
+  el.hidden = !k;
+  if (!k) return;
+  const name = [...k.name];
+  el.textContent = name.length > 16 ? `${name.slice(0, 15).join('').trimEnd()}…` : k.name;
+  el.classList.toggle('auto', tab.kunde === null);
+  el.title = tab.kunde === null
+    ? `Kunde (automatisch nach Ordner): ${k.name}. Klicken, um ihn zu ändern.`
+    : `Kunde dieses Tabs: ${k.name}. Klicken, um ihn zu ändern.`;
+}
+
 async function reportKunde(tab) {
   try { await bf.kunden.setTab(tab.key, tab.kunde ?? null); } catch (e) { console.warn('Bertfinity: Kunde nicht gemeldet:', e.message); }
 }
@@ -826,9 +1002,11 @@ async function reportKunde(tab) {
 async function setTabKunde(tab, id, remember) {
   tab.kunde = id ?? null;
   if (tab === active) renderKunde();
+  renderTabs();
   await reportKunde(tab);
   if (remember && tab.project && tab.kunde !== null) {
     try { await bf.kunden.setProject(tab.project, tab.kunde); } catch (e) { console.warn('Bertfinity: Zuordnung nicht gespeichert:', e.message); }
+    for (const t of tabs.values()) refreshAutoKunde(t); // Zuordnung geändert: andere Tabs neu bestimmen
   }
 }
 
@@ -837,8 +1015,10 @@ async function loadKunden() {
   try { kundenCache = await bf.kunden.list(); } catch { kundenCache = []; }
   for (const tab of tabs.values()) {
     if (tab.kunde && !kundenCache.some((k) => k.id === tab.kunde)) await setTabKunde(tab, null);
+    refreshAutoKunde(tab);
   }
   renderKunde();
+  renderTabs();
 }
 
 kundeSel.onchange = () => {
@@ -950,8 +1130,7 @@ function renderSkills() {
         if (!active?.game) return paste(`/${s.command} `);
         createTab(); // aus dem Spiel-Tab: in einem neuen Tab mit Claude
         const tab = active;
-        await ensureClaude(tab);
-        if (tab === active) paste(`/${s.command} `);
+        if (await ensureClaude(tab) && tab === active) paste(`/${s.command} `);
       };
       box.append(b);
     }
@@ -971,7 +1150,7 @@ $('#councilBtn').onclick = () => {
   pasteToClaude(councilMode === 'allgemein' ? '/bertfinity:rat-allgemein ' : '/mein-team:rat ');
 };
 
-// ---------- Memory ----------
+// ---------- Stand merken (früher „Memory speichern“) ----------
 const MEMORY_PROMPT = 'Speichere bitte den aktuellen Stand dieser Sitzung in deinem Memory: was erledigt ist, '
   + 'welche Entscheidungen ich getroffen habe, was noch offen ist und was der nächste Schritt wäre – '
   + 'so, dass du in einer neuen Sitzung (auch im normalen Terminal) mit „weiter“ direkt anknüpfen kannst.';
@@ -991,8 +1170,9 @@ async function memoryPrompt(tab) {
 $('#memoryBtn').onclick = async () => {
   // Oranges Finder-Etikett: zeigt, welche Ordner mit Bertfinity bearbeitet wurden.
   if (active?.project) bf.fs.tagOrange(active.project);
-  await pasteToClaude(await memoryPrompt(active), true);
-  setTimeout(() => { if (active?.ptyId) bf.pty.write(active.ptyId, '\r'); }, 300); // gleich absenden
+  if (!await pasteToClaude(await memoryPrompt(active), true)) return; // Claude startet nicht: nichts absenden
+  const tab = active;
+  setTimeout(() => { if (active === tab && tab?.ptyId && tab.claudeRunning) bf.pty.write(tab.ptyId, '\r'); }, 300); // gleich absenden
 };
 
 // ---------- Browser öffnen ----------
@@ -1008,7 +1188,7 @@ async function openBrowser(tab) {
   if (tab.composerSending) return;
   if (tab.starting) await tab.starting.catch(() => {});
   if (!tab.claudeRunning && tab.ptyId && !await bf.pty.atShell(tab.ptyId)) return noticeBox('In diesem Tab läuft gerade etwas anderes. Bitte danach noch einmal klicken.');
-  await ensureClaude(tab);
+  if (!await ensureClaude(tab)) return;
   // Nie in eine Rückfrage oder einen Entwurf hinein absenden.
   const pty = tab.ptyId;
   const free = () => { const f = composer.find(tab); return !tab.closed && tab.ptyId === pty && f && !f.draft; };
@@ -1177,6 +1357,8 @@ document.addEventListener('DOMContentLoaded', () => {
   restoreTabs().catch(() => { restoring = false; if (!tabs.size) createTab(); });
   loadAgents();
   loadKunden();
+  bf.hookDown().then((down) => { if (down) showHookDown(); }).catch(() => {});
+  sendBadge(); // nach einem Neuladen der Oberfläche: alte Dock-Zahl weg
 });
 
 // Von außen geöffnet (Spozfinder, `open -a Bertfinity`): Ordner wird zum Projekt; bei einer

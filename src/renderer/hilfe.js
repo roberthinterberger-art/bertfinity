@@ -26,10 +26,10 @@
   // ---------- Karte: Bereiche der App in Mini-Koordinaten (480 × 270) ----------
   const R = {
     agents: { x: 82, y: 1, w: 200, h: 32 },
-    manage: { x: 284, y: 9, w: 16, h: 16 },
-    wissen: { x: 299, y: 9, w: 16, h: 16 },
-    order: { x: 316, y: 8, w: 48, h: 18 },
-    council: { x: 366, y: 8, w: 94, h: 18 },
+    manage: { x: 284, y: 3, w: 25, h: 13 },
+    wissen: { x: 284, y: 17, w: 25, h: 13 },
+    order: { x: 319, y: 8, w: 46, h: 18 },
+    council: { x: 365, y: 8, w: 94, h: 18 },
     help: { x: 461, y: 9, w: 17, h: 16 },
     drop: { x: 4, y: 38, w: 80, h: 38 },
     recent: { x: 4, y: 76, w: 80, h: 13 },
@@ -86,7 +86,7 @@
         'Zieh einen Ordner links auf „Projekt hierher ziehen“ oder klick darauf und wähl ihn aus.',
         'Claude startet sofort in diesem Ordner. Darunter siehst du seine Dateien.',
         'Für ein weiteres Projekt öffnest du mit + oder ⌘T einen neuen Tab. ⌘1 bis ⌘9 springen zu einem Tab, ⌘W schließt ihn.',
-        'Du kannst auch den letzten Tab schließen. Dann steht in der Mitte „Kein Tab offen“, und ein Klick auf „Neuer Tab“ (oder ⌘T) öffnet wieder einen. Klickst du ohne Tab auf „Auftrag geben“ oder „Memory speichern“, öffnet sich von selbst ein neuer Tab.',
+        'Du kannst auch den letzten Tab schließen. Dann steht in der Mitte „Kein Tab offen“, und ein Klick auf „Neuer Tab“ (oder ⌘T) öffnet wieder einen. Klickst du ohne Tab auf „Auftrag geben“ oder „Stand merken“, öffnet sich von selbst ein neuer Tab.',
         'Unter „Zuletzt“ findest du die Projekte, die du zuletzt geöffnet hast. Ein Klick öffnet eins davon.',
         'Beendest du Bertfinity, kommen beim nächsten Start alle Tabs zurück, und Claude setzt die Gespräche fort, wo du aufgehört hast.',
         'Frühere Gespräche holst du über die kleine Sprechblase mit dem Kreispfeil im Tab zurück. Ein Klick zeigt die letzten Gespräche dieses Projekts, ein Klick auf eins setzt es fort.',
@@ -95,7 +95,7 @@
       show: [
         { sel: '#dropzone', title: 'Projekt hierher ziehen', text: 'Ordner hierher ziehen oder klicken und auswählen.' },
         { sel: '#recentPick', title: 'Zuletzt', text: 'Die zuletzt geöffneten Projekte. Eins wählen, und Claude startet dort. Erscheint, sobald du ein Projekt geöffnet hast.' },
-        { sel: '#tabs', title: 'Tabs', text: 'Jeder Tab ist ein eigenes Terminal mit eigenem Projekt. Das Lämpchen leuchtet, solange Claude dort arbeitet.' },
+        { sel: '#tabs', title: 'Tabs', text: 'Jeder Tab ist ein eigenes Terminal mit eigenem Projekt. Das Lämpchen leuchtet grün, solange Claude dort arbeitet, bernsteinfarben, wenn Claude auf dich wartet, und rot nach einem Fehler.' },
         { sel: '.tab.on .tab-hist:not([hidden])', title: 'Frühere Gespräche', text: 'Zeigt die letzten Gespräche dieses Projekts. Ein Klick auf eins setzt es fort.', missing: 'Die Sprechblase erscheint im Tab, sobald es in diesem Projekt frühere Gespräche gibt.' },
         { sel: '#noTabs:not([hidden])', title: 'Kein Tab offen', text: 'Alle Tabs sind zu. „Neuer Tab“ oder ⌘T öffnet wieder einen.', missing: 'Diese Fläche erscheint, wenn du alle Tabs geschlossen hast.' },
       ],
@@ -115,7 +115,7 @@
       steps: [
         'Öffnest du ein Projekt, startet Claude von selbst in diesem Ordner.',
         'In einem leeren Tab tippst du claude und drückst Enter.',
-        '„Rat fragen“, „Auftrag geben“ und „Memory speichern“ starten Claude ebenfalls, falls es noch nicht läuft.',
+        '„Rat fragen“, „Auftrag geben“ und „Stand merken“ starten Claude ebenfalls, falls es noch nicht läuft. Startet Claude nicht (zum Beispiel weil im Terminal eine Frage wartet oder die Anmeldung fehlt), fügt Bertfinity nichts ein und sagt es dir über dem Terminal.',
         'Mit /exit beendest du Claude. Der Tab bleibt offen.',
       ],
       k: 'starten claude terminal exit beenden befehl',
@@ -186,19 +186,19 @@
       ],
     },
     {
-      id: 'memory', g: 'claude', t: 'Memory speichern', map: ['memory'],
+      id: 'memory', g: 'claude', t: 'Stand merken', map: ['memory'],
       s: 'Claude schreibt den Stand auf, damit du später nahtlos weitermachen kannst.',
       steps: [
-        'Klick unten links auf „Memory speichern“.',
+        'Klick unten links auf „Stand merken“.',
         'Claude hält fest, was erledigt ist, was du entschieden hast und was als Nächstes kommt.',
         'Den Projektstand legt Claude auch im Projektordner ab (versteckter Ordner .bertfinity). Liegt der Ordner in der Cloud, können Kollegen und dein zweiter Mac damit weitermachen. Persönliches bleibt privat.',
         'Später, auch in einer neuen Sitzung, sagst du einfach „weiter“.',
         'Der Projektordner bekommt dabei im Finder das orange Etikett.',
         'Wird ein Gespräch sehr lang, arbeitet Claude ungenauer (man nennt das „Context Rot“). Bertfinity zeigt dann über dem Terminal einen Hinweis. „Speichern und neu anfangen“ lässt Claude den Stand festhalten und beginnt ein frisches Gespräch, das den Stand gleich mitbekommt. Das alte Gespräch bleibt unter „Frühere Gespräche“. „Später“ fragt erst wieder, wenn das Gespräch noch deutlich länger geworden ist.',
       ],
-      k: 'memory gedächtnis speichern weiter stand projektstand cloud kollegen bertfinity etikett orange finder lang langes gespräch context rot kontext neu anfangen frisch clear ungenau',
+      k: 'stand merken memory gedächtnis speichern weiter projektstand cloud kollegen bertfinity etikett orange finder lang langes gespräch context rot kontext neu anfangen frisch clear ungenau',
       show: [
-        { sel: '#memoryBtn', title: 'Memory speichern', text: 'Ein Klick, und Claude schreibt den Stand für „weiter“ auf.' },
+        { sel: '#memoryBtn', title: 'Stand merken', text: 'Ein Klick, und Claude schreibt den Stand für „weiter“ auf.' },
         { sel: '#ctxHint:not([hidden])', title: 'Langes Gespräch', text: 'Stand speichern und frisch weitermachen, damit Claude genau bleibt.', missing: 'Dieser Hinweis erscheint über dem Terminal, wenn ein Gespräch sehr lang geworden ist.' },
       ],
       focus: { x: 0, y: 140, w: 220, h: 130 },
@@ -250,13 +250,14 @@
       id: 'agenten', g: 'team', t: 'Agenten-Leiste und Figuren', map: ['agents'],
       s: 'Oben steht dein Team. Jede Figur zeigt, was ihr Agent gerade macht.',
       steps: [
-        'Ruhig und etwas blass: Der Agent hat gerade nichts zu tun.',
+        'Ruhig, etwas blass, Lämpchen grau: Der Agent hat gerade nichts zu tun.',
         'Bewegt sich, Lämpchen grün: Er arbeitet. ×2 heißt, zwei davon arbeiten gleichzeitig.',
         'Lämpchen in Bernstein bei Claude: Claude wartet auf deine Antwort oder Freigabe im Terminal.',
+        'Rot gibt es nur bei einem Fehler: Dann leuchtet das Lämpchen im Tab rot, und über dem Terminal steht, was zu tun ist.',
         'Klick auf eine Figur zeigt ihr Team, ihr Postfach und ihre geplanten Aufgaben.',
       ],
-      k: 'agent agenten figuren leuchten lämpchen grün team arbeitet wartet freigabe',
-      show: [{ sel: '#agents', title: 'Dein Team', text: 'Grün heißt: arbeitet. Bernstein bei Claude heißt: wartet auf dich. Klick auf eine Figur für mehr.' }],
+      k: 'agent agenten figuren leuchten lämpchen punkt grau grün rot team arbeitet wartet freigabe fehler',
+      show: [{ sel: '#agents', title: 'Dein Team', text: 'Grau heißt: Ruhe. Grün heißt: arbeitet. Bernstein bei Claude heißt: wartet auf dich. Klick auf eine Figur für mehr.' }],
       focus: { x: 80, y: 0, w: 206, h: 36 },
       scene: () => [
         chip('design', 'work', 'on'),
@@ -337,17 +338,17 @@
       id: 'verwalten', g: 'team', t: 'Agenten verwalten', map: ['manage'],
       s: 'Stell dir dein Team zusammen: ausblenden, was du nicht brauchst, eigene Agenten dazu.',
       steps: [
-        'Klick oben auf das Regler-Symbol neben den Figuren.',
+        'Klick oben neben den Figuren auf „Team“.',
         'Blende eingebaute Agenten aus, die du nicht brauchst.',
         'Mit „+ Neuer Agent“ legst du einen eigenen an. Er bekommt eine eigene Figur und gehört zu „Mein Team“.',
         'Eigene Agenten kannst du mit Kollegen teilen: im Agentur-Wissen unter „Gemeinsam nutzen …“ den Haken „Eigene Agenten“ setzen. Dann hat jeder im Team dieselben (siehe „Wissen mit Kollegen teilen“).',
         'Dort schaltest du auch zwischen 3D-Figuren und Pixel-Figuren um.',
       ],
       k: 'agenten verwalten eigener neuer agent ausblenden farbe figuren pixel 3d team teilen kollegen gemeinsam',
-      show: [{ sel: '#agentsManage', title: 'Agenten verwalten', text: 'Team zusammenstellen, eigene Agenten anlegen, Figuren-Stil wählen.' }],
+      show: [{ sel: '#agentsManage', title: 'Team', text: 'Agenten verwalten: Team zusammenstellen, eigene Agenten anlegen, Figuren-Stil wählen.' }],
       focus: { x: 150, y: 0, w: 170, h: 40 },
       scene: () => [
-        cur(292, 17),
+        cur(296, 10),
         box(258, 4, 22, 26, 'chip new', 'pop', null, null, 'custom-green'),
       ],
     },
@@ -355,17 +356,17 @@
       id: 'wissen', g: 'team', t: 'Agentur-Wissen', map: ['wissen'],
       s: 'Das Gedächtnis deines Teams: was für alle gilt und was jeder Agent dazugelernt hat.',
       steps: [
-        'Das Buch-Symbol oben öffnet das Agentur-Wissen.',
+        'Der Knopf „Wissen“ oben (mit dem Buch) öffnet das Agentur-Wissen.',
         'Das Handbuch gilt für alle: wie gearbeitet wird und was dir gefällt. Jeder Agent hat dazu eigene Notizen.',
         'Nach Aufträgen schlägt das Team Lehren vor, Claude trägt sie ein. Du kannst alles lesen, ändern oder löschen.',
         'Keine Passwörter hineinschreiben: Der Text geht als Anweisung an Claude.',
         'Mit Kollegen teilen: „Gemeinsam nutzen …“ legt Kunden, Handbuch, Notizen und eigene Agenten in einen geteilten Ordner (OneDrive, Dropbox, iCloud, Nextcloud, Netzlaufwerk …). Wer dort nichts ändern soll, stellt „Nur lesen“ ein.',
       ],
       k: 'wissen handbuch notizen lernen lehren regeln vorlieben gedächtnis mappe gemeinsam teilen kollegen team cloud onedrive dropbox icloud nextcloud server netzlaufwerk',
-      show: [{ sel: '#wissenBtn', title: 'Agentur-Wissen', text: 'Handbuch, Notizen der Agenten, Auftragsmappen und Kunden.' }],
+      show: [{ sel: '#wissenBtn', title: 'Wissen', text: 'Agentur-Wissen: Handbuch, Notizen der Agenten, Auftragsmappen und Kunden.' }],
       focus: { x: 170, y: 0, w: 210, h: 130 },
       scene: () => [
-        cur(307, 17),
+        cur(296, 24),
         box(228, 40, 124, 78, 'card book', 'in2', 'Handbuch'),
         line(236, 56, 90, 'in2'), line(236, 64, 104, 'in2'), line(236, 72, 70, 'in2'),
         fig('design', 'work', 178, 84, 30, 'in1'),
@@ -379,11 +380,13 @@
         'Im Agentur-Wissen unter „Kunden“ legst du einen Kunden an.',
         'Zieh CD-Manual, Logos und Beispiele hinein und klick „Marke zusammenfassen“. Claude schreibt Farben, Schriften und Logo-Regeln kurz auf.',
         'Links bei „Kunde“ wählst du, für wen ein Tab arbeitet. Claude und die Agenten halten sich dann an die Marke.',
+        'Der Kunde steht auch als kleines Schild im Tab, gestrichelt, wenn Bertfinity ihn am Ordner erkannt hat. Ein Klick aufs Schild öffnet die Kundenwahl.',
         'Bertfinity merkt sich den Kunden je Projektordner.',
       ],
       k: 'kunde kunden marke cd manual logo farben schriften corporate design zusammenfassen',
       show: [
         { sel: '#kundePick', title: 'Kunde dieses Tabs', text: 'Wähl hier, für wen dieser Tab arbeitet. „Kunden verwalten …“ öffnet das Agentur-Wissen.' },
+        { sel: '.tab.on .tab-kunde:not([hidden])', title: 'Kunde im Tab', text: 'So siehst du an jedem Tab, für wen er arbeitet. Klick öffnet die Kundenwahl.', missing: 'Das Schild erscheint im Tab, sobald der Tab für einen Kunden arbeitet.' },
         { sel: '#wissenBtn', title: 'Kunden anlegen', text: 'Im Agentur-Wissen unter „Kunden“ legst du Marken an.' },
       ],
       focus: { x: 0, y: 34, w: 210, h: 110 },
@@ -399,7 +402,7 @@
       id: 'teilen', g: 'team', t: 'Wissen mit Kollegen teilen', map: ['wissen'],
       s: 'Mehrere Kollegen können dieselben Kunden, dasselbe Handbuch, dieselben Notizen und dieselben eigenen Agenten nutzen. Freiwillig: Ohne Einstellung bleibt alles auf deinem Mac.',
       steps: [
-        'Öffne das Agentur-Wissen (Buch-Symbol oben) und klick auf „Gemeinsam nutzen …“.',
+        'Öffne das Agentur-Wissen (Knopf „Wissen“ oben) und klick auf „Gemeinsam nutzen …“.',
         'Wähl „Gemeinsamer Ordner“ und dann einen Ordner, den alle sehen: OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud, Synology oder ein Netzlaufwerk. Ein eigener Server geht auch, wenn er im Finder als Ordner erscheint.',
         'Hak an, was geteilt wird: Kunden, Handbuch, Notizen der Agenten, eigene Agenten. Auftragsmappen bleiben immer auf deinem Mac.',
         'Eigene Agenten: Alle im Team haben dieselben selbst angelegten Agenten in der Leiste. Jeder nutzt sie mit seinem eigenen Claude-Konto, auf seinem eigenen Mac. Deine bisherigen eigenen Agenten legt Bertfinity solange beiseite; schaltest du das Teilen aus, sind sie wieder da.',
@@ -410,7 +413,7 @@
       show: [{ sel: '#wissenBtn', title: 'Agentur-Wissen', text: 'Hier öffnest du das Agentur-Wissen. Oben im Dialog steht, wo es liegt, und „Gemeinsam nutzen …“ richtet den geteilten Ordner ein.' }],
       focus: { x: 150, y: 0, w: 210, h: 128 },
       scene: () => [
-        cur(307, 17),
+        cur(296, 24),
         box(216, 40, 76, 30, 'cloud', 'in1', 'Gemeinsamer Ordner'),
         box(160, 84, 56, 38, 'card', 'in1', 'Dein Mac'),
         fig('design', 'work', 176, 96, 20, 'in1'),
@@ -563,6 +566,29 @@
       ],
     },
     {
+      id: 'mitteilungen', g: 'mehr', t: 'Mitteilungen und Fehler', map: ['tabs'],
+      s: 'Arbeitest du in einem anderen Programm, sagt Bertfinity Bescheid, wenn Claude fertig ist oder dich braucht.',
+      steps: [
+        'Liegt Bertfinity nicht vorn, kommt eine Mitteilung von macOS, sobald Claude in einem Tab fertig ist, auf deine Freigabe oder Antwort wartet oder mit einem Fehler abbricht. Darin steht der Name des Tabs.',
+        'Ein Klick auf die Mitteilung holt Bertfinity nach vorn und öffnet den richtigen Tab.',
+        'Die Zahl am Bertfinity-Symbol im Dock zählt die Tabs, die du dir noch nicht angesehen hast. Schaust du sie an, verschwindet sie.',
+        'Ein- und ausschalten: Menü „Bertfinity“ > „Mitteilungen“. Dort gibt es auch einen Ton (anfangs aus) und die Zahl am Dock.',
+        'Bricht Claude mit einem Fehler ab, leuchtet das Lämpchen im Tab rot, und über dem Terminal steht auf Deutsch, was los ist und was hilft, zum Beispiel /login, wenn die Anmeldung abgelaufen ist.',
+        'Startet Claude in einem Tab nicht, fügt Bertfinity nichts ein und sagt es dir an derselben Stelle. Das Terminal kannst du immer normal benutzen.',
+      ],
+      k: 'mitteilung mitteilungen benachrichtigung bescheid fertig wartet dock zahl ton fehler login anmeldung abgelaufen limit überlastet rot',
+      show: [
+        { sel: '#tabs', title: 'Tabs', text: 'Lämpchen im Tab: grün arbeitet, bernsteinfarben wartet auf dich, rot nach einem Fehler.' },
+        { sel: '#tabNote:not([hidden])', title: 'Hinweis', text: 'Hier steht, was los ist und was hilft.', missing: 'Dieser Hinweis erscheint über dem Terminal, wenn Claude mit einem Fehler abbricht oder nicht startet.' },
+      ],
+      focus: { x: 150, y: 40, w: 220, h: 160 },
+      scene: () => [
+        box(214, 112, 52, 52, 'appicon', 'in1', 'B'),
+        box(256, 106, 14, 11, 'badge', 'pop', '2'),
+        box(180, 60, 120, 26, 'card', 'in2', 'Bertfinity · Sommerkampagne\nClaude ist fertig.'),
+      ],
+    },
+    {
       id: 'tipps', g: 'mehr', t: 'Tastenkürzel und Tipps', map: ['help'],
       s: 'Die wichtigsten Abkürzungen auf einen Blick.',
       steps: [],
@@ -591,14 +617,14 @@
   // Rundgang für Einsteiger: die wichtigsten Stellen der Reihe nach.
   const TOUR = [
     { sel: '#dropzone', title: 'Hier fängt alles an', text: 'Zieh einen Projektordner hierher oder klick und wähl ihn aus. Claude startet dann in diesem Ordner, jedes Projekt in einem eigenen Tab.' },
-    { sel: '#agents', title: 'Dein Team', text: 'Jede Figur ist ein Agent. Leuchtet ihr Lämpchen grün, arbeitet sie. Bernstein bei Claude heißt: Claude wartet auf dich. Klick auf eine Figur für Postfach und geplante Aufgaben.' },
+    { sel: '#agents', title: 'Dein Team', text: 'Jede Figur ist ein Agent. Grau heißt Ruhe, grün heißt: Sie arbeitet. Bernstein bei Claude heißt: Claude wartet auf dich. Klick auf eine Figur für Postfach und geplante Aufgaben.' },
     { sel: '#composerToggle, #chatToggle', title: 'Eingabefeld und Ausgabefeld', text: 'Eingeschaltet schreibst du unten in ein Feld und liest Claudes Antworten wie in einem Chat. Ausgeschaltet siehst du das reine Terminal.' },
     { sel: '#orderBtn', title: 'Auftrag geben', text: 'Für größere Aufgaben: Claude plant als Projektleiter, verteilt an die Agenten und lässt prüfen. Vor dem Veröffentlichen fragt Claude dich immer.' },
     { sel: '.council-mode, #councilBtn', title: 'Rat fragen', text: 'Bei schwierigen Entscheidungen beraten mehrere Stimmen. „Allgemein“ sind vier feste Stimmen, „Mein Team“ sind deine Agenten.' },
-    { sel: '.agent-tools', title: 'Team und Wissen', text: 'Mit den Reglern stellst du dein Team zusammen. Das Buch ist das Agentur-Wissen: Handbuch, Notizen und deine Kunden mit ihren Marken.' },
+    { sel: '.agent-tools', title: 'Team und Wissen', text: 'Mit „Team“ stellst du dein Team zusammen. „Wissen“ ist das Agentur-Wissen: Handbuch, Notizen und deine Kunden mit ihren Marken.' },
     { sel: '#wissenBtn', title: 'Mit Kollegen teilen', text: 'Arbeitet ihr zu mehreren? Im Agentur-Wissen legt „Gemeinsam nutzen …“ Kunden, Handbuch, Notizen und eigene Agenten in einen geteilten Ordner, zum Beispiel in OneDrive, Dropbox, Nextcloud oder auf einem Netzlaufwerk. Ohne Einstellung bleibt alles auf deinem Mac.' },
     { sel: '.sidebar.right', title: 'Skills', text: 'Fachwissen und Abläufe, die Claude mitbringt. Ein Klick setzt einen Skill ins Eingabefeld.' },
-    { sel: '#memoryBtn', title: 'Memory speichern', text: 'Bevor du Schluss machst: Claude schreibt den Stand auf. Später sagst du einfach „weiter“.' },
+    { sel: '#memoryBtn', title: 'Stand merken', text: 'Bevor du Schluss machst: Claude schreibt den Stand auf. Später sagst du einfach „weiter“.' },
     { sel: '#helpBtn', title: 'Hier findest du alles wieder', text: 'Hinter dem Fragezeichen steckt die Hilfe mit allen Themen, oder du drückst ⌘?. Viel Spaß!' },
   ];
 
@@ -614,11 +640,11 @@
       c.append(pix(id), h('span', 'm-chip-name', name));
     }
     add('m-div', 110, 9, 0.6, 16);
-    add('m-circ', 286, 11, 12, 12, '≡');
-    add('m-circ', 301, 11, 12, 12, '▤');
-    add('m-order', 318, 10, 44, 14, 'Auftrag geben');
-    add('m-mode', 368, 10, 46, 14).innerHTML = '<b>Allgemein</b> Mein Team';
-    add('m-rat', 418, 10, 40, 14, 'Rat fragen');
+    add('m-circ word', 285, 4, 23, 11, 'Team');
+    add('m-circ word', 285, 18, 23, 11, 'Wissen');
+    add('m-order', 321, 10, 42, 14, 'Auftrag geben');
+    add('m-mode', 367, 10, 46, 14).innerHTML = '<b>Allgemein</b> Mein Team';
+    add('m-rat', 417, 10, 40, 14, 'Rat fragen');
     add('m-circ m-help', 464, 11, 12, 12, '?');
     add('m-left', 0, 34, 88, 236);
     add('m-drop', 6, 40, 76, 34, 'Projekt hierher ziehen');
@@ -627,7 +653,7 @@
     add('m-ln w', 8, 106, 36, 3);
     add('m-ico', 64, 105, 6, 5); add('m-ico cloud', 73, 105, 6, 5);
     for (let i = 0; i < 6; i++) add('m-ln', 12, 114 + i * 8, [46, 38, 54, 30, 42, 36][i], 2.5);
-    add('m-btn big', 6, 228, 76, 16, 'Memory speichern');
+    add('m-btn big', 6, 228, 76, 16, 'Stand merken');
     add('m-btn', 6, 247, 76, 9, 'Browser öffnen');
     add('m-btn', 6, 258, 76, 9, 'Claude Desktop');
     add('m-tabline', 88, 48.5, 292, 0.6);
@@ -914,7 +940,7 @@
     const actions = h('div', 'hilfe-actions');
     const tour = h('button', 'hilfe-show', 'Rundgang starten');
     tour.onclick = () => { closeHelp(true); startTour(TOUR); };
-    actions.append(tour, h('span', 'hilfe-note', 'Neun Stationen, etwa zwei Minuten.'));
+    actions.append(tour, h('span', 'hilfe-note', `${TOUR.length} Stationen, etwa zwei Minuten.`));
     intro.append(actions);
     body.append(st, cap, intro);
   }

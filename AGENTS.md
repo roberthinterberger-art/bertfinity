@@ -33,6 +33,7 @@ src/
     tasks.js      geplante Aufgaben: speichern, launchd-Zeitpläne, Postfach
     transcript.js Claudes Gesprächsverlauf (JSONL) für das Ausgabefeld lesen
     fintag.js     oranges Finder-Etikett setzen
+    mitteilungen.js macOS-Mitteilung und Dock-Zahl, wenn ein Tab fertig ist, wartet oder scheitert (nur wenn das Fenster nicht vorn liegt); Menü „Mitteilungen“, Einstellung mitteilungen.json im Datenordner. Wann gemeldet wird, entscheidet renderer.js (notifyTab/markSeen)
     rueckfragen.js Menü „Rückfragen von Claude“: schreibt <Datenordner>/claude-einstellungen.json (Statuszeile + je nach Wahl permissions.ask für heikle Befehle bzw. defaultMode acceptEdits); `claude` in den Tabs bekommt sie per --settings über BERTFINITY_SETTINGS
     updater.js    Updates von GitHub-Releases prüfen, laden, Signatur prüfen, App austauschen
   preload/
@@ -78,7 +79,8 @@ docs/           Anleitung.txt (kommt ins DMG)
 - **Kein Build-Schritt.** Kein TypeScript, kein Bundler, kein Framework einführen. Renderer-Skripte teilen sich Globals (siehe Kopfkommentare in `manage.js`, `work.js`).
 - **Sicherheit:** Die Oberfläche hat keinen Node-Zugriff. Alles, was Dateien, Prozesse oder das System berührt, gehört in den Hauptprozess und wird über `preload.js` freigegeben. Pfade in Shell-Befehlen immer mit `shq()` quoten.
 - **Oberfläche ist Deutsch**, in einfacher Sprache. Neue Funktionen für Nutzer auch in `docs/Anleitung.txt` erwähnen, wenn sie dort hingehören.
-- **Erkennen von Claudes Terminal-Zustand ist fragil** (`composer.js`, `chatview.js`). Erkennt eine neue Claude-Code-Version etwas nicht, muss die App aufs reine Terminal zurückfallen, nie hängen bleiben.
+- **Erkennen von Claudes Terminal-Zustand ist fragil** (`composer.js`, `chatview.js`). Erkennt eine neue Claude-Code-Version etwas nicht, muss die App aufs reine Terminal zurückfallen, nie hängen bleiben. Findet das Eingabefeld Claudes Zeile in einem Gespräch nie, zeigt `composer.js` einmal je App-Start einen leisen Hinweis. `ensureClaude()` fügt nach 15 s ohne `SessionStart` nichts ein und zeigt einen Hinweis (`setNote`).
+- **Hinweise über dem Terminal:** `setNote(tab, kind, text)` in `renderer.js` (`#tabNote`, `kind` = `err` | `warn` | `quiet`), nur `textContent`. StopFailure: `emit.mjs` gibt nur die Fehlerart `error` weiter (kein Fehlertext), `renderer.js` übersetzt sie über die Tabelle `FEHLER`. Socket-Fehler meldet `main.js` über `app:hookDown` / `hook:down`. Rot (`--off`) nur für Fehler, Ruhe ist grau (`--idle`).
 - **Entwicklungs- und installierte Version trennen.** `npm start` nutzt „Bertfinity Dev“ als Datenordner. Das nicht ändern, sonst überschreibt die Entwicklung echte Aufgaben und Agenten.
 - **launchd-Einträge aufräumen.** Wer Aufgaben anlegt oder löscht, muss die plist-Datei und den launchd-Eintrag gemeinsam pflegen (`tasks.js`).
 - **Hilfe aktuell halten:** Wer Bedienelemente umbenennt, verschiebt oder neu einführt, passt die Themen in `hilfe.js` an (Texte, `show`-Selektoren für „Zeig's mir“, Rundgang `TOUR`, Karte `R`/`drawMini`). Die Hilfe-Figuren sind die Pixel-Figuren aus `avatars.js` (Zustand über `.px-work`/`.px-wait`, nicht über `.agent`, sonst greift `refreshLights()` sie an).
@@ -91,7 +93,7 @@ docs/           Anleitung.txt (kommt ins DMG)
 
 - **Tabs und Gespräche über einen Neustart:** `renderer.js` merkt in `localStorage` `bf.tabs` (je Tab Projekt und `resume` = `{ id, cwd, transcript }` des letzten Gesprächs, in dem schon etwas steht; `cwd` kommt aus `emit.mjs`) und `bf.recent` (letzte Projekte, Auswahl „Zuletzt“). Beim Start öffnet `restoreTabs()` die Tabs wieder und startet `claude --resume <id>`, nur wenn die Verlaufsdatei noch existiert. Selbst geschlossene Tabs und Projekte kommen nicht zurück.
 
-- **Projektstand:** „Memory speichern“ (und die Übergabe an Claude Desktop) ruft `memoryPrompt(tab)` in `renderer.js`: Hat der Tab einen Projektordner, legt `stand:prepare` (`main.js`) `<Projekt>/.bertfinity/` mit `.gitignore` (`*`) und `stand.md` an (nie im Benutzerordner oder darüber, nie überschreiben), und Claude hängt dort einen Eintrag `## JJJJ-MM-TT – Name` an (Name aus `id -F`). `hooks/wissen.mjs` sucht die Datei ab `cwd` aufwärts und gibt dem Projektleiter beim SessionStart das Ende (`MAX_STAND`, wird bei Platzmangel gekürzt). Spozfinder lässt `.bertfinity` beim Hochladen aus (`RemoteClient.skipOnUpload`).
+- **Projektstand:** „Stand merken“ (Knopf `#memoryBtn`, früher „Memory speichern“; und die Übergabe an Claude Desktop) ruft `memoryPrompt(tab)` in `renderer.js`: Hat der Tab einen Projektordner, legt `stand:prepare` (`main.js`) `<Projekt>/.bertfinity/` mit `.gitignore` (`*`) und `stand.md` an (nie im Benutzerordner oder darüber, nie überschreiben), und Claude hängt dort einen Eintrag `## JJJJ-MM-TT – Name` an (Name aus `id -F`). `hooks/wissen.mjs` sucht die Datei ab `cwd` aufwärts und gibt dem Projektleiter beim SessionStart das Ende (`MAX_STAND`, wird bei Platzmangel gekürzt). Spozfinder lässt `.bertfinity` beim Hochladen aus (`RemoteClient.skipOnUpload`).
 - **Spendenwand:** GitHub-Discussion Nr. 1 (Rubrik „Show and tell“), Adresse fest in `main.js` (`app:openSpendenwand`). Geld geht nie an Robert: keine Spendenknöpfe, Bezahlfunktionen oder GitHub Sponsors einbauen (Bertfinity bleibt nicht-kommerziell). Der Hinweis bleibt selten und abschaltbar.
 
 ## Nicht einchecken

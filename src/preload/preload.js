@@ -29,6 +29,16 @@ contextBridge.exposeInMainWorld('bf', {
     ipcRenderer.send('app:rendererReady');
   },
   onHook: (cb) => ipcRenderer.on('hook:event', (_e, m) => cb(m)),
+  // Startet der Socket für die Statusmeldungen nicht, sagt es die Oberfläche (main.js).
+  hookDown: () => ipcRenderer.invoke('app:hookDown'),
+  onHookDown: (cb) => ipcRenderer.on('hook:down', () => cb()),
+  // macOS-Mitteilungen und Zahl am Dock (mitteilungen.js). kind: fertig | wartet | fehler.
+  notify: {
+    tab: (tab, kind, name) => ipcRenderer.send('notify:tab', { tab, kind, name }),
+    badge: (n) => ipcRenderer.send('notify:badge', n),
+    seen: (tab) => ipcRenderer.send('notify:seen', tab),
+    onOpen: (cb) => ipcRenderer.on('notify:open', (_e, tab) => cb(tab)),
+  },
   transcript: (file, offset) => ipcRenderer.invoke('transcript:read', { file, offset }),
   history: (cwd) => ipcRenderer.invoke('transcript:history', cwd),
   context: (file) => ipcRenderer.invoke('transcript:context', file),

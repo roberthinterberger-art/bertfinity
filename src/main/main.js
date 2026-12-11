@@ -41,6 +41,9 @@ const updater = require('./updater')({
   },
 });
 
+// Mitteilungen und Zahl am Dock-Symbol (Menü „Bertfinity“ > „Mitteilungen“). Siehe mitteilungen.js.
+const mitteilungen = require('./mitteilungen')({ ipcMain, dataDir: DATA_DIR, getWin: () => win, send: (c, p) => send(c, p) });
+
 const sessions = new Map(); // id -> { proc }
 let nextId = 1;
 
@@ -199,6 +202,9 @@ ipcMain.handle('transcript:context', (_e, file) => require('./transcript').conte
 ipcMain.on('pty:kill', (_e, { id }) => sessions.get(id)?.proc.kill());
 
 // ---------- Statusmeldungen von Claude Code (Hooks) ----------
+// Startet der Socket nicht, läuft das Terminal normal weiter; die Oberfläche zeigt einen Hinweis.
+let hookDown = false;
+ipcMain.handle('app:hookDown', () => hookDown);
 function startHookServer() {
   try { fs.unlinkSync(SOCK); } catch { /* gab es nicht */ }
   const server = net.createServer((c) => {
@@ -214,7 +220,11 @@ function startHookServer() {
     });
     c.on('error', () => {});
   });
-  server.on('error', (err) => console.error('Bertfinity: Statusmeldungen nicht verfügbar:', err.message));
+  server.on('error', (err) => {
+    console.error('Bertfinity: Statusmeldungen nicht verfügbar:', err.message);
+    hookDown = true;
+    send('hook:down');
+  });
   server.listen(SOCK, () => { try { fs.chmodSync(SOCK, 0o600); } catch { /* egal */ } });
   app.on('will-quit', () => { server.close(); try { fs.unlinkSync(SOCK); } catch {} });
 }
@@ -230,7 +240,7 @@ ipcMain.handle('fs:isDir', (_e, p) => {
 ipcMain.handle('fs:tagOrange', (_e, dir) => require('./fintag').tagOrange(dir));
 
 // ---------- Projektstand im Projektordner ----------
-// „Memory speichern“ lässt Claude den Projektstand auch in <Projekt>/.bertfinity/stand.md anhängen.
+// „Stand merken“ lässt Claude den Projektstand auch in <Projekt>/.bertfinity/stand.md anhängen.
 // So hat ihn jeder, der den Ordner hat (Cloud, zweiter Mac). Der Hook wissen.mjs gibt ihn beim Start mit.
 // .bertfinity/.gitignore („*“) hält den Ordner aus Git heraus, Spozfinder lädt ihn nie hoch.
 // Nicht im Benutzerordner selbst oder darüber: Dort gehört kein Projektstand hin.
@@ -250,7 +260,7 @@ ipcMain.handle('stand:prepare', (_e, dir) => {
     const once = (f, text) => { try { fs.writeFileSync(path.join(d, f), text, { flag: 'wx' }); } catch { /* gibt es schon */ } };
     once('.gitignore', '# Von Bertfinity: Projektstand nicht in Git und nicht ins Repo.\n*\n');
     once('stand.md', `# Projektstand: ${path.basename(root)}\n\n`
-      + 'Von Bertfinity („Memory speichern“). Neue Einträge kommen unten dazu, mit Datum und Namen.\n'
+      + 'Von Bertfinity („Stand merken“). Neue Einträge kommen unten dazu, mit Datum und Namen.\n'
       + 'Nur Dinge zum Projekt, nichts Persönliches. Diesen Ordner nicht auf einen Webserver hochladen.\n');
     return { file: path.join(d, 'stand.md'), name: userName };
   } catch { return null; }
@@ -396,6 +406,11 @@ ipcMain.handle('app:openRepo', () => shell.openExternal('https://github.com/robe
 ipcMain.handle('app:openSpendenwand', () => shell.openExternal('https://github.com/roberthinterberger-art/bertfinity/discussions/1'));
 ipcMain.handle('app:checkUpdates', () => { if (app.isPackaged) updater.checkNow(); return app.isPackaged; });
 
+function setMitteilung(key, value) {
+  if (!mitteilungen.set(key, value)) dialog.showMessageBox(win, { type: 'warning', message: 'Die Einstellung konnte nicht gespeichert werden.', detail: 'Ist der Datenordner von Bertfinity beschreibbar?' });
+  buildMenu(); // Häkchen auf den gespeicherten Stand
+}
+
 function setRueckfragen(m) {
   if (rueckfragen.setModus(m)) return;
   buildMenu(); // Häkchen zurück auf die vorige Wahl
@@ -422,6 +437,16 @@ function buildMenu() {
             { label: 'Bei Befehlen fragen (Dateien ändern und Lesen ohne Frage)', type: 'radio', checked: rueckfragen.modus() === 'befehle', click: () => setRueckfragen('befehle') },
             { type: 'separator' },
             { label: 'Gilt ab dem nächsten Start von Claude im Tab', enabled: false },
+          ],
+        },
+        {
+          label: 'Mitteilungen',
+          submenu: [
+            { label: 'Mitteilung, wenn Claude fertig ist oder wartet', type: 'checkbox', checked: mitteilungen.prefs().mitteilungen, click: (item) => setMitteilung('mitteilungen', item.checked) },
+            { label: 'Ton bei Mitteilungen', type: 'checkbox', checked: mitteilungen.prefs().ton, enabled: mitteilungen.prefs().mitteilungen, click: (item) => setMitteilung('ton', item.checked) },
+            { label: 'Zahl am Dock-Symbol', type: 'checkbox', checked: mitteilungen.prefs().dock, click: (item) => setMitteilung('dock', item.checked) },
+            { type: 'separator' },
+            { label: 'Nur, wenn Bertfinity nicht vorn liegt', enabled: false },
           ],
         },
         { type: 'separator' },

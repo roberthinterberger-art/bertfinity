@@ -172,6 +172,22 @@ process.on('SIGTERM', () => {
   setTimeout(() => finish(143), 5000).unref?.(); // falls claude nicht reagiert
 });
 
+// Bekannte Fehler von Claude Code auf Deutsch, mit Ausweg. Nur sicher erkennbare Meldungen;
+// der Originaltext bleibt im Bericht darunter stehen.
+function fehlerAufDeutsch(s) {
+  const t = String(s || '');
+  if (/please run \/login|oauth token has expired|authentication_error|invalid api key/i.test(t)) {
+    return { kurz: 'Anmeldung abgelaufen', satz: 'Die Anmeldung bei Claude ist abgelaufen. Öffne Bertfinity, gib in einem Tab /login ein und melde dich neu an. Danach laufen die geplanten Aufgaben wieder.' };
+  }
+  if (/usage limit reached|rate_limit_error|api error: rate limit reached|api error: 429/i.test(t)) {
+    return { kurz: 'Limit erreicht', satz: 'Das Nutzungslimit von Claude war erreicht. Die Aufgabe läuft beim nächsten Termin wieder; sobald das Limit zurückgesetzt ist, geht es auch sofort mit „Jetzt ausführen“.' };
+  }
+  if (/overloaded_error|api error: 5\d\d/i.test(t)) {
+    return { kurz: 'Claude überlastet', satz: 'Die Server von Claude waren überlastet oder gestört. Meist klappt es beim nächsten Termin von selbst; sonst später „Jetzt ausführen“.' };
+  }
+  return null;
+}
+
 function finish(code, startError) {
   if (finished) return;
   finished = true;
@@ -180,16 +196,27 @@ function finish(code, startError) {
   let text = '';
   let ok = code === 0;
   let cost;
+  // Nur hierin wird nach bekannten Fehlern gesucht: Fehlerausgabe und ein kurzes Fehlerergebnis.
+  // Nicht in Claudes Antworttext – darin könnte von Webseiten Übernommenes stehen.
+  let errText = err;
   try {
     const res = JSON.parse(out);
     text = res.result || '';
     ok = ok && !res.is_error;
     cost = res.total_cost_usd;
+    if (res.is_error && typeof res.result === 'string' && res.result.length <= 300) errText += `\n${res.result}`;
   } catch {
     text = out.trim();
   }
+  let de = null;
   if (cancelled) { ok = false; text = '# Aufgabe abgebrochen\n\nDer Durchgang wurde abgebrochen, während er lief (gestoppt oder Aufgabe gelöscht). Ein Ergebnis gibt es nicht.'; }
-  else if (!ok) text = `# Aufgabe fehlgeschlagen\n\n${text || err.trim() || `Exit-Code ${code}`}`;
+  else if (!ok) {
+    const raw = text || err.trim() || `Exit-Code ${code}`;
+    de = startError ? null : fehlerAufDeutsch(errText);
+    text = de
+      ? `# Aufgabe fehlgeschlagen: ${de.kurz}\n\n${de.satz}\n\nOriginalmeldung von Claude:\n\n${raw}`
+      : `# Aufgabe fehlgeschlagen\n\n${raw}`;
+  }
 
   // Auftrag: Mappe ablegen, Lehren als Vorschläge herauslösen.
   let job;
@@ -224,7 +251,7 @@ function finish(code, startError) {
   // macOS-Mitteilung
   const label = task.agentLabel || task.agent;
   const waiting = /wartet/i.test(job?.status || '');
-  const msg = ok ? (waiting ? `Wartet auf dein OK: ${title}` : title) : cancelled ? 'Aufgabe abgebrochen' : 'Aufgabe fehlgeschlagen';
+  const msg = ok ? (waiting ? `Wartet auf dein OK: ${title}` : title) : cancelled ? 'Aufgabe abgebrochen' : de ? `Aufgabe fehlgeschlagen: ${de.kurz}` : 'Aufgabe fehlgeschlagen';
   execFile('/usr/bin/osascript', [
     '-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title (item 2 of argv)', '-e', 'end run',
     msg, `Bertfinity · ${label}`,

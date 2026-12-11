@@ -74,10 +74,28 @@ const composer = (() => {
     if (inTerminal) input.focus();
   }
 
+  // Einmal je App-Start ein leiser Hinweis, wenn das Feld Claudes Eingabezeile in einem Gespräch
+  // nie gefunden hat, obwohl Claude schon eine Antwort fertig hat und ruht (z. B. neue Claude-Version).
+  // Das Terminal bleibt dabei immer benutzbar; der Hinweis verschwindet, sobald die Zeile erkannt wird.
+  let hinted = false;
+  function watch(tab, f) {
+    if (!tab) return;
+    if (f) {
+      tab.composerSeen = true;
+      if (tab.note?.composer) setNote(tab, null);
+      return;
+    }
+    if (hinted || tab.composerSeen || !tab.claudeRunning || !tab.lastStop) return;
+    if (tab.claudeState !== 'off' || tab.asking || tab.running.size || Date.now() - tab.lastStop < 10000) return;
+    hinted = true;
+    if (!tab.note) setNote(tab, 'quiet', 'Das Eingabefeld findet Claudes Eingabezeile in diesem Tab nicht, vielleicht wegen einer neuen Claude-Version. Schreib einfach direkt im Terminal, das geht immer. Mit dem Schalter „Eingabefeld“ oben rechts kannst du das Feld auch ausschalten.', { composer: true });
+  }
+
   function update() {
     const tab = active;
     if (shown && shown !== tab) hide(false);
     const f = on ? find(tab) : null;
+    if (on) { try { watch(tab, f); } catch { /* Hinweis ist Nebensache */ } }
     if (f && (!f.draft || tab.composerSending)) {
       missingSince = 0;
       if (!shown) show(tab, f); else place(tab, f);

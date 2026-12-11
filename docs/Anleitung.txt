@@ -34,6 +34,20 @@ Gut zu wissen:
   Befehlen fragen“: Dateien ändern und lesen darf Claude frei, andere
   Befehle erlaubst du. Gilt, sobald Claude im Tab neu startet.
 
+- Mitteilungen: Liegt Bertfinity nicht vorn, meldet macOS, wenn Claude
+  in einem Tab fertig ist, auf dich wartet oder mit einem Fehler
+  abbricht. Ein Klick darauf öffnet den Tab. Die Zahl am Dock-Symbol
+  zählt die Tabs, die du noch nicht angesehen hast. Ein- und
+  ausschalten (auch Ton und Dock-Zahl): Menü „Bertfinity“ >
+  „Mitteilungen“.
+- Fehler: Bricht Claude ab (Anmeldung abgelaufen, Limit erreicht,
+  Server überlastet …), leuchtet das Lämpchen im Tab rot, und über dem
+  Terminal steht auf Deutsch, was hilft. Geplante Aufgaben schreiben
+  den Grund ebenso ins Postfach. Läuft die Anmeldung ab: in einem Tab
+  /login eingeben.
+- Lämpchen: grau = Ruhe, grün = arbeitet, Bernstein = wartet auf dich,
+  rot = Fehler.
+
 - Eingabefeld: Du schreibst unten in ein Feld. Mit dem Schalter
   „Eingabefeld“ oben rechts wechselst du zum reinen Terminal.
   Einen blassen Vorschlag im Feld übernimmst du mit Pfeil rechts oder Tab.
@@ -51,7 +65,7 @@ Gut zu wissen:
 - Frühere Gespräche: Die kleine Sprechblase mit dem Kreispfeil im Tab
   zeigt die letzten Gespräche des Projekts. Ein Klick auf eins setzt es
   fort (in einem neuen Tab, wenn im aktuellen gerade ein Gespräch läuft).
-- „Memory speichern“ (unten links): Claude hält den Stand des Gesprächs
+- „Stand merken“ (unten links): Claude hält den Stand des Gesprächs
   fest, damit du später mit „weiter“ anknüpfen kannst. Der Projektordner
   bekommt dabei im Finder das orange Etikett. Den Projektstand schreibt
   Claude zusätzlich in den Projektordner (versteckter Ordner .bertfinity).
@@ -90,7 +104,7 @@ Gut zu wissen:
   die üblichen Ablagen für Zugangsdaten (z. B. SSH-Schlüssel). Recherche im Web geht weiter. Nicht möglich
   sind dann z. B. Programme installieren, git push oder Hochladen per
   Befehl. Ohne Häkchen läuft alles wie bisher.
-- Agentur-Wissen (Buch-Symbol oben): das Handbuch für alle und die
+- Agentur-Wissen (Knopf „Wissen“ oben): das Handbuch für alle und die
   Notizen jedes Agenten. Claude trägt dort ein, was das Team aus
   Aufträgen und deinen Rückmeldungen lernt. Du kannst alles lesen und
   ändern. Keine Passwörter hineinschreiben.
@@ -100,7 +114,9 @@ Gut zu wissen:
   schreibt daraus eine Kurzfassung mit Farben, Schriften und
   Logo-Regeln. In der linken Leiste wählst du bei „Kunde“, für wen
   ein Tab arbeitet. Claude und die Agenten halten sich dann an die
-  Marke. Bertfinity merkt sich den Kunden je Projektordner.
+  Marke. Bertfinity merkt sich den Kunden je Projektordner. Der Kunde
+  steht auch als kleines Schild im Tab; ein Klick darauf öffnet die
+  Kundenwahl.
 - Wissen mit Kollegen teilen (freiwillig): Im Agentur-Wissen auf
   „Gemeinsam nutzen …“ klicken und einen geteilten Ordner wählen,
   z. B. in OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud
