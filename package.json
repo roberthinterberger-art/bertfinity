@@ -1,7 +1,7 @@
 {
   "name": "bertfinity",
   "productName": "Bertfinity",
-  "version": "0.2.18",
+  "version": "0.2.19",
   "description": "Terminal-Arbeitsumgebung rund um Claude Code mit Agenten, Skills und Rat",
   "main": "src/main/main.js",
   "private": true,
