@@ -1,5 +1,7 @@
 // Bertfinity – Figuren auf den Agenten-Schildern.
-// Zwei Arten, umschaltbar in „Agenten verwalten“: 3D-Knetfiguren (Standard) oder Pixel-Figuren.
+// Zwei Arten, umschaltbar in „Agenten verwalten“: 3D-Knetfiguren oder Pixel-Figuren.
+// Beim ersten Start sind die Pixel-Figuren eingestellt; wer Bertfinity schon benutzt hat
+// (gemerkte Tabs/Projekte) und nie umgeschaltet hat, behält die 3D-Figuren.
 // Die 3D-Figuren sind fertig gebackene kleine Animationen (figures/*.webp, erzeugt mit
 // npm run figures); hier wird nur je nach Zustand die passende Datei gezeigt:
 // .active = arbeitet, .waiting = wartet, sonst ruhig. Ist Bertfinity nicht im Vordergrund,
@@ -8,6 +10,10 @@
   const KEY = 'bf-figures';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const mode = () => (localStorage.getItem(KEY) === 'pixel' ? 'pixel' : '3d');
+  if (localStorage.getItem(KEY) === null) {
+    const schonBenutzt = localStorage.getItem('bf.tabs') !== null || localStorage.getItem('bf.recent') !== null;
+    localStorage.setItem(KEY, schonBenutzt ? '3d' : 'pixel');
+  }
 
   function update() {
     const on = mode() === '3d';
