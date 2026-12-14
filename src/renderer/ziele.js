@@ -17,6 +17,7 @@
   const GRUPPEN = ['#6aa6ff', '#ff7eb6', '#ffd166', '#5fd7d7', '#b5dd4a', '#c792ea', '#ff9f43', '#2a9d8f', '#d64fc4', '#c4c8d0', '#7b7fe8', '#a8754a'];
   let libPromise = null;
   let lauf = null; // { graph, timer, tab, mtime, ... } solange der Dialog offen ist
+  let mappen = new Map(); // Auftragsmappen dieses Macs (Name → { name, status, projekt }), beim Öffnen gelesen
 
   function ladeLib() {
     if (window.ForceGraph3D) return Promise.resolve();
@@ -103,6 +104,8 @@
     const tab = active;
     if (!tab?.project) return;
     aufraeumen(lauf); // ein alter, von einem anderen Dialog verdrängter Lauf
+    try { mappen = new Map(((await bf.wissen.list())?.jobs || []).map((j) => [j.name, j])); } catch { mappen = new Map(); }
+    if (active !== tab) return;
     const box = el('div', 'modal ziele');
     box.setAttribute('aria-labelledby', 'zieleTitel');
     const kopf = el('div', 'ziele-kopf');
@@ -373,7 +376,28 @@
     };
     liste('Braucht vorher', z.braucht);
     liste('Darauf warten', nach.get(id) || []);
-    if (z.auftrag) s.append(el('p', 'hint', `Auftragsmappe: ${z.auftrag}`));
+    if (z.auftrag) {
+      // Name oben schon geprüft (nur a-z, 0-9, -); main liest nur aus auftraege/. Mappen liegen nur auf
+      // diesem Mac, ziele.json kann aus einem geteilten oder fremden Projekt kommen: Knopf nur, wenn es die
+      // Mappe hier gibt und sie zu diesem Projekt gehört (gleiche Regel wie im Agentur-Wissen).
+      const j = mappen.get(z.auftrag);
+      if (j && mappeGehoert(lauf.tab?.project, j)) {
+        const m = el('button', 'ziele-mappe', `Auftragsmappe öffnen: ${z.auftrag}`);
+        m.type = 'button';
+        m.onclick = async () => {
+          const l = lauf;
+          let r = null;
+          try { r = await bf.wissen.read('auftrag', j.name); } catch { /* weg */ }
+          if (!r?.text) { m.disabled = true; m.textContent = 'Diese Mappe gibt es nicht mehr.'; return; }
+          if (!l || lauf !== l) return; // Graph inzwischen zu
+          aufraeumen(l); // erst jetzt abbauen: die Mappe ist sicher da
+          openJob(j, { vomStreifen: true });
+        };
+        s.append(m);
+      } else {
+        s.append(el('p', 'hint', j ? `Auftragsmappe ${z.auftrag} gehört zu einem anderen Projekt.` : `Auftragsmappe ${z.auftrag} (noch) nicht gefunden. Neu angelegt? Dann Ziele schließen und wieder öffnen.`));
+      }
+    }
     if (zust !== 'erledigt') {
       const go = el('button', 'primary ziele-go', 'Mit Claude weitermachen');
       go.title = 'Claude bekommt dieses Ziel und schlägt den nächsten Schritt vor';

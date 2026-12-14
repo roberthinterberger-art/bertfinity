@@ -138,7 +138,8 @@ Gut zu wissen:
   anderes, grau ist erledigt. Ein Klick auf ein Ziel zeigt, woran man
   „fertig“ erkennt und was davon abhängt. Hat ein Projekt noch keine
   Ziele, legt Claude sie auf Knopfdruck an (Datei .bertfinity/ziele.json
-  im Projektordner).
+  im Projektordner). Hat ein Ziel eine Auftragsmappe, öffnet ein
+  Klick auf „Auftragsmappe öffnen“ sie direkt.
   Aufträge lassen sich auch planen: Klick auf Claude, „+ Aufgabe
   hinzufügen“ und „Als Auftrag ausführen“ anhaken. Bei wichtigen
   Entscheidungen wartet der Auftrag dann im Postfach auf dein OK, und
@@ -177,6 +178,9 @@ Gut zu wissen:
   oder jede Woche, was sich widerspricht, doppelt steht oder veraltet
   ist. Geändert wird nichts; den Bericht gehst du im Postfach von
   Claude mit „Vorschläge durchgehen“ gemeinsam mit Claude durch.
+  Unten stehen die Auftragsmappen: die des offenen Projekts zuerst,
+  die anderen eingeklappt unter „Andere Aufträge“. Daneben öffnet
+  „Ziele-Graph öffnen“ die Ziele des Projekts.
 - Kunden (im Agentur-Wissen unter „Kunden“): Ein Kunde ist eine Marke.
   Lege CD-Manual, Logos und Beispiele hinein (hineinziehen oder
   „Dateien hinzufügen …“) und klicke „Marke zusammenfassen“: Claude

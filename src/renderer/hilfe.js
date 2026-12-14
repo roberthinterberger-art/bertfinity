@@ -305,7 +305,7 @@
         'Nach deinem OK arbeitet die Agentur ohne Zwischenfragen. Geschmacksfragen sammelt sie für einen Haltepunkt und legt dir dort Richtungen zur Wahl vor.',
         'Über dem Terminal zeigt ein Streifen den Fortschritt: grau erledigt, leuchtend in Agentenfarbe läuft gerade, orange wartet auf dich, gestrichelt wartet auf einen anderen Schritt. Ein Klick öffnet die Auftragsmappe.',
         'QA prüft das Ergebnis. Vor dem Veröffentlichen, Hochladen oder Verschicken fragt Claude dich immer.',
-        'Für den Überblick übers ganze Projekt: Knopf „Ziele“ neben dem Projektnamen. Er zeigt alle Ziele als drehbaren 3D-Graph, grün jetzt machbar, orange wartet, grau erledigt.',
+        'Für den Überblick übers ganze Projekt: Knopf „Ziele“ neben dem Projektnamen. Er zeigt alle Ziele als drehbaren 3D-Graph, grün jetzt machbar, orange wartet, grau erledigt. Hat ein Ziel eine Auftragsmappe, öffnet „Auftragsmappe öffnen“ sie direkt.',
       ],
       k: 'auftrag projektleiter plan verteilen team qa prüfen mappe fortschritt streifen ziele graph 3d',
       show: [
@@ -376,6 +376,7 @@
         'Nach Aufträgen schlägt das Team Lehren vor, Claude trägt sie ein. Du kannst alles lesen, ändern oder löschen.',
         'Das Handbuch bleibt kurz, wie eine Karte. Ausführliches zu einem Gebiet (z. B. Druck, Web, Fotos) legt Claude als Handbuch-Thema ab. Die Themen stehen in der Auswahl oben, Claude liest sie nur, wenn es in diesem Gebiet arbeitet.',
         'Wissens-Check: Claude prüft auf Knopfdruck oder jede Woche, was sich widerspricht, doppelt steht oder veraltet ist. Geändert wird nichts. Den Bericht findest du im Postfach von Claude, mit „Vorschläge durchgehen“ setzt ihr ihn gemeinsam um.',
+        'Unten stehen die Auftragsmappen: die des offenen Projekts zuerst, die anderen eingeklappt unter „Andere Aufträge“. „Ziele-Graph öffnen“ zeigt die Ziele dieses Projekts.',
         'Keine Passwörter hineinschreiben: Der Text geht als Anweisung an Claude.',
         'Mit Kollegen teilen: „Gemeinsam nutzen …“ legt Kunden, Handbuch, Notizen und eigene Agenten in einen geteilten Ordner (OneDrive, Dropbox, iCloud, Nextcloud, Netzlaufwerk …). Wer dort nichts ändern soll, stellt „Nur lesen“ ein.',
       ],

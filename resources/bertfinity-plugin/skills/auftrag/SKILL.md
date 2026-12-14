@@ -22,7 +22,7 @@ Lege eine Auftragsmappe an: `$BERTFINITY_AGENTUR/auftraege/JJJJ-MM-TT-kurzer-tit
 # Auftrag: <kurzer Titel>
 
 **Status:** geplant
-**Projektordner:** <Pfad oder „keiner“>
+**Projektordner:** `<voller Pfad, z. B. /Users/…/Projekt>` (oder „keiner“)
 **Kunde:** <Name oder „keiner“>
 **Begonnen:** JJJJ-MM-TT
 
@@ -63,6 +63,8 @@ Die Mappe ist das Gedächtnis des Auftrags. Halte sie nach jedem Schritt aktuell
 - `(braucht 1, 2)` am Zeilenende: Der Schritt kann erst starten, wenn diese Schritte erledigt sind. Ohne Angabe hängt er von nichts ab.
 - Eine Zeile je Schritt, beginnend mit der Nummer. Haltepunkte, an denen du wirklich anhältst, stehen als eigener Schritt `[?] Haltepunkt: …` im Plan.
 - In „Fertig, wenn“ hakt **QA** die Punkte ab (`[x]`), nicht der Projektleiter selbst.
+
+Den **Projektordner** immer als vollen Pfad in Backticks eintragen (Ergänzungen in Klammern dahinter): Bertfinity zeigt die Mappe danach beim richtigen Projekt, und beim Start nennt der Agentur-Kontext nur die offenen Mappen dieses Projekts.
 
 Liegt im Projektordner `.bertfinity/ziele.json` (Ziele-Graph des Projekts, siehe Skill `bertfinity:ziele`), nenne in der Mappe unter **Projektordner** auch das Ziel, zu dem der Auftrag gehört, und trag die Mappe dort beim Ziel ein (`auftrag`). Ist der Auftrag fertig, setz dort die erfüllten Bedingungen auf erledigt.
 

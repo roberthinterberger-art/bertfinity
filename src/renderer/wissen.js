@@ -194,16 +194,39 @@ async function openWissen(start) {
   window.gartenRefresh = () => { if (garten.isConnected) gartenLoad(); }; // work.js: wenn ein Lauf endet
 
   // Auftragsmappen: zum Nachlesen (schreiben tut sie Claude als Projektleiter).
-  const jobsHead = el('div', 'manage-section', 'Auftragsmappen');
+  // Mit Projekt im Tab: dessen Mappen oben (Projektordner der Mappe gleich dem Projekt oder es liegt darin,
+  // gleiche Regel wie im Hook), die anderen eingeklappt darunter, dazu ein Knopf zum Ziele-Graphen.
+  const proj = (active?.project || '').replace(/\/+$/, '');
+  const gehoert = (j) => mappeGehoert(proj, j);
+  const jobsHead = el('div', 'manage-section wissen-jobs-head', proj ? `Aufträge in ${proj.split('/').pop()}` : 'Auftragsmappen');
+  if (proj && typeof window.openZiele === 'function') {
+    const zg = el('button', 'small wissen-ziele', 'Ziele-Graph öffnen');
+    zg.type = 'button';
+    zg.title = 'Ziele dieses Projekts als 3D-Graph';
+    zg.onclick = async () => { if (await save()) window.openZiele(); };
+    jobsHead.append(zg);
+  }
   const jobs = el('div', 'wissen-jobs');
-  if (!st.jobs.length) jobs.append(el('p', 'hint', 'Noch keine. Über „Auftrag geben“ plant Claude einen größeren Auftrag, verteilt ihn an die Agenten und führt dazu eine Mappe.'));
-  for (const j of st.jobs.slice(0, 30)) {
+  const zeile = (j) => {
     const row = el('button', 'wissen-job');
     row.type = 'button';
     const open = j.status && !/^(fertig|erledigt|abgebrochen)/i.test(j.status);
     row.append(el('span', 'wj-title', j.title), el('span', 'wj-status' + (open ? ' open' : ''), `${j.status || 'ohne Status'} · ${fmtDate(new Date(j.mtime).toISOString())}`));
+    row.title = `${j.title} – ${j.status || 'ohne Status'}`;
     row.onclick = async () => { if (await save()) openJob(j); };
-    jobs.append(row);
+    return row;
+  };
+  const alle = st.jobs;
+  const meine = proj ? alle.filter(gehoert) : alle.slice(0, 30);
+  const andere = proj ? alle.filter((j) => !gehoert(j)) : [];
+  if (!st.jobs.length) jobs.append(el('p', 'hint', 'Noch keine. Über „Auftrag geben“ plant Claude einen größeren Auftrag, verteilt ihn an die Agenten und führt dazu eine Mappe.'));
+  else if (!meine.length) jobs.append(el('p', 'hint', 'Für dieses Projekt noch keine.'));
+  for (const j of meine) jobs.append(zeile(j));
+  if (andere.length) {
+    const mehr = el('details', 'wissen-andere');
+    mehr.append(el('summary', '', `Andere Aufträge (${andere.length})`));
+    for (const j of andere) mehr.append(zeile(j));
+    jobs.append(mehr);
   }
 
   const actions = el('div', 'actions');
@@ -654,11 +677,21 @@ function confirmTrash(k) {
   cancel.focus();
 }
 
+// Gehört eine Mappe zum Projekt? Ihr Projektordner ist das Projekt oder enthält es; Mappen ohne
+// Projektordner gehören zu jedem Projekt. Gleiche Regel wie openJobs() in hooks/wissen.mjs.
+function mappeGehoert(projekt, job) {
+  const p = String(projekt || '').replace(/\/+$/, '');
+  if (!p) return false;
+  if (!job?.projekt) return true;
+  return p === job.projekt || p.startsWith(`${job.projekt}/`);
+}
+
 async function openJob(job, opts = {}) {
   const r = await bf.wissen.read('auftrag', job.name);
   if (typeof r?.text !== 'string' || !r.text) return; // Mappe inzwischen weg
   const box = el('div', 'modal report');
-  box.append(el('div', 'report-meta', `Auftragsmappe · ${job.status || 'ohne Status'} · ${job.name}`));
+  const status = job.status || r.text.slice(0, 4000).match(/^\*{0,2}Status:\*{0,2}\s*(.+)$/im)?.[1].replace(/\*+/g, '').trim().slice(0, 120);
+  box.append(el('div', 'report-meta', `Auftragsmappe · ${status || 'ohne Status'} · ${job.name}`));
   const body = el('div', 'report-body');
   // Häkchen im Plan als Kästchen zeigen.
   // Plan-Zeichen aus dem Skill auftrag: [~] läuft, [!] gescheitert, [?] wartet auf dich.

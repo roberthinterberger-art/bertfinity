@@ -292,8 +292,23 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
       const head = readText(file).slice(0, 4000);
       const title = head.match(/^#\s+(.+)$/m)?.[1].replace(/^Auftrag:\s*/i, '').trim() || name.replace(/\.md$/, '');
       const status = head.match(/^\*{0,2}Status:\*{0,2}\s*(.+)$/im)?.[1].replace(/\*+/g, '').trim() || '';
-      return { name, title, status, mtime: stat(file)?.mtimeMs || 0 };
+      return { name, title, status, projekt: mappenOrdner(head), mtime: stat(file)?.mtimeMs || 0 };
     }).sort((a, b) => b.mtime - a.mtime);
+  }
+
+  // Projektordner einer Mappe aus der Zeile „**Projektordner:** /pfad (…)“; '' bei „keiner“ oder ohne Zeile.
+  // Gleiche Regel wie mappenOrdner() in hooks/wissen.mjs: wer eine ändert, ändert beide.
+  function mappenOrdner(head) {
+    const z = (head.match(/^\*{0,2}Projektordner:\*{0,2}\s*(.+)$/im)?.[1] || '').replace(/\*+/g, '').trim();
+    // Pfad in Backticks am Anfang gilt genau so. Sonst den ganzen Text als Ordner versuchen, dann von hinten
+    // an „ (“ bzw. „ – “ kürzen (Ordnernamen wie „Logo (1)“ oder „Kunde – Flyer“ bleiben so heil).
+    const bt = z.match(/^`([^`]+)`/);
+    const teile = bt ? [bt[1].trim()] : [z, ...[...z.matchAll(/\s+(?:\(|–\s)/g)].reverse().map((m) => z.slice(0, m.index))];
+    const pfade = teile.map((t) => t.replace(/`/g, '').trim().replace(/\/+$/, '')).filter((t) => path.isAbsolute(t));
+    if (!pfade.length) return '';
+    if (pfade.length === 1) return path.resolve(pfade[0]); // nur ein Kandidat: nicht auf die Platte schauen
+    const da = pfade.find((t) => { try { return fs.statSync(t).isDirectory(); } catch { return false; } });
+    return path.resolve(da || pfade[pfade.length - 1]);
   }
 
   // Handbuch-Themen: Dateiname (ohne .md) als id, Titel aus der ersten Überschrift.
