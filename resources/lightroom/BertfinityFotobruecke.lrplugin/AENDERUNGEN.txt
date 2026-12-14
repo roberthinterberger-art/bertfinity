@@ -1,0 +1,21 @@
+Bertfinity Fotobrücke – angepasste Fassung des Lightroom-Classic-Plugins aus lightroom-mcp
+
+Original: https://github.com/Automaat/lightroom-mcp (Ordner plugin/LightroomMCP.lrplugin),
+Stand Commit dd61abf (Version 0.27.0), Copyright (c) 2026 Marcin Skalski, MIT-Lizenz (siehe LICENSE.txt).
+Angepasst 2026 für Bertfinity (https://github.com/roberthinterberger-art/bertfinity).
+Nicht von Adobe. Adobe und Lightroom sind eingetragene Marken oder Marken von Adobe in den USA
+und/oder anderen Ländern.
+
+Änderungen gegenüber dem Original:
+- Name „Bertfinity Fotobrücke“, Kennung com.bertfinity.lrbridge, eigene Ports 58773/58774,
+  Token in ~/.config/bertfinity-fotobruecke, Protokoll ~/Documents/LrClassicLogs/BertfinityFotobruecke.log.
+- Entfernt (gibt es in dieser Fassung nicht): remove_photos_from_catalog, delete_collection,
+  export_photo_metadata, set_selection, rename_keyword, remove_keyword_subtree, delete_develop_snapshot,
+  delete_masks, delete_spot, reset_develop_adjustments, set_process_version, undo_last_step, import_photos
+  (Dateien HandlerRemoveFromCatalog.lua, HandlerUndo.lua, HandlerImport.lua, HandlerMaskDelete.lua gelöscht).
+- Neu: BertfinityGuard.lua. Lesen geht immer; jede andere Aktion nur mit Stufe „aendern“ in stufe.txt
+  (schreibt Bertfinity), einer Katalog-Sicherung von Bertfinity und einer Bestätigung in Lightroom.
+- export_photos: nur nach ~/Pictures/Bertfinity Export (Unterordner als einfacher Name), nie überschreiben,
+  kein Format „original“, nichts zurück in den Katalog, kein Nachbearbeiten in anderen Programmen.
+- export_develop_preset: nur nach ~/Pictures/Bertfinity Export.
+- Texte im Zusatzmodul-Manager teils auf Deutsch.

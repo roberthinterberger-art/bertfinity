@@ -524,6 +524,23 @@
       ],
     },
     {
+      id: 'lightroom', g: 'mehr', t: 'Lightroom Classic verbinden', map: [],
+      s: 'Mit der Bertfinity Fotobrücke kann Claude in deinem Katalog von Adobe® Lightroom® Classic suchen, Fotos ansehen und Vorschläge machen. Standardmäßig ist sie aus.',
+      steps: [
+        'Menü „Bertfinity“ > „Lightroom Classic verbinden …“. Dort stehen auch Datenschutz-Hinweise: Was Claude liest (Vorschauen, Ort, Stichwörter), geht an Anthropic. Kundenfotos nur mit Einverständnis.',
+        'Klick auf „Plugin in Lightroom installieren“, dann Lightroom Classic neu starten und das Fenster einmal nach vorn holen. Danach in Bertfinity einen neuen Tab öffnen.',
+        'Zuerst darf Claude nur lesen. Änderungen schlägt es als Vorgabe oder in Schritten vor.',
+        'Mit dem Häkchen „Ändern erlauben“ darf Claude Bewertungen, Stichwörter, Sammlungen und Entwicklung ändern. Vorher sichert Bertfinity den Katalog (Lightroom muss dafür beendet sein), und beim ersten Ändern fragt Lightroom dich einmal.',
+        'Immer gesperrt: Fotos aus dem Katalog entfernen, Löschen, Zurücksetzen, Überschreiben. Exporte landen nur in Bilder › „Bertfinity Export“. „Ausschalten“ legt das Plugin in den Papierkorb.',
+      ],
+      k: 'lightroom classic adobe foto fotos katalog bilder raw entwickeln stichwörter bewertung fotobrücke plugin vorgabe preset export',
+      show: [],
+      focus: { x: 150, y: 60, w: 180, h: 150 },
+      scene: () => [
+        box(150, 70, 120, 60, 'card', 'in1', 'Fotobrücke\n● Lesen\n○ Ändern'),
+      ],
+    },
+    {
       id: 'spenden', g: 'mehr', t: 'Über Bertfinity und Spendenwand', map: [],
       s: 'Bertfinity ist kostenlos. Wer Danke sagen mag, spendet für einen guten Zweck seiner Wahl.',
       steps: [
@@ -903,7 +920,7 @@
       const show = h('button', 'hilfe-show', 'Zeig’s mir in der App');
       show.onclick = () => { closeHelp(true); startTour(t.show, { back: t.id }); };
       actions.append(show);
-    } else if (t.id === 'updates' || t.id === 'rueckfragen') {
+    } else if (t.id === 'updates' || t.id === 'rueckfragen' || t.id === 'lightroom') {
       actions.append(h('span', 'hilfe-note', 'Das steht im Menü „Bertfinity“ ganz oben links.'));
     }
     const i = T.indexOf(t);

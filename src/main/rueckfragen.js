@@ -3,6 +3,7 @@
 // in den Terminals bekommt sie per --settings (Variable BERTFINITY_SETTINGS).
 // Sie enthält immer die Statuszeile und je nach Wahl Regeln für Rückfragen.
 // Gilt ab dem nächsten Start von claude; geplante Aufgaben sind nicht betroffen.
+// Dazu kommen Regeln anderer Teile (setExtra), z. B. für die Lightroom-Anbindung (lightroom.js).
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -29,6 +30,8 @@ module.exports = function rueckfragen({ dataDir, pluginDir }) {
   const prefsFile = path.join(dataDir, 'rueckfragen.json');
   const file = path.join(dataDir, 'claude-einstellungen.json');
 
+  let extra = () => null; // () => ({ allow: [], deny: [] }) | null
+
   const modus = () => {
     try {
       const m = JSON.parse(fs.readFileSync(prefsFile, 'utf8')).modus;
@@ -47,6 +50,12 @@ module.exports = function rueckfragen({ dataDir, pluginDir }) {
       const m = modus();
       if (m === 'heikel') base.permissions = { ask: HEIKEL };
       if (m === 'befehle') base.permissions = { defaultMode: 'acceptEdits', ask: HEIKEL };
+      const x = extra();
+      if (x) {
+        base.permissions = base.permissions || {};
+        if (x.allow?.length) base.permissions.allow = [...(base.permissions.allow || []), ...x.allow];
+        if (x.deny?.length) base.permissions.deny = [...(base.permissions.deny || []), ...x.deny];
+      }
       fs.mkdirSync(dataDir, { recursive: true });
       fs.writeFileSync(tmp, JSON.stringify(base, null, 2), { mode: 0o600 });
       fs.renameSync(tmp, file);
@@ -77,5 +86,6 @@ module.exports = function rueckfragen({ dataDir, pluginDir }) {
   write();
   // Fehlt die Datei (nie geschrieben), nimmt claude die reine Statuszeile wie früher.
   const settingsPath = () => (fs.existsSync(file) ? file : path.join(pluginDir, 'statusline-settings.json'));
-  return { modus, setModus, settingsPath };
+  const setExtra = (fn) => { extra = fn; write(); };
+  return { modus, setModus, settingsPath, setExtra, refresh: write };
 };

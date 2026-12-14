@@ -1,0 +1,4 @@
+# Bertfinity Fotobrücke: erzeugt von tools/lightroom/build.sh und absichtlich eingecheckt
+# (die App hat keinen Build-Schritt). Hebt node_modules/ und dist/ aus der obersten .gitignore auf.
+!node_modules/
+!dist/

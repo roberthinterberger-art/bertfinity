@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const [dataDir, taskId] = process.argv.slice(2);
 if (!dataDir || !taskId) { console.error('Aufruf: run-task.mjs <datenordner> <aufgaben-id>'); process.exit(2); }
@@ -64,9 +65,22 @@ fs.mkdirSync(inbox, { recursive: true });
 // Mit dontAsk wird alles abgelehnt, was nicht ausdrücklich erlaubt ist – also auch
 // Lesen außerhalb des Projektordners. Geheimnisse sind zusätzlich gesperrt.
 const SECRETS = ['~/.ssh/**', '~/.aws/**', '~/.gnupg/**', '~/.config/gh/**', '~/.netrc', '~/.npmrc',
-  '~/.claude/.credentials.json', '~/Library/Keychains/**', '**/.env', '**/.env.*'].map((p) => `Read(${p})`);
+  '~/.claude/.credentials.json', '~/Library/Keychains/**', '~/.config/bertfinity-fotobruecke/**', '**/.env', '**/.env.*'].map((p) => `Read(${p})`);
 const READ_ONLY = ['WebSearch', 'WebFetch', 'Skill', 'Agent']; // Read/Glob/Grep laufen im Projektordner ohnehin
-const allowed = task.allowWrite ? [...READ_ONLY, 'Edit(./**)', 'Bash'] : READ_ONLY;
+// Lightroom Classic (falls in Bertfinity eingeschaltet): immer nur Lesen. Die Einstellung baut der
+// Läufer selbst aus festen Teilen (Node der App, mitgelieferter Server, READ_ONLY); die Datei
+// lightroom-mcp-lesen.json im Datenordner zeigt nur an, dass die Anbindung an ist.
+const LR_READ_TOOLS = ['search_photos', 'get_selected_photos', 'get_photo_metadata', 'get_photo_preview', 'get_photo_previews',
+  'find_duplicate_groups', 'get_photo_stats', 'get_ai_metadata', 'list_folders', 'get_folder_photos', 'list_collections',
+  'get_collection_photos', 'list_keywords', 'list_export_presets', 'summarize_develop_settings', 'list_develop_presets',
+  'get_develop_preset', 'compare_develop_presets', 'get_lens_blur', 'list_develop_snapshots', 'list_spots', 'list_masks', 'get_mask'];
+const lrServer = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lightroom', 'server', 'dist', 'index.js');
+const lightroom = fs.existsSync(path.join(dataDir, 'lightroom-mcp-lesen.json')) && fs.existsSync(lrServer) && process.env.ELECTRON_RUN_AS_NODE
+  ? JSON.stringify({ mcpServers: { fotobruecke: { type: 'stdio', command: process.execPath, args: [lrServer],
+    env: { ELECTRON_RUN_AS_NODE: '1', LIGHTROOM_MCP_TOOLSETS: 'all', LIGHTROOM_MCP_READ_ONLY: '1' } } } })
+  : null;
+const allowed = [...(task.allowWrite ? [...READ_ONLY, 'Edit(./**)', 'Bash'] : READ_ONLY),
+  ...(lightroom ? LR_READ_TOOLS.map((t) => `mcp__fotobruecke__${t}`) : [])];
 const denied = [...SECRETS, ...(task.allowWrite ? [] : ['Write', 'Edit', 'Bash', 'NotebookEdit'])];
 
 // Agentenliste stammt aus Bertfinity (tasks.json); ältere Dateien haben noch keine.
@@ -128,6 +142,7 @@ const args = [
   // Fremde Projekte dürfen nichts mitbringen: keine Projekt-Einstellungen, Hooks oder MCP-Server.
   '--setting-sources', 'user',
   '--strict-mcp-config',
+  ...(lightroom ? ['--mcp-config', lightroom] : []),
   '--permission-mode', 'dontAsk',
   // Geschützter Modus (freiwillig, je Aufgabe): Befehle laufen in der Sandbox von Claude Code –
   // schreiben nur im Projekt, kein Netz, keine Schlüssel. Startet die Sandbox nicht, läuft

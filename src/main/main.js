@@ -27,6 +27,27 @@ const team = require('./agents')({ ipcMain, dialog, shell, getWin: () => win, da
 const wissen = require('./wissen')({ ipcMain, shell, dialog, getWin: () => win, dataDir: DATA_DIR, team });
 // Rückfragen von Claude (Menü „Bertfinity“): Einstellungsdatei für `claude` in den Tabs.
 const rueckfragen = require('./rueckfragen')({ dataDir: DATA_DIR, pluginDir: PLUGIN_DIR });
+// Lightroom Classic verbinden (Menü „Bertfinity“): Plugin, Stufen, Sicherung, MCP für claude. Siehe lightroom.js.
+const lightroom = require('./lightroom')({
+  dataDir: DATA_DIR,
+  resDir: app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', '..', 'resources'),
+  keineMcp: path.join(PLUGIN_DIR, 'keine-mcp.json'),
+  shell,
+  onChange: () => { rueckfragen.refresh(); send('lightroom:changed'); },
+  onRepaired: () => {
+    send('lightroom:changed');
+    if (win && !win.isDestroyed()) {
+      dialog.showMessageBox(win, {
+        type: 'warning',
+        message: 'Die Lightroom-Anbindung wurde von außen verändert',
+        detail: 'Bertfinity hat das Plugin „Bertfinity Fotobrücke“ und seine Einstellung wiederhergestellt. '
+          + 'Bitte beende Lightroom Classic und starte es neu, damit wieder die geprüfte Fassung läuft. '
+          + 'Hat Claude das versucht, sag ihm, dass es das nicht darf.',
+      });
+    }
+  },
+});
+rueckfragen.setExtra(() => lightroom.permissions());
 // Eigene Agenten geändert (auch von Kollegen im geteilten Ordner): Leiste neu laden.
 team.onChange(() => { try { win?.webContents.send('agents:changed'); } catch { /* Fenster zu */ } });
 
@@ -178,9 +199,12 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd, tab }) => {
       BERTFINITY_TEAM: team.teamDir,
       BERTFINITY_AGENTUR: wissen.dir,
       BERTFINITY_SETTINGS: rueckfragen.settingsPath(),
+      BERTFINITY_MCP: lightroom.mcpPath(), // MCP-Server für claude (keine-mcp.json, solange Lightroom aus ist)
+      BERTFINITY_LR: lightroom.statusFile(), // Stand der Lightroom-Anbindung für den Hook wissen.mjs
       ...(isZsh ? { ZDOTDIR: path.join(RES_DIR, 'zsh'), BERTFINITY_USER_ZDOTDIR: process.env.ZDOTDIR || '' } : {}),
-      // bash: `claude` lädt in Bertfinity automatisch beide Plugins.
-      'BASH_FUNC_claude%%': '() {  command claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" --settings "${BERTFINITY_SETTINGS:-$BERTFINITY_PLUGIN/statusline-settings.json}" "$@"; }',
+      // bash: `claude` lädt in Bertfinity automatisch beide Plugins (und den Lightroom-MCP, falls an).
+      // --mcp-config nimmt mehrere Werte: darum vor --settings, damit ein Prompt danach nicht verschluckt wird.
+      'BASH_FUNC_claude%%': '() {  local m="$BERTFINITY_MCP"; [[ -n "$m" && -f "$m" ]] || m="$BERTFINITY_PLUGIN/keine-mcp.json"; command claude --plugin-dir "$BERTFINITY_PLUGIN" --plugin-dir "$BERTFINITY_TEAM" --mcp-config "$m" --settings "${BERTFINITY_SETTINGS:-$BERTFINITY_PLUGIN/statusline-settings.json}" "$@"; }',
     },
   });
   proc.onData((data) => send('pty:data', { id, data }));
@@ -239,7 +263,24 @@ function startHookServer() {
 
 const isBash = /bash$/.test(process.env.SHELL || '');
 const isZsh = /zsh$/.test(process.env.SHELL || '/bin/zsh');
-ipcMain.handle('app:claudeCmd', () => (isBash || isZsh ? 'claude' : `claude --plugin-dir ${shq(PLUGIN_DIR)} --plugin-dir ${shq(team.teamDir)} --settings ${shq(rueckfragen.settingsPath())}`));
+ipcMain.handle('app:claudeCmd', () => (isBash || isZsh ? 'claude' : `claude --plugin-dir ${shq(PLUGIN_DIR)} --plugin-dir ${shq(team.teamDir)} --mcp-config ${shq(lightroom.mcpPath())} --settings ${shq(rueckfragen.settingsPath())}`));
+
+// ---------- Lightroom Classic verbinden (Einrichtung in lightroom-setup.js) ----------
+ipcMain.handle('lightroom:status', () => lightroom.status());
+ipcMain.handle('lightroom:install', () => lightroom.install());
+ipcMain.handle('lightroom:aus', () => lightroom.ausschalten());
+ipcMain.handle('lightroom:aendern', (_e, on) => lightroom.setAendern(on === true));
+ipcMain.handle('lightroom:pickKatalog', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Lightroom-Katalog wählen',
+    defaultPath: path.join(os.homedir(), 'Pictures', 'Lightroom'),
+    properties: ['openFile'],
+    filters: [{ name: 'Lightroom-Katalog', extensions: ['lrcat'] }],
+  });
+  return r.canceled ? false : lightroom.setKatalog(r.filePaths[0]);
+});
+ipcMain.handle('lightroom:revealSicherung', () => lightroom.revealSicherung());
+ipcMain.handle('lightroom:revealExport', () => lightroom.revealExport());
 
 ipcMain.handle('fs:isDir', (_e, p) => {
   try { return fs.statSync(p).isDirectory(); } catch { return false; }
@@ -447,6 +488,7 @@ function buildMenu() {
             { label: 'Gilt ab dem nächsten Start von Claude im Tab', enabled: false },
           ],
         },
+        { label: 'Lightroom Classic verbinden …', click: cmd('lightroom') },
         {
           label: 'Mitteilungen',
           submenu: [

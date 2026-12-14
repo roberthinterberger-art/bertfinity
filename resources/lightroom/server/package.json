@@ -1,0 +1,9 @@
+{
+  "name": "bertfinity-fotobruecke-server",
+  "version": "0.27.0-bertfinity.1",
+  "description": "Bertfinity build of lightroom-mcp (MIT, Marcin Skalski), commit dd61abf, see tools/lightroom/",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "license": "MIT"
+}

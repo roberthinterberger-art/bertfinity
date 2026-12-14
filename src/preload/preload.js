@@ -113,6 +113,17 @@ contextBridge.exposeInMainWorld('bf', {
     setProject: (project, id) => ipcRenderer.invoke('kunden:setProject', { project, id }),
     setTab: (tab, id) => ipcRenderer.invoke('kunden:setTab', { tab, id }),
   },
+  // Lightroom Classic verbinden (main/lightroom.js): Einrichtung, Stufe „Ändern“, Ausschalten.
+  lightroom: {
+    status: () => ipcRenderer.invoke('lightroom:status'),
+    install: () => ipcRenderer.invoke('lightroom:install'),
+    aus: () => ipcRenderer.invoke('lightroom:aus'),
+    setAendern: (on) => ipcRenderer.invoke('lightroom:aendern', on === true),
+    pickKatalog: () => ipcRenderer.invoke('lightroom:pickKatalog'),
+    revealSicherung: () => ipcRenderer.invoke('lightroom:revealSicherung'),
+    revealExport: () => ipcRenderer.invoke('lightroom:revealExport'),
+    onChanged: (cb) => ipcRenderer.on('lightroom:changed', () => cb()),
+  },
   pickDir: (defaultPath) => ipcRenderer.invoke('dialog:openDir', defaultPath),
   pickFiles: (defaultPath) => ipcRenderer.invoke('dialog:openFiles', defaultPath),
   quit: () => ipcRenderer.send('app:quit'),

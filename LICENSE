@@ -138,6 +138,41 @@ ist aus PhotoCraft erzeugt, github.com/storytold/photocraft, MIT OR Apache-2.0),
 `resources/bertfinity-plugin/skills/color-management` (MIT, Magnus Hedemark,
 github.com/magnus919/agent-skills, Commit 097dce0; ohne scripts/, evals/; SKILL.md um einen
 Bertfinity-Hinweis ergänzt), three.js in `tools/figures/vendor/three` (MIT, nur zum Erzeugen der
-Figuren), dazu Electron mit Chromium (Lizenzen im App-Paket), xterm.js, node-pty und
+Figuren), die Bertfinity Fotobrücke in `resources/lightroom` (Server und Lightroom-Plugin aus
+lightroom-mcp, MIT, Marcin Skalski, github.com/Automaat/lightroom-mcp, Commit dd61abf; gekürzt,
+umbenannt und mit Sperren versehen, Änderungen in `tools/lightroom/lightroom-mcp.patch` und
+`resources/lightroom/BertfinityFotobruecke.lrplugin/AENDERUNGEN.txt`; Lizenztext unten) mit ihren
+Laufzeit-Paketen in `resources/lightroom/server/node_modules` (@modelcontextprotocol/server,
+@modelcontextprotocol/core, @opentelemetry/api: Apache 2.0; ajv, fast-deep-equal,
+json-schema-traverse, require-from-string, zod: MIT; fast-uri, jpeg-js: BSD-3-Clause; die
+Lizenzdatei liegt jeweils im Paket), dazu Electron mit Chromium (Lizenzen im App-Paket), xterm.js, node-pty und
 node-addon-api (MIT). Ihre Lizenzdateien liegen
 jeweils daneben bzw. in den Paketen. PolyForm Shield does not apply to these parts.
+
+### lightroom-mcp (Bertfinity Fotobrücke, `resources/lightroom`)
+
+MIT License
+
+Copyright (c) 2026 Marcin Skalski
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Adobe and Lightroom are either registered trademarks or trademarks of Adobe in the
+United States and/or other countries. The Bertfinity Fotobrücke is not made, endorsed
+or supported by Adobe.

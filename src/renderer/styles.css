@@ -733,3 +733,16 @@ button.agent:hover { border-color: #3a3c42; }
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); max-width: 56ch;
 }
 .about-spende p { margin: 0; font-size: 12.5px; line-height: 1.5; }
+
+/* ---------- Lightroom Classic verbinden (lightroom.js) ---------- */
+.modal.lightroom { width: min(620px, 100%); }
+.lr-intro { margin: 0; font-size: 13px; line-height: 1.5; }
+.lr-rows { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 0; font-size: 12.5px; }
+.lr-rows dt { color: var(--muted); }
+.lr-rows dd { margin: 0; }
+.lr-rows dd.lr-warn { color: var(--accent); }
+.lr-kat { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lr-pfad { font: 12px var(--mono); overflow-wrap: anywhere; }
+.lr-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 3px; }
+.lr-ok { color: var(--text); }
+.lr-legal { margin: 2px 0 0; font-size: 11px; line-height: 1.45; color: var(--muted); }
