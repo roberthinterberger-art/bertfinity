@@ -325,6 +325,29 @@
       ],
     },
     {
+      id: 'ziele', g: 'team', t: 'Ziele-Graph', map: [],
+      s: 'Der Überblick über ein ganzes Projekt: alle Ziele, woran man „fertig“ erkennt und was wovon abhängt, als drehbarer 3D-Graph.',
+      steps: [
+        'Öffne ein Projekt und klick auf den Knopf „Ziele“ neben dem Projektnamen. Auch im Agentur-Wissen gibt es „Ziele-Graph öffnen“.',
+        'Hat das Projekt noch keine Ziele, klick auf „Ziele mit Claude anlegen“. Claude schreibt sie in die Datei .bertfinity/ziele.json im Projektordner, jedes Ziel mit prüfbaren Bedingungen.',
+        'Jede Kugel ist ein Ziel, die Linien zeigen, was vorher fertig sein muss. Grün ist jetzt machbar, orange wartet auf ein anderes Ziel, grau ist erledigt. Mit „Gruppe“ statt „Zustand“ färbt der Graph nach Themen.',
+        'Ziehen dreht den Graphen, Scrollen zoomt. Ein Klick auf eine Kugel zeigt rechts die Bedingungen, was vorher nötig ist und was darauf wartet.',
+        '„Mit Claude weitermachen“ gibt Claude das Ziel: Es sieht sich die offenen Bedingungen an und schlägt den nächsten Schritt vor.',
+        'Hat ein Ziel eine Auftragsmappe, öffnet „Auftragsmappe öffnen“ sie direkt. Mappen liegen nur auf deinem Mac; in einem geteilten Projekt sieht ein Kollege deshalb nur den Namen.',
+        'Claude hakt erfüllte Bedingungen nach einem Auftrag selbst ab. Der Graph aktualisiert sich, solange er offen ist.',
+      ],
+      k: 'ziele ziel graph 3d überblick projekt bedingungen abhängigkeiten machbar wartet erledigt fertig plan roadmap gruppe auftragsmappe',
+      show: [{ sel: '#projectZiele', title: 'Ziele', text: 'Hier öffnest du den Ziele-Graphen des Projekts.', missing: 'Der Ziele-Knopf erscheint neben dem Projektnamen, sobald ein Projekt offen ist.' }],
+      focus: { x: 120, y: 50, w: 240, h: 170 },
+      scene: () => [
+        fig('claude', 'work', 150, 150, 36, null),
+        box(200, 60, 40, 20, 'card', 'in1', 'Logo ✓'),
+        box(260, 100, 46, 20, 'card verdict', 'in1', 'Flyer'),
+        box(200, 140, 46, 20, 'card', 'in1', 'Druck …'),
+        box(318, 150, 12, 12, 'check', 'pop', '✓'),
+      ],
+    },
+    {
       id: 'rat', g: 'team', t: 'Rat fragen', map: ['council'],
       s: 'Bei einer schwierigen Entscheidung beraten mehrere Stimmen und geben dir eine Empfehlung.',
       steps: [
