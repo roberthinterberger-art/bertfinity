@@ -1,4 +1,4 @@
-# Bertfinity
+# Bertfinity – Die kleine Kreativagentur!
 
 Terminal-Arbeitsumgebung rund um Claude Code für macOS, mit Agenten-Team, Skills und Rat. Electron-App, Apple Silicon (M1 oder neuer), macOS 13+.
 
