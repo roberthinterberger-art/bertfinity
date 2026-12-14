@@ -369,10 +369,12 @@
         'Der Knopf „Wissen“ oben (mit dem Buch) öffnet das Agentur-Wissen.',
         'Das Handbuch gilt für alle: wie gearbeitet wird und was dir gefällt. Jeder Agent hat dazu eigene Notizen.',
         'Nach Aufträgen schlägt das Team Lehren vor, Claude trägt sie ein. Du kannst alles lesen, ändern oder löschen.',
+        'Das Handbuch bleibt kurz, wie eine Karte. Ausführliches zu einem Gebiet (z. B. Druck, Web, Fotos) legt Claude als Handbuch-Thema ab. Die Themen stehen in der Auswahl oben, Claude liest sie nur, wenn es in diesem Gebiet arbeitet.',
+        'Wissens-Check: Claude prüft auf Knopfdruck oder jede Woche, was sich widerspricht, doppelt steht oder veraltet ist. Geändert wird nichts. Den Bericht findest du im Postfach von Claude, mit „Vorschläge durchgehen“ setzt ihr ihn gemeinsam um.',
         'Keine Passwörter hineinschreiben: Der Text geht als Anweisung an Claude.',
         'Mit Kollegen teilen: „Gemeinsam nutzen …“ legt Kunden, Handbuch, Notizen und eigene Agenten in einen geteilten Ordner (OneDrive, Dropbox, iCloud, Nextcloud, Netzlaufwerk …). Wer dort nichts ändern soll, stellt „Nur lesen“ ein.',
       ],
-      k: 'wissen handbuch notizen lernen lehren regeln vorlieben gedächtnis mappe gemeinsam teilen kollegen team cloud onedrive dropbox icloud nextcloud server netzlaufwerk',
+      k: 'wissen handbuch notizen lernen lehren regeln vorlieben gedächtnis mappe gemeinsam teilen kollegen team cloud onedrive dropbox icloud nextcloud server netzlaufwerk thema themen wissens-check aufräumen widerspruch veraltet doppelt',
       show: [{ sel: '#wissenBtn', title: 'Wissen', text: 'Agentur-Wissen: Handbuch, Notizen der Agenten, Auftragsmappen und Kunden.' }],
       focus: { x: 170, y: 0, w: 210, h: 130 },
       scene: () => [
@@ -525,16 +527,18 @@
     },
     {
       id: 'lightroom', g: 'mehr', t: 'Lightroom Classic verbinden', map: [],
-      s: 'Mit der Bertfinity Fotobrücke kann Claude in deinem Katalog von Adobe® Lightroom® Classic suchen, Fotos ansehen und Vorschläge machen. Standardmäßig ist sie aus.',
+      s: 'Mit der Bertfinity Fotobrücke arbeitet Claude in deinem Katalog von Adobe® Lightroom® Classic: suchen, Fotos ansehen, und wenn du es erlaubst auch entwickeln, verschlagworten und exportieren. Standardmäßig ist sie aus.',
       steps: [
         'Menü „Bertfinity“ > „Lightroom Classic verbinden …“. Dort stehen auch Datenschutz-Hinweise: Was Claude liest (Vorschauen, Ort, Stichwörter), geht an Anthropic. Kundenfotos nur mit Einverständnis.',
         'Klick auf „Plugin in Lightroom installieren“, dann Lightroom Classic neu starten und das Fenster einmal nach vorn holen. Danach in Bertfinity einen neuen Tab öffnen.',
         'Zuerst darf Claude nur lesen. Änderungen schlägt es als Vorgabe oder in Schritten vor.',
-        'Mit dem Häkchen „Ändern erlauben“ darf Claude Bewertungen, Stichwörter, Sammlungen und Entwicklung ändern. Vorher sichert Bertfinity den Katalog (Lightroom muss dafür beendet sein), und beim ersten Ändern fragt Lightroom dich einmal.',
+        'Mit dem Häkchen „Ändern erlauben“ darf Claude Bewertungen, Stichwörter, Sammlungen, Entwicklung und Masken ändern. Vorher sichert Bertfinity den Katalog (Lightroom muss dafür beendet sein). Danach einen neuen Tab öffnen: Erst dort bekommt Claude die Werkzeuge zum Ändern.',
+        'Beim ersten Ändern fragt Lightroom Classic in einem Fenster, ob Bertfinity darf. Klick auf „Erlauben“ und sag Claude „ok“, dann macht es weiter.',
+        'Dann sagst du einfach, was du willst, zum Beispiel: „Mach aus dem ausgewählten Foto ein schönes Porträt“ oder „Exportier die 5-Sterne-Fotos als JPEG fürs Web“. Claude legt vorher einen Schnappschuss an. Zurück kommst du im Modul Entwickeln unter „Schnappschüsse“.',
         'Immer gesperrt: Fotos aus dem Katalog entfernen, Löschen, Zurücksetzen, Überschreiben. Exporte landen nur in Bilder › „Bertfinity Export“. „Ausschalten“ legt das Plugin in den Papierkorb.',
       ],
-      k: 'lightroom classic adobe foto fotos katalog bilder raw entwickeln stichwörter bewertung fotobrücke plugin vorgabe preset export',
-      show: [],
+      k: 'lightroom classic adobe foto fotos katalog bilder raw entwickeln stichwörter bewertung fotobrücke plugin vorgabe preset export porträt maske schnappschuss erlauben',
+      show: [{ sel: '#composer', title: 'Einfach sagen, was du willst', text: 'Eingerichtet wird die Fotobrücke im Menü „Bertfinity“ > „Lightroom Classic verbinden …“. Danach schreibst du hier zum Beispiel: „Mach das ausgewählte Foto heller und wärmer.“', missing: 'Eingerichtet wird die Fotobrücke im Menü „Bertfinity“ > „Lightroom Classic verbinden …“. Danach sagst du Claude im Gespräch, was es in Lightroom tun soll. Das Eingabefeld erscheint, sobald Claude läuft.' }],
       focus: { x: 150, y: 60, w: 180, h: 150 },
       scene: () => [
         box(150, 70, 120, 60, 'card', 'in1', 'Fotobrücke\n● Lesen\n○ Ändern'),
@@ -644,15 +648,24 @@
   // Rundgang für Einsteiger: die wichtigsten Stellen der Reihe nach.
   const TOUR = [
     { sel: '#dropzone', title: 'Hier fängt alles an', text: 'Zieh einen Projektordner hierher oder klick und wähl ihn aus. Claude startet dann in diesem Ordner, jedes Projekt in einem eigenen Tab.' },
+    { sel: '#recentPick', title: 'Zuletzt', text: 'Hier stehen die zuletzt geöffneten Projekte. Eins wählen, und Claude startet wieder dort.' },
+    { sel: '#tabs', title: 'Tabs', text: 'Jeder Tab ist ein eigenes Projekt. Das Lämpchen leuchtet grün, solange Claude arbeitet, bernsteinfarben, wenn Claude auf dich wartet, rot nach einem Fehler. Nach einem Neustart kommen deine Tabs mit ihren Gesprächen zurück.' },
+    { sel: '.tab.on .tab-hist:not([hidden])', title: 'Frühere Gespräche', text: 'Die Sprechblase im Tab zeigt die letzten Gespräche dieses Projekts. Ein Klick setzt eins fort.' },
+    { sel: '#kundePick', title: 'Für welchen Kunden?', text: 'Wähl hier, für wen dieser Tab arbeitet. Claude und die Agenten kennen dann die Marke des Kunden: Farben, Schriften, Tonfall.' },
     { sel: '#tree', title: 'Deine Dateien', text: 'Hier siehst du, was im Projekt liegt, mit kleinen Vorschaubildern. Leertaste zeigt eine Datei groß, Doppelklick öffnet sie. Was Claude neu macht, bekommt einen Punkt. An Claude gibst du eine Datei mit der kleinen Sprechblase rechts in der Zeile.' },
+    { sel: '#projectReveal, #projectUpload', title: 'Spozfinder', text: 'Der Ordner-Knopf zeigt das Projekt in Spozfinder, die Wolke lädt Dateien auf deinen Server. Spozfinder fragt vor dem Hochladen immer nach, Passwörter sieht Claude nie.' },
     { sel: '#agents', title: 'Dein Team', text: 'Jede Figur ist ein Agent. Grau heißt Ruhe, grün heißt: Sie arbeitet. Bernstein bei Claude heißt: Claude wartet auf dich. Klick auf eine Figur für Postfach und geplante Aufgaben.' },
     { sel: '#composerToggle, #chatToggle', title: 'Eingabefeld und Ausgabefeld', text: 'Eingeschaltet schreibst du unten in ein Feld und liest Claudes Antworten wie in einem Chat. Ausgeschaltet siehst du das reine Terminal.' },
     { sel: '#orderBtn', title: 'Auftrag geben', text: 'Für größere Aufgaben: Claude plant als Projektleiter, verteilt an die Agenten und lässt prüfen. Vor dem Veröffentlichen fragt Claude dich immer.' },
     { sel: '.council-mode, #councilBtn', title: 'Rat fragen', text: 'Bei schwierigen Entscheidungen beraten mehrere Stimmen. „Allgemein“ sind vier feste Stimmen, „Mein Team“ sind deine Agenten.' },
-    { sel: '.agent-tools', title: 'Team und Wissen', text: 'Mit „Team“ stellst du dein Team zusammen. „Wissen“ ist das Agentur-Wissen: Handbuch, Notizen und deine Kunden mit ihren Marken.' },
+    { sel: '.agent-tools', title: 'Team und Wissen', text: 'Mit „Team“ stellst du dein Team zusammen. „Wissen“ ist das Agentur-Wissen: Handbuch, Notizen und deine Kunden mit ihren Marken. Dort lässt du Claude auch jede Woche prüfen, was sich widerspricht oder veraltet ist.' },
     { sel: '#wissenBtn', title: 'Mit Kollegen teilen', text: 'Arbeitet ihr zu mehreren? Im Agentur-Wissen legt „Gemeinsam nutzen …“ Kunden, Handbuch, Notizen und eigene Agenten in einen geteilten Ordner, zum Beispiel in OneDrive, Dropbox, Nextcloud oder auf einem Netzlaufwerk. Ohne Einstellung bleibt alles auf deinem Mac.' },
     { sel: '.sidebar.right', title: 'Skills', text: 'Fachwissen und Abläufe, die Claude mitbringt. Ein Klick setzt einen Skill ins Eingabefeld.' },
+    { sel: '#usage', title: 'Nutzungslimit', text: 'Wie viel von deinem Claude-Abo verbraucht ist: oben die laufende Sitzung, unten die Woche. Rot wird es ab 90 Prozent.' },
+    { sel: '#composer, #terminal', title: 'Lightroom Classic', text: 'Claude kann auch in Lightroom arbeiten. Für Adobe® Lightroom® Classic richtest du im Menü „Bertfinity“ > „Lightroom Classic verbinden …“ die Fotobrücke ein. Dann sagst du einfach: „Mach das ausgewählte Foto heller“ oder „Exportier die Auswahl fürs Web“. Gelöscht wird dort nie etwas.' },
     { sel: '#memoryBtn', title: 'Stand merken', text: 'Bevor du Schluss machst: Claude schreibt den Stand auf. Später sagst du einfach „weiter“.' },
+    { sel: '#browserBtn, #desktopBtn', title: 'Browser und Claude Desktop', text: '„Browser öffnen“ gibt Claude ein Chrome-Fenster, das es selbst steuern kann. „Claude Desktop“ gibt das Gespräch an die Claude-App weiter.' },
+    { sel: '#brand', title: 'Über Bertfinity', text: 'Ein Klick aufs Logo zeigt Version, Updates und die Spendenwand. Bertfinity ist kostenlos.' },
     { sel: '#helpBtn', title: 'Hier findest du alles wieder', text: 'Hinter dem Fragezeichen steckt die Hilfe mit allen Themen, oder du drückst ⌘?. Viel Spaß!' },
   ];
 
@@ -971,7 +984,7 @@
     const actions = h('div', 'hilfe-actions');
     const tour = h('button', 'hilfe-show', 'Rundgang starten');
     tour.onclick = () => { closeHelp(true); startTour(TOUR); };
-    actions.append(tour, h('span', 'hilfe-note', `${TOUR.filter((st) => visibleRect(st.sel)).length} Stationen, etwa zwei Minuten.`));
+    actions.append(tour, h('span', 'hilfe-note', `${TOUR.filter((st) => visibleRect(st.sel)).length} Stationen, etwa drei Minuten.`));
     intro.append(actions);
     body.append(st, cap, intro);
   }

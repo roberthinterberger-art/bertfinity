@@ -63,7 +63,7 @@ Kurzfassung der Marke für Claude und die Agenten. Wird mit „Marke zusammenfas
 
 const HANDBUCH = `# Agentur-Handbuch
 
-Dieses Handbuch lesen der Projektleiter und alle Agenten von Bertfinity zu Beginn jeder Arbeit. Hier steht, was für alle gilt: wie gearbeitet wird, was gefällt und was nicht, und was das Team aus früheren Aufträgen gelernt hat. Kurz halten: lieber zehn klare Regeln als drei Seiten.
+Dieses Handbuch lesen der Projektleiter und alle Agenten von Bertfinity zu Beginn jeder Arbeit. Hier steht, was für alle gilt: wie gearbeitet wird, was gefällt und was nicht, und was das Team aus früheren Aufträgen gelernt hat. Kurz halten: lieber zehn klare Regeln als drei Seiten. Ausführliches zu einem Gebiet (z. B. Druck, Web, Fotos) kommt in ein eigenes Thema im Ordner „handbuch“ daneben; hier steht dann nur ein Satz mit Verweis.
 
 ## Wie wir arbeiten
 - Antworten und Texte auf Deutsch, in einfacher Sprache.
@@ -97,9 +97,11 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
   const writable = () => { try { fs.accessSync(cfg.ordner, fs.constants.W_OK); return true; } catch { return false; } };
 
   // Pfade je Teil: geteilt im gemeinsamen Ordner, sonst im Datenordner.
-  let handbuchFile; let notesDir; let kundenDir;
+  // Handbuch-Themen (handbuch/<thema>.md) liegen neben handbuch.md; gleich in hooks/wissen.mjs.
+  let handbuchFile; let themenDir; let notesDir; let kundenDir;
   function applyPaths() {
     handbuchFile = path.join(shared('handbuch') ? cfg.ordner : dir, 'handbuch.md');
+    themenDir = path.join(path.dirname(handbuchFile), 'handbuch');
     notesDir = path.join(shared('notizen') ? cfg.ordner : dir, 'notizen');
     kundenDir = path.join(shared('kunden') ? cfg.ordner : dir, 'kunden');
   }
@@ -143,12 +145,14 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
   } catch { /* leer */ }
 
   const stat = (f) => { try { return fs.statSync(f); } catch { return null; } };
+  const isLink = (f) => { try { return fs.lstatSync(f).isSymbolicLink(); } catch { return false; } };
   // Verknüpfungen nie lesen (wie hooks/wissen.mjs): im geteilten Ordner könnten sie auf private Dateien zeigen.
   const readText = (f) => { try { return fs.lstatSync(f).isSymbolicLink() ? '' : fs.readFileSync(f, 'utf8'); } catch { return ''; } };
 
   // Welche Datei gehört zu (art, id)? Nur bekannte Arten und sichere Namen.
   function fileOf(kind, id) {
     if (kind === 'handbuch') return handbuchFile;
+    if (kind === 'thema' && ID_RE.test(String(id)) && !isLink(themenDir)) return path.join(themenDir, `${id}.md`);
     if (kind === 'notiz' && ID_RE.test(String(id))) return path.join(notesDir, `${id}.md`);
     if (kind === 'auftrag' && JOB_RE.test(String(id)) && !String(id).startsWith('.')) return path.join(jobsDir, id);
     if (kind === 'marke' && ID_RE.test(String(id)) && stat(path.join(kundenDir, id))?.isDirectory()) return path.join(kundenDir, id, 'marke.md');
@@ -292,6 +296,18 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
     }).sort((a, b) => b.mtime - a.mtime);
   }
 
+  // Handbuch-Themen: Dateiname (ohne .md) als id, Titel aus der ersten Überschrift.
+  // Ist der Ordner selbst eine Verknüpfung, gibt es keine Themen (wie im Hook).
+  function themen() {
+    let names = [];
+    try { if (!isLink(themenDir)) names = fs.readdirSync(themenDir).filter((n) => /\.md$/.test(n) && ID_RE.test(n.slice(0, -3))).sort(); } catch { /* noch keine */ }
+    return names.map((n) => {
+      const f = path.join(themenDir, n);
+      const text = readText(f);
+      return { id: n.slice(0, -3), title: (text.match(/^#\s+(.+)$/m)?.[1] || n.slice(0, -3)).trim().slice(0, 80), size: text.length };
+    }).filter((t) => t.size);
+  }
+
   function list() {
     try { ensure(); } catch { /* gemeinsamer Ordner gerade nicht beschreibbar */ }
     const agents = team.active().filter((a) => !a.id.startsWith('rat-'));
@@ -302,6 +318,7 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
         const s = stat(path.join(notesDir, `${a.id}.md`));
         return { id: a.id, label: a.label, size: s?.size || 0 };
       }),
+      themen: themen(),
       jobs: jobs(),
       kunden: kunden(),
     };
@@ -314,7 +331,7 @@ module.exports = function setupWissen({ ipcMain, shell, dialog, getWin, dataDir,
     return { text: readText(file), mtime: stat(file)?.mtimeMs || 0 };
   });
 
-  const TEIL_OF = { handbuch: 'handbuch', notiz: 'notizen', marke: 'kunden' };
+  const TEIL_OF = { handbuch: 'handbuch', thema: 'handbuch', notiz: 'notizen', marke: 'kunden' };
 
   // Speichern nur, wenn die Datei seit dem Lesen nicht geändert wurde (z. B. von Claude
   // oder, beim gemeinsamen Ordner, von einem Kollegen).
@@ -532,6 +549,15 @@ Was hier steht, befolgen Claude und die Agenten auf allen Macs.
     if (next.handbuch && stat(local.handbuch)?.isFile()) {
       const to = path.join(next.ordner, 'handbuch.md');
       if (!exists(to) && await copyNew(local.handbuch, to)) kopiert.push('Handbuch'); else vorhanden.push('Handbuch');
+      // Handbuch-Themen gehören zum Handbuch.
+      const tFrom = path.join(dir, 'handbuch');
+      const tTo = path.join(next.ordner, 'handbuch');
+      for (const f of (() => { try { return isLink(tFrom) || isLink(tTo) ? [] : fs.readdirSync(tFrom); } catch { return []; } })()) {
+        if (!/^[a-z][a-z0-9-]{0,40}\.md$/.test(f) || !stat(path.join(tFrom, f))?.isFile() || fs.lstatSync(path.join(tFrom, f)).isSymbolicLink()) continue;
+        fs.mkdirSync(tTo, { recursive: true });
+        if (exists(path.join(tTo, f)) || !await copyNew(path.join(tFrom, f), path.join(tTo, f))) vorhanden.push(`Thema ${f.replace(/\.md$/, '')}`);
+        else kopiert.push(`Thema ${f.replace(/\.md$/, '')}`);
+      }
     }
     if (next.notizen) {
       const to = path.join(next.ordner, 'notizen');

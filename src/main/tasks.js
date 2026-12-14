@@ -9,6 +9,9 @@ const uid = process.getuid();
 // Aufgaben-IDs: <agent>-<zeitstempel>; Agenten-Kurznamen dürfen Bindestriche enthalten.
 const TASK_ID_RE = /^[a-z][a-z0-9-]*-[a-z0-9]+$/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Wissens-Check: fest eingebaute Aufgabe (Einstellung im Agentur-Wissen, nicht im Aufgaben-Formular).
+// Der Läufer gibt ihr einen festen Auftrag, liest nur und arbeitet im Agentur-Ordner.
+const GARTEN_ID = 'claude-garten';
 
 module.exports = setupTasks;
 function setupTasks({ ipcMain, dataDir, pluginDir, team, agenturDir, wissen, runnerPath, send, labelPrefix = 'com.bertfinity.task.' }) {
@@ -160,6 +163,7 @@ ${intervals}
     if (tempLocation) throw new Error('Bitte Bertfinity zuerst in den Ordner „Programme“ ziehen und von dort starten.');
     const cwd = String(input.cwd || '');
     if (!path.isAbsolute(cwd) || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) throw new Error('Bitte einen existierenden Projektordner angeben.');
+    if (input.id === GARTEN_ID) throw new Error('Den Wissens-Check stellst du im Agentur-Wissen ein.');
     if (!String(input.prompt || '').trim()) throw new Error('Bitte beschreiben, was der Agent tun soll.');
     if (input.agent !== 'claude' && !team.active().some((a) => a.id === input.agent)) throw new Error('Diesen Agenten gibt es nicht (mehr) oder er ist ausgeblendet.');
     const task = {
@@ -231,7 +235,8 @@ ${intervals}
   const runChildren = new Map();
   const runningNow = new Set();
   const doneRunning = (id) => { runningNow.delete(id); runChildren.delete(id); send('tasks:running', [...runningNow]); };
-  ipcMain.handle('tasks:runNow', async (_e, id) => {
+  ipcMain.handle('tasks:runNow', (_e, id) => runNow(id));
+  async function runNow(id) {
     if (runningNow.has(id) || !load().tasks.some((t) => t.id === id)) return false;
     await shellReady;
     save(load()); // Pfade aktuell halten
@@ -246,6 +251,48 @@ ${intervals}
     child.on('error', () => doneRunning(id));
     child.on('close', () => doneRunning(id));
     return true;
+  }
+
+  // ---------- Wissens-Check ----------
+  const gartenOf = (cfg) => cfg.tasks.find((t) => t.id === GARTEN_ID && t.garten === true) || null;
+  async function gartenReady() {
+    await shellReady;
+    if (!shellEnv.ok) throw new Error('Claude Code wurde nicht gefunden. Bitte installieren und Bertfinity neu starten.');
+    if (tempLocation) throw new Error('Bitte Bertfinity zuerst in den Ordner „Programme“ ziehen und von dort starten.');
+    if (!agenturDir || !fs.existsSync(agenturDir)) throw new Error('Den Ordner für das Agentur-Wissen gibt es nicht.');
+  }
+  function gartenTask(prev, { enabled, day, time }) {
+    return {
+      id: GARTEN_ID, agent: 'claude', agentLabel: 'Wissens-Check', garten: true,
+      prompt: 'Wissens-Check: Agentur-Wissen auf Widersprüche, Doppeltes und Veraltetes prüfen',
+      time: /^([01]?\d|2[0-3]):[0-5]\d$/.test(String(time || '')) ? String(time) : prev?.time || '08:00',
+      days: [Number.isInteger(day) && day >= 0 && day <= 6 ? day : prev?.days?.[0] ?? 1],
+      cwd: agenturDir, enabled: enabled === true, allowWrite: false,
+    };
+  }
+  ipcMain.handle('garten:get', () => {
+    let t = null;
+    try { t = gartenOf(load()); } catch { /* Liste unlesbar: wie „aus“ */ }
+    const last = listInbox().find((m) => m.taskId === GARTEN_ID);
+    return { enabled: !!t?.enabled, day: t?.days?.[0] ?? 1, time: t?.time || '08:00', running: runningNow.has(GARTEN_ID), last: last ? { created: last.created, title: last.title, file: last.file, read: !!last.read } : null };
+  });
+  ipcMain.handle('garten:set', async (_e, arg = {}) => {
+    await gartenReady();
+    const cfg = load();
+    const task = gartenTask(gartenOf(cfg), arg);
+    cfg.tasks = cfg.tasks.filter((t) => t.id !== GARTEN_ID).concat(task);
+    save(cfg);
+    return { scheduled: await schedule(task) };
+  });
+  // Jetzt prüfen: legt die Aufgabe bei Bedarf (ausgeschaltet) an und startet sie einmal.
+  ipcMain.handle('garten:runNow', async () => {
+    await gartenReady();
+    const cfg = load();
+    if (!gartenOf(cfg)) {
+      cfg.tasks = cfg.tasks.filter((t) => t.id !== GARTEN_ID).concat(gartenTask(null, { enabled: false }));
+      save(cfg);
+    }
+    return runNow(GARTEN_ID);
   });
 
   // Agenten geändert: Aufgaben selbst gelöschter Agenten entfernen. Fehlt ein Agent nur (geteilter

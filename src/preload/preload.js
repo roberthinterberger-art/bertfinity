@@ -64,6 +64,12 @@ contextBridge.exposeInMainWorld('bf', {
     onRunning: (cb) => ipcRenderer.on('tasks:running', (_e, ids) => cb(ids)),
     onChanged: (cb) => ipcRenderer.on('tasks:changed', () => cb()),
   },
+  // Wissens-Check (fest eingebaute Aufgabe, Einstellung im Agentur-Wissen)
+  garten: {
+    get: () => ipcRenderer.invoke('garten:get'),
+    set: (opts) => ipcRenderer.invoke('garten:set', opts),
+    runNow: () => ipcRenderer.invoke('garten:runNow'),
+  },
   agents: {
     list: () => ipcRenderer.invoke('agents:list'),
     save: (agent) => ipcRenderer.invoke('agents:save', agent),

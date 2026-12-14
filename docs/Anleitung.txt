@@ -42,7 +42,10 @@ Gut zu wissen:
   Stichwörter und Entwicklung ansehen. Zuerst nur lesen; mit dem
   Häkchen „Ändern erlauben“ auch Bewertungen, Stichwörter, Sammlungen
   und Entwicklung. Vorher sichert Bertfinity den Katalog (Lightroom
-  dafür beenden), beim ersten Ändern fragt Lightroom einmal nach.
+  dafür beenden). Danach einen neuen Tab öffnen. Beim ersten Ändern
+  fragt Lightroom einmal nach: „Erlauben“ klicken und Claude „ok“
+  sagen. Vor größeren Änderungen legt Claude einen Schnappschuss an
+  (zurück im Modul Entwickeln unter „Schnappschüsse“).
   Löschen, aus dem Katalog entfernen und Überschreiben sind immer
   gesperrt, Exporte landen in Bilder > „Bertfinity Export“.
   Datenschutz: Was Claude liest (Vorschauen, Ort, Stichwörter, auch
@@ -132,8 +135,9 @@ Gut zu wissen:
   eingerichtet ist und Photoshop 2027 schon läuft; die Photoshop-Beta
   muss dafür geschlossen sein (Ergebnisse aus Beta-Funktionen sind laut
   Adobe-Bedingungen oft nicht für gewerbliche Nutzung freigegeben, darum
-  generative Funktionen nur in Photoshop 2027). Lightroom steuert er nicht, er kann dir
-  aber Lightroom-Vorgaben (.xmp) schreiben, die du dort importierst.
+  generative Funktionen nur in Photoshop 2027). Lightroom Classic steuert
+  er über die Fotobrücke, wenn sie eingeschaltet ist (siehe oben); sonst
+  schreibt er dir Lightroom-Vorgaben (.xmp), die du dort importierst.
   Ohne Photoshop arbeitet er mit Bordmitteln des Mac (Größe, Profile,
   Export); ImageMagick, LittleCMS und exiftool helfen, wenn vorhanden.
   Was der Agent bearbeitet, geht an Claude (auch Vorschaubilder von
@@ -150,7 +154,13 @@ Gut zu wissen:
 - Agentur-Wissen (Knopf „Wissen“ oben): das Handbuch für alle und die
   Notizen jedes Agenten. Claude trägt dort ein, was das Team aus
   Aufträgen und deinen Rückmeldungen lernt. Du kannst alles lesen und
-  ändern. Keine Passwörter hineinschreiben.
+  ändern. Keine Passwörter hineinschreiben. Das Handbuch bleibt kurz;
+  Ausführliches zu einem Gebiet (Druck, Web, Fotos …) legt Claude als
+  Handbuch-Thema im Ordner „handbuch“ daneben ab und liest es nur bei
+  Bedarf. Wissens-Check: Unten im Dialog prüft Claude auf Knopfdruck
+  oder jede Woche, was sich widerspricht, doppelt steht oder veraltet
+  ist. Geändert wird nichts; den Bericht gehst du im Postfach von
+  Claude mit „Vorschläge durchgehen“ gemeinsam mit Claude durch.
 - Kunden (im Agentur-Wissen unter „Kunden“): Ein Kunde ist eine Marke.
   Lege CD-Manual, Logos und Beispiele hinein (hineinziehen oder
   „Dateien hinzufügen …“) und klicke „Marke zusammenfassen“: Claude

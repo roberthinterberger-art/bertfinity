@@ -39,7 +39,7 @@ async function loadWork() {
 }
 bf.inbox.onChanged(loadWork);
 bf.tasks.onChanged(loadWork);
-bf.tasks.onRunning((ids) => { tasksRunning = ids; if (openPopover) renderPopover(openPopover); pollRunning(); });
+bf.tasks.onRunning((ids) => { tasksRunning = ids; if (openPopover) renderPopover(openPopover); pollRunning(); window.gartenRefresh?.(); });
 
 // Läufe über launchd meldet niemand: solange ein Agenten-Fenster offen ist, nachfragen.
 let launchdRunning = [];
@@ -84,7 +84,7 @@ function renderAgentWork(cfg) {
   }
 
   pop.append(el('div', 'pop-section', 'Geplante Aufgaben'));
-  const mine = tasks.filter((t) => t.agent === cfg.id);
+  const mine = tasks.filter((t) => t.agent === cfg.id && !t.garten); // Wissens-Check: im Agentur-Wissen
   if (!mine.length) pop.append(el('div', 'pop-empty', 'Keine geplant'));
   for (const t of mine) {
     const row = el('div', 'pop-task' + (t.enabled ? '' : ' disabled'));
@@ -329,10 +329,12 @@ async function openReport(meta, cfg) {
   del.onclick = () => confirmBox('Diesen Bericht löschen?', 'Löschen', async () => { await bf.inbox.remove(meta.file); loadWork(); });
   const close = el('button', '', 'Schließen');
   close.onclick = closeModal;
-  const cont = el('button', 'primary', 'Im Terminal weitermachen');
+  const cont = el('button', 'primary', meta.garten ? 'Vorschläge durchgehen' : 'Im Terminal weitermachen');
   cont.onclick = () => {
     closeModal();
-    pasteToClaude(meta.job
+    pasteToClaude(meta.garten
+      ? `Hier ist der Wissens-Check: ${pathRef(meta.file)} – geh die Vorschläge mit mir einzeln durch und ändere im Agentur-Wissen nur, was ich bestätige. `
+      : meta.job
       ? `Mach bitte mit dem Auftrag in der Mappe „${meta.job}“ weiter (Agentur-Ordner, auftraege/; Bericht: ${pathRef(meta.file)}). Lies sie zuerst und arbeite nach dem Skill bertfinity:auftrag. `
       : `Hier ist der Bericht vom ${cfg.label}-Agenten: ${pathRef(meta.file)} – lass uns daran weiterarbeiten. `);
   };

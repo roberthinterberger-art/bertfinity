@@ -34,7 +34,7 @@ async function openWissen(start) {
 
   // Speicherort: nur auf diesem Mac oder (teilweise) im gemeinsamen Ordner.
   const g = st.gemeinsam || { aktiv: false };
-  const TEIL_OF = { handbuch: 'handbuch', notiz: 'notizen', marke: 'kunden' };
+  const TEIL_OF = { handbuch: 'handbuch', thema: 'handbuch', notiz: 'notizen', marke: 'kunden' };
   const locked = (teil) => !!(g.aktiv && g[teil] && g.gesperrt);
   const ortRow = el('div', 'wissen-ort' + (!g.aktiv ? '' : !g.erreichbar ? ' on weg' : g.gesperrt ? ' on ro' : ' on'));
   const ortText = el('span', 'wo-text');
@@ -66,6 +66,7 @@ async function openWissen(start) {
   sel.setAttribute('aria-label', 'Was bearbeiten');
   const opt = (s, value, label) => { const o = el('option', '', label); o.value = value; s.append(o); };
   opt(sel, 'handbuch:', 'Handbuch (für alle)');
+  for (const t of st.themen || []) opt(sel, `thema:${t.id}`, `Handbuch-Thema: ${t.title}`);
   for (const n of st.notes) opt(sel, `notiz:${n.id}`, `Notizen: ${n.label}${n.size ? '' : ' (leer)'}`);
   const reveal = el('button', 'small', 'Im Finder zeigen');
   reveal.type = 'button';
@@ -140,6 +141,58 @@ async function openWissen(start) {
   summ.title = 'Claude liest im aktiven Tab CD-Manual und Beispiele und schreibt daraus die Marke (mit Seitenzahlen). Der Tab arbeitet danach für diesen Kunden.';
   kactions.append(kdel, el('span', 'spacer'), summ);
 
+  // Wissens-Check: Claude prüft Handbuch, Themen, Notizen und Marken und schlägt Aufräumen vor (ändert nichts).
+  const gartenHead = el('div', 'manage-section', 'Wissens-Check');
+  const garten = el('div', 'wissen-garten');
+  const gHint = el('p', 'hint', 'Claude liest Handbuch, Themen, Notizen und Marken und sucht, was sich widerspricht, doppelt steht oder veraltet ist. '
+    + 'Geändert wird dabei nichts. Der Bericht kommt in Claudes Postfach; dort gehst du die Vorschläge mit Claude durch.');
+  const gRow = el('div', 'wg-row');
+  const gLabel = el('label', 'wg-on');
+  const gOn = el('input');
+  gOn.type = 'checkbox';
+  gLabel.append(gOn, document.createTextNode(' Jede Woche am'));
+  const gDay = el('select');
+  gDay.setAttribute('aria-label', 'Wochentag');
+  for (const [l, n] of [['Montag', 1], ['Dienstag', 2], ['Mittwoch', 3], ['Donnerstag', 4], ['Freitag', 5], ['Samstag', 6], ['Sonntag', 0]]) opt(gDay, String(n), l);
+  const gTime = el('input');
+  gTime.type = 'time';
+  gTime.setAttribute('aria-label', 'Uhrzeit');
+  const gNow = el('button', 'small', 'Jetzt prüfen');
+  gNow.type = 'button';
+  const gState = el('span', 'wg-state');
+  gRow.append(gLabel, gDay, gTime, el('span', 'spacer'), gNow);
+  garten.append(gHint, gRow, gState);
+  let gartenAus = false; // ließ sich nicht laden: Abschnitt bleibt ausgeblendet
+  async function gartenLoad() {
+    let gs;
+    try { gs = await bf.garten.get(); } catch { gartenAus = true; garten.hidden = true; gartenHead.hidden = true; return; }
+    gOn.checked = gs.enabled;
+    gDay.value = String(gs.day);
+    gTime.value = gs.time;
+    gNow.disabled = gs.running;
+    gState.textContent = gs.running ? 'Läuft gerade … der Bericht kommt in Claudes Postfach.'
+      : gs.last ? `Letzter Bericht: ${fmtDate(gs.last.created)} – ${gs.last.title}` : 'Noch kein Bericht.';
+  }
+  async function gartenSave() {
+    try {
+      const r = await bf.garten.set({ enabled: gOn.checked, day: Number(gDay.value), time: gTime.value || '08:00' });
+      if (gOn.checked && !r.scheduled) gState.textContent = 'Gespeichert, aber macOS hat den Zeitplan nicht angenommen.';
+      else gState.textContent = gOn.checked ? `Geplant: jeden ${gDay.selectedOptions[0].textContent} um ${gTime.value || '08:00'} Uhr.` : 'Kein regelmäßiger Check.';
+    } catch (e) { gOn.checked = !gOn.checked; showErr(e); }
+  }
+  gOn.onchange = gartenSave;
+  gDay.onchange = () => gOn.checked && gartenSave();
+  gTime.onchange = () => gOn.checked && gartenSave();
+  gNow.onclick = async () => {
+    gNow.disabled = true;
+    try {
+      if (await bf.garten.runNow()) gState.textContent = 'Läuft … das dauert ein paar Minuten. Der Bericht kommt in Claudes Postfach.';
+      else { gState.textContent = 'Der Check läuft schon.'; }
+    } catch (e) { gNow.disabled = false; showErr(e); }
+  };
+  gartenLoad();
+  window.gartenRefresh = () => { if (garten.isConnected) gartenLoad(); }; // work.js: wenn ein Lauf endet
+
   // Auftragsmappen: zum Nachlesen (schreiben tut sie Claude als Projektleiter).
   const jobsHead = el('div', 'manage-section', 'Auftragsmappen');
   const jobs = el('div', 'wissen-jobs');
@@ -180,7 +233,7 @@ async function openWissen(start) {
   ok.onclick = () => save();
   actions.append(saved, el('span', 'spacer'), close, ok);
 
-  box.append(pick, kpick, newRow, kempty, text, err, info, files, kactions, jobsHead, jobs, actions);
+  box.append(pick, kpick, newRow, kempty, text, err, info, files, kactions, gartenHead, garten, jobsHead, jobs, actions);
 
   let mode = 'wissen';
   let cur = null; // { kind, id, mtime, saved }
@@ -293,6 +346,8 @@ async function openWissen(start) {
     pick.hidden = k;
     jobsHead.hidden = k;
     jobs.hidden = k;
+    gartenHead.hidden = k || gartenAus;
+    garten.hidden = k || gartenAus;
     const none = k && !kunden.length;
     if (none && locked('kunden')) kempty.textContent = g.erreichbar ? 'Im gemeinsamen Ordner gibt es noch keine Kunden.' : 'Die Kunden liegen im gemeinsamen Ordner, und der ist gerade nicht erreichbar.';
     kpick.hidden = !k || none;
