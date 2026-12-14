@@ -1,0 +1,392 @@
+// Bertfinity – Ziele-Graph eines Projekts (Knopf „Ziele“ beim Projekt, Skill bertfinity:ziele).
+// Liest <Projekt>/.bertfinity/ziele.json über main (dateien.js, ziele:read: nur im Projektordner des
+// Tabs) und zeigt die Ziele als drehbaren 3D-Graphen (3d-force-graph, MIT, src/renderer/vendor).
+// Die Bibliothek (1,5 MB) wird erst beim ersten Öffnen geladen.
+// Zustand je Ziel rechnet Bertfinity selbst aus (wie matters.global): erledigt = alle Bedingungen
+// erfüllt und alles, was es braucht, erledigt; machbar = offen, aber alles, was es braucht, erledigt;
+// wartet = etwas, das es braucht, ist offen (oder es hängt in einem Kreis).
+// Der Inhalt der Datei schreibt Claude, kann also aus Webseiten oder Kundendateien stammen: alles
+// nur als Text (textContent), im Tooltip nur maskiert.
+// Nutzt aus work.js: el, showModal, closeModal; aus renderer.js: active, pasteToClaude.
+(() => {
+  const LIB = 'vendor/3d-force-graph.min.js';
+  const MAX_ZIELE = 1000;
+  const FARBE = { erledigt: '#5c5f66', machbar: '#3ddc84', wartet: '#ffb347' };
+  const NAME = { erledigt: 'erledigt', machbar: 'jetzt machbar', wartet: 'wartet' };
+  // Gruppenfarben: Bertfinity-Palette ohne Rot (Rot heißt hier nur „Fehler“).
+  const GRUPPEN = ['#6aa6ff', '#ff7eb6', '#ffd166', '#5fd7d7', '#b5dd4a', '#c792ea', '#ff9f43', '#2a9d8f', '#d64fc4', '#c4c8d0', '#7b7fe8', '#a8754a'];
+  let libPromise = null;
+  let lauf = null; // { graph, timer, tab, mtime, ... } solange der Dialog offen ist
+
+  function ladeLib() {
+    if (window.ForceGraph3D) return Promise.resolve();
+    if (!libPromise) {
+      libPromise = new Promise((ok, fail) => {
+        const s = document.createElement('script');
+        s.src = LIB;
+        s.onload = () => (window.ForceGraph3D ? ok() : fail(new Error('leer')));
+        s.onerror = () => { libPromise = null; fail(new Error('laden')); };
+        document.head.append(s);
+      });
+    }
+    return libPromise;
+  }
+
+  const txt = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
+  const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
+
+  // ziele.json prüfen und in eine saubere Form bringen. Gibt { ziele, fehler } zurück.
+  function lies(text) {
+    let raw;
+    try { raw = JSON.parse(text); } catch { return { fehler: 'Die Datei ziele.json ist kein gültiges JSON. Bitte Claude, sie zu reparieren.' }; }
+    const liste = Array.isArray(raw?.ziele) ? raw.ziele : null;
+    if (!liste) return { fehler: 'In ziele.json fehlt die Liste „ziele“.' };
+    const ziele = new Map();
+    for (const z of liste.slice(0, MAX_ZIELE)) {
+      const id = typeof z?.id === 'string' && ID.test(z.id) ? z.id : null;
+      if (!id || ziele.has(id)) continue;
+      const bed = (Array.isArray(z.bedingungen) ? z.bedingungen : []).slice(0, 20)
+        .map((b) => ({ text: txt(b?.text, 200), erledigt: b?.erledigt === true }))
+        .filter((b) => b.text);
+      ziele.set(id, {
+        id,
+        titel: txt(z.titel, 120) || id,
+        gruppe: txt(z.gruppe, 40),
+        notiz: txt(z.notiz, 200),
+        auftrag: typeof z.auftrag === 'string' && /^[a-z0-9][a-z0-9-]*\.md$/.test(z.auftrag) ? z.auftrag : '',
+        bedingungen: bed,
+        braucht: (Array.isArray(z.braucht) ? z.braucht : []).filter((b) => typeof b === 'string' && ID.test(b)).slice(0, 50),
+      });
+    }
+    for (const z of ziele.values()) z.braucht = [...new Set(z.braucht.filter((b) => b !== z.id && ziele.has(b)))];
+    return { ziele, projekt: txt(raw.projekt, 80), zuViele: liste.length > MAX_ZIELE };
+  }
+
+  // Zustände ausrechnen; Ziele in einem Kreis gelten als „wartet“.
+  function zustaende(ziele) {
+    const st = new Map();
+    const inArbeit = new Set();
+    const eigen = (z) => z.bedingungen.length > 0 && z.bedingungen.every((b) => b.erledigt);
+    const fertig = (id) => {
+      if (st.has(id)) return st.get(id) === 'erledigt';
+      if (inArbeit.has(id)) return false; // Kreis
+      inArbeit.add(id);
+      const z = ziele.get(id);
+      const vorher = z.braucht.map(fertig).every(Boolean);
+      inArbeit.delete(id);
+      const s = !vorher ? 'wartet' : eigen(z) ? 'erledigt' : 'machbar';
+      st.set(id, s);
+      return s === 'erledigt';
+    };
+    for (const id of ziele.keys()) fertig(id);
+    // Wie viele Ziele warten (direkt oder über Umwege) auf jedes Ziel?
+    const nach = new Map([...ziele.keys()].map((id) => [id, []]));
+    for (const z of ziele.values()) for (const b of z.braucht) nach.get(b).push(z.id);
+    const wirkung = new Map();
+    for (const id of ziele.keys()) {
+      const seen = new Set();
+      const stack = [...nach.get(id)];
+      while (stack.length) { const n = stack.pop(); if (!seen.has(n)) { seen.add(n); stack.push(...nach.get(n)); } }
+      seen.delete(id);
+      wirkung.set(id, seen.size);
+    }
+    return { st, nach, wirkung };
+  }
+
+  function gruppenFarben(ziele) {
+    const namen = [...new Set([...ziele.values()].map((z) => z.gruppe).filter(Boolean))].sort();
+    return new Map(namen.map((n, i) => [n, GRUPPEN[i % GRUPPEN.length]]));
+  }
+
+  // ---------- Dialog ----------
+  async function oeffnen() {
+    const tab = active;
+    if (!tab?.project) return;
+    aufraeumen(lauf); // ein alter, von einem anderen Dialog verdrängter Lauf
+    const box = el('div', 'modal ziele');
+    box.setAttribute('aria-labelledby', 'zieleTitel');
+    const kopf = el('div', 'ziele-kopf');
+    const h = el('h2', '', `Ziele: ${tab.project.split('/').pop()}`);
+    h.id = 'zieleTitel';
+    const summe = el('span', 'ziele-summe');
+    const farbe = el('div', 'council-mode ziele-farbe');
+    farbe.setAttribute('role', 'group');
+    farbe.setAttribute('aria-label', 'Farbe nach');
+    const nachZustand = el('button', 'on', 'Zustand');
+    const nachGruppe = el('button', '', 'Gruppe');
+    farbe.append(nachZustand, nachGruppe);
+    const zu = el('button', 'ghost ziele-zu', '✕');
+    zu.title = 'Schließen (Esc)';
+    zu.setAttribute('aria-label', 'Schließen');
+    kopf.append(h, summe, el('span', 'spacer'), farbe, zu);
+
+    const buehne = el('div', 'ziele-buehne');
+    const seite = el('aside', 'ziele-seite');
+    const mitte = el('div', 'ziele-mitte');
+    mitte.append(buehne, seite);
+    const legende = el('div', 'ziele-legende');
+    box.append(kopf, mitte, legende);
+
+    lauf = { tab, box, buehne, seite, summe, legende, mtime: null, graph: null, timer: null, modus: 'zustand', daten: null, auswahl: null };
+    const meinLauf = lauf;
+    box.onDismiss = schliessen;
+    zu.onclick = schliessen;
+    nachZustand.onclick = () => { setModus('zustand'); nachZustand.classList.add('on'); nachGruppe.classList.remove('on'); };
+    nachGruppe.onclick = () => { setModus('gruppe'); nachGruppe.classList.add('on'); nachZustand.classList.remove('on'); };
+    showModal(box);
+    zeigeHinweis('Lade …');
+
+    const r = await bf.ziele.read(tab.key, null);
+    if (lauf !== meinLauf) return;
+    if (!r || r.none || r.retry) return leer(r?.retry);
+    if (r.error) return zeigeHinweis('Die Datei ziele.json ist zu groß (über 2 MB).');
+    try { await ladeLib(); } catch { return zeigeHinweis('Die 3D-Ansicht ließ sich nicht laden.'); }
+    if (lauf !== meinLauf) return;
+    aktualisiere(r);
+    // Solange offen: alle 2 s nachsehen, ob Claude die Datei geändert hat.
+    lauf.timer = setInterval(async () => {
+      if (lauf !== meinLauf) return;
+      if (!meinLauf.box.isConnected) return aufraeumen(meinLauf); // anderer Dialog hat ihn ersetzt
+      const n = await bf.ziele.read(tab.key, lauf.mtime).catch(() => null);
+      if (lauf === meinLauf && n && !n.same && !n.retry) {
+        if (n.none) leer(false); else if (n.text != null) aktualisiere(n);
+      }
+    }, 2000);
+  }
+
+  // Graph abbauen (WebGL-Kontext sofort freigeben, sonst sammeln sich Kontexte an).
+  function graphWeg(l) {
+    if (!l?.graph) return;
+    try { l.graph.pauseAnimation(); l.graph.renderer()?.forceContextLoss?.(); l.graph._destructor?.(); } catch { /* egal */ }
+    l.graph = null;
+    l.eingepasst = false;
+    if (l.onResize) window.removeEventListener('resize', l.onResize);
+    l.onResize = null;
+  }
+  function aufraeumen(l) {
+    if (!l) return;
+    clearInterval(l.timer);
+    graphWeg(l);
+    if (lauf === l) lauf = null;
+  }
+  function schliessen() {
+    aufraeumen(lauf);
+    closeModal();
+  }
+
+  function zeigeHinweis(text) {
+    graphWeg(lauf); // sonst hängt ein späterer gültiger Stand den Graphen nicht wieder ein
+    lauf.buehne.replaceChildren(el('p', 'ziele-hinweis', text));
+  }
+
+  function leer(retry) {
+    graphWeg(lauf);
+    lauf.mtime = null;
+    lauf.summe.textContent = '';
+    lauf.seite.replaceChildren();
+    lauf.legende.replaceChildren();
+    if (retry) return zeigeHinweis('Das Projekt dieses Tabs ist noch nicht ganz geladen. Bitte gleich noch einmal öffnen.');
+    const p = el('div', 'ziele-leer');
+    p.append(
+      el('p', '', 'Für dieses Projekt gibt es noch keine Ziele.'),
+      el('p', 'hint', 'Claude legt sie an: Ziele mit prüfbaren Bedingungen und was wovon abhängt. Danach siehst du hier, was erledigt ist, was jetzt machbar ist und was noch wartet.'),
+    );
+    const go = el('button', 'primary', 'Ziele mit Claude anlegen');
+    go.onclick = () => { schliessen(); pasteToClaude('/bertfinity:ziele Ziele für dieses Projekt anlegen'); };
+    p.append(go);
+    lauf.buehne.replaceChildren(p);
+  }
+
+  function aktualisiere(r) {
+    lauf.mtime = r.mtime;
+    const d = lies(r.text);
+    if (d.fehler) { lauf.daten = null; return zeigeHinweis(d.fehler); }
+    if (!d.ziele.size) return leer(false);
+    const { st, nach, wirkung } = zustaende(d.ziele);
+    lauf.daten = { ...d, st, nach, wirkung, farben: gruppenFarben(d.ziele) };
+    zeichne();
+    summe();
+    legende();
+    if (lauf.auswahl && d.ziele.has(lauf.auswahl)) zeigeZiel(lauf.auswahl); else naechster();
+  }
+
+  const farbeVon = (n) => {
+    const { st, farben } = lauf.daten;
+    if (lauf.modus === 'gruppe') return st.get(n.id) === 'erledigt' ? FARBE.erledigt : farben.get(n.gruppe) || '#8a8780';
+    return FARBE[st.get(n.id)];
+  };
+
+  function zeichne() {
+    const { ziele, st, wirkung } = lauf.daten;
+    // Bestehende Knoten weiterverwenden, damit nichts herumspringt.
+    const alt = new Map((lauf.graph?.graphData().nodes || []).map((n) => [n.id, n]));
+    const nodes = [...ziele.values()].map((z) => Object.assign(alt.get(z.id) || {}, {
+      id: z.id, titel: z.titel, gruppe: z.gruppe, wert: 1 + Math.min(6, wirkung.get(z.id)),
+    }));
+    const links = [];
+    for (const z of ziele.values()) for (const b of z.braucht) links.push({ source: b, target: z.id });
+
+    if (!lauf.graph) {
+      lauf.buehne.replaceChildren();
+      const g = window.ForceGraph3D({ controlType: 'orbit' })(lauf.buehne)
+        .backgroundColor('#0d0e10')
+        .showNavInfo(false)
+        .nodeRelSize(4)
+        .nodeVal((n) => (st0(n) === 'machbar' ? n.wert * 1.6 : st0(n) === 'erledigt' ? n.wert * 0.7 : n.wert))
+        .nodeColor(farbeVon)
+        .nodeOpacity(0.92)
+        .nodeResolution(16)
+        .nodeLabel((n) => {
+          const d = el('div', 'ziele-tip');
+          d.append(el('b', '', n.titel), el('br'), document.createTextNode(`${NAME[st0(n)]}${n.gruppe ? ` · ${n.gruppe}` : ''}`));
+          return d;
+        })
+        .linkColor((l) => (st0(l.source) === 'erledigt' ? '#3a3d44' : '#6b6e76'))
+        .linkOpacity(0.7)
+        .linkWidth((l) => (st0(l.target) === 'machbar' ? 1.2 : 0.4))
+        .linkDirectionalArrowLength(3.5)
+        .linkDirectionalArrowRelPos(1)
+        .linkDirectionalArrowColor(() => '#8a8780')
+        // Fließende Punkte auf den Wegen, die gerade frei sind (Vorstufe erledigt, Ziel offen).
+        .linkDirectionalParticles((l) => (st0(l.source) === 'erledigt' && st0(l.target) !== 'erledigt' ? 2 : 0))
+        .linkDirectionalParticleWidth(1.6)
+        .linkDirectionalParticleColor(() => FARBE.machbar)
+        .onNodeClick((n) => { zeigeZiel(n.id); fokus(n); })
+        .onBackgroundClick(() => naechster())
+        .cooldownTicks(200)
+        // Nach dem ersten Einpendeln alles ins Bild holen (später nicht mehr, sonst springt die Kamera).
+        .onEngineStop(() => { if (lauf?.graph === g && !lauf.eingepasst) { lauf.eingepasst = true; g.zoomToFit(700, 40); } });
+      lauf.graph = g;
+      lauf.onResize = () => groesse();
+      window.addEventListener('resize', lauf.onResize);
+      groesse();
+    }
+    lauf.graph.graphData({ nodes, links });
+    lauf.graph.nodeColor(farbeVon); // Farben neu auswerten
+  }
+  const st0 = (n) => lauf?.daten?.st.get(typeof n === 'object' ? n.id : n) || 'wartet';
+
+  function groesse() {
+    if (!lauf?.graph) return;
+    const r = lauf.buehne.getBoundingClientRect();
+    lauf.graph.width(Math.max(200, r.width)).height(Math.max(200, r.height));
+  }
+
+  function fokus(n) {
+    if (n.x == null) return;
+    const dist = 220;
+    const f = 1 + dist / Math.max(1, Math.hypot(n.x, n.y, n.z));
+    lauf.graph.cameraPosition({ x: n.x * f, y: n.y * f, z: n.z * f }, n, 900);
+  }
+
+  function setModus(m) {
+    if (!lauf) return;
+    lauf.modus = m;
+    if (lauf.graph) lauf.graph.nodeColor(farbeVon);
+    legende();
+  }
+
+  function summe() {
+    const z = { erledigt: 0, machbar: 0, wartet: 0 };
+    for (const s of lauf.daten.st.values()) z[s]++;
+    lauf.summe.textContent = `${z.erledigt} erledigt · ${z.machbar} jetzt machbar · ${z.wartet} warten`;
+  }
+
+  function punkt(farbe, text) {
+    const s = el('span', 'ziele-punkt');
+    const i = el('i');
+    i.style.background = farbe;
+    s.append(i, document.createTextNode(text));
+    return s;
+  }
+
+  function legende() {
+    if (!lauf?.daten) return;
+    const l = lauf.legende;
+    l.replaceChildren();
+    if (lauf.modus === 'gruppe') {
+      for (const [n, f] of lauf.daten.farben) l.append(punkt(f, n));
+      l.append(punkt(FARBE.erledigt, 'erledigt'));
+    } else {
+      for (const k of ['machbar', 'wartet', 'erledigt']) l.append(punkt(FARBE[k], NAME[k]));
+    }
+    l.append(el('span', 'ziele-tipp', 'Ziehen dreht · Scrollen zoomt · Klick zeigt ein Ziel · Pfeil: „wird gebraucht von“'));
+    if (lauf.daten.zuViele) l.append(el('span', 'ziele-tipp', `Nur die ersten ${MAX_ZIELE} Ziele.`));
+  }
+
+  // Ohne Auswahl: das beste nächste Ziel (jetzt machbar, auf das die meisten warten).
+  function naechster() {
+    if (!lauf?.daten) return;
+    lauf.auswahl = null;
+    const { ziele, st, wirkung } = lauf.daten;
+    const machbar = [...ziele.values()].filter((z) => st.get(z.id) === 'machbar')
+      .sort((a, b) => wirkung.get(b.id) - wirkung.get(a.id) || a.titel.localeCompare(b.titel, 'de'));
+    const s = lauf.seite;
+    s.replaceChildren(el('div', 'manage-section', 'Als Nächstes'));
+    if (!machbar.length) {
+      const alle = [...st.values()].every((x) => x === 'erledigt');
+      s.append(el('p', 'hint', alle ? 'Alle Ziele sind erledigt. 🎉' : 'Gerade ist nichts frei: Alles Offene wartet auf etwas anderes. Vielleicht hängt etwas im Kreis?'));
+      return;
+    }
+    for (const z of machbar.slice(0, 5)) {
+      const b = el('button', 'ziele-item');
+      const w = wirkung.get(z.id);
+      b.append(el('span', 'ziele-item-t', z.titel), el('span', 'ziele-item-s', w ? `${w} ${w === 1 ? 'Ziel wartet' : 'Ziele warten'} darauf` : 'nichts wartet darauf'));
+      b.onclick = () => { zeigeZiel(z.id); const n = lauf.graph?.graphData().nodes.find((x) => x.id === z.id); if (n) fokus(n); };
+      s.append(b);
+    }
+    if (machbar.length > 5) s.append(el('p', 'hint', `… und ${machbar.length - 5} weitere`));
+  }
+
+  function zeigeZiel(id) {
+    const { ziele, st, nach } = lauf.daten;
+    const z = ziele.get(id);
+    if (!z) return naechster();
+    lauf.auswahl = id;
+    const s = lauf.seite;
+    const zust = st.get(id);
+    const zur = el('button', 'ghost ziele-zurueck', '← Als Nächstes');
+    zur.onclick = () => naechster();
+    const badge = el('span', `ziele-badge z-${zust}`, NAME[zust]);
+    s.replaceChildren(zur, el('h3', 'ziele-titel', z.titel), badge);
+    if (z.gruppe) s.append(el('p', 'hint', `Gruppe: ${z.gruppe}`));
+    if (z.notiz) s.append(el('p', 'ziele-notiz', z.notiz));
+    s.append(el('div', 'manage-section', 'Fertig, wenn'));
+    const ul = el('ul', 'ziele-bed');
+    if (!z.bedingungen.length) ul.append(el('li', 'hint', 'Noch keine Bedingung. Ohne Bedingung gilt das Ziel nie als erledigt.'));
+    for (const b of z.bedingungen) {
+      const li = el('li', b.erledigt ? 'ok' : '');
+      li.append(el('span', 'ziele-check', b.erledigt ? '✓' : ''), document.createTextNode(b.text));
+      ul.append(li);
+    }
+    s.append(ul);
+    const liste = (titel, ids) => {
+      if (!ids.length) return;
+      s.append(el('div', 'manage-section', titel));
+      for (const i of ids) {
+        const o = ziele.get(i);
+        const b = el('button', 'ziele-item');
+        b.append(el('span', 'ziele-item-t', o.titel), el('span', `ziele-item-s z-${st.get(i)}`, NAME[st.get(i)]));
+        b.onclick = () => { zeigeZiel(i); const n = lauf.graph?.graphData().nodes.find((x) => x.id === i); if (n) fokus(n); };
+        s.append(b);
+      }
+    };
+    liste('Braucht vorher', z.braucht);
+    liste('Darauf warten', nach.get(id) || []);
+    if (z.auftrag) s.append(el('p', 'hint', `Auftragsmappe: ${z.auftrag}`));
+    if (zust !== 'erledigt') {
+      const go = el('button', 'primary ziele-go', 'Mit Claude weitermachen');
+      go.title = 'Claude bekommt dieses Ziel und schlägt den nächsten Schritt vor';
+      go.onclick = () => {
+        schliessen();
+        // Nur die geprüfte id, nie Text aus der Datei: den liest Claude selbst, als Material.
+        pasteToClaude(`Ziel mit der id ${z.id} in .bertfinity/ziele.json: Was ist der nächste Schritt? Schau dir die offenen Bedingungen an und schlag vor, wie wir sie erfüllen.`);
+      };
+      s.append(go);
+    }
+  }
+
+  window.openZiele = oeffnen;
+  const knopf = document.getElementById('projectZiele');
+  if (knopf) knopf.onclick = oeffnen;
+})();

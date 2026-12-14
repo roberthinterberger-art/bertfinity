@@ -129,6 +129,16 @@ Gut zu wissen:
   Plan, verteilt die Arbeit an die Agenten, lässt das Ergebnis prüfen
   und berichtet. Vor dem Veröffentlichen, Hochladen oder Verschicken
   fragt Claude immer. Den Stand hält eine Auftragsmappe fest.
+  Claude füllt vorab aus, was es ableiten kann (woran man „fertig“
+  erkennt, Kunde, was es selbst entscheiden darf), du korrigierst nur.
+  Danach arbeitet die Agentur ohne Zwischenfragen bis zum Haltepunkt.
+  Über dem Terminal zeigt ein Streifen, wie weit der Auftrag ist.
+- „Ziele“ (Knopf neben dem Projektnamen): Die Ziele des Projekts als
+  drehbarer 3D-Graph. Grün ist jetzt machbar, orange wartet auf etwas
+  anderes, grau ist erledigt. Ein Klick auf ein Ziel zeigt, woran man
+  „fertig“ erkennt und was davon abhängt. Hat ein Projekt noch keine
+  Ziele, legt Claude sie auf Knopfdruck an (Datei .bertfinity/ziele.json
+  im Projektordner).
   Aufträge lassen sich auch planen: Klick auf Claude, „+ Aufgabe
   hinzufügen“ und „Als Auftrag ausführen“ anhaken. Bei wichtigen
   Entscheidungen wartet der Auftrag dann im Postfach auf dein OK, und

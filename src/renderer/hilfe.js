@@ -301,12 +301,17 @@
       s: 'Für größere Aufgaben, bei denen mehrere Agenten zusammenarbeiten sollen.',
       steps: [
         'Klick oben rechts auf „Auftrag geben“ und beschreib, was du brauchst.',
-        'Claude plant als Projektleiter, zeigt dir den Plan und verteilt die Arbeit an die Agenten.',
+        'Claude plant als Projektleiter und zeigt dir den Plan mit allem, was es schon vorausgefüllt hat: woran man „fertig“ erkennt, Kunde, was es selbst entscheiden darf. Du korrigierst nur, was nicht stimmt.',
+        'Nach deinem OK arbeitet die Agentur ohne Zwischenfragen. Geschmacksfragen sammelt sie für einen Haltepunkt und legt dir dort Richtungen zur Wahl vor.',
+        'Über dem Terminal zeigt ein Streifen den Fortschritt: grau erledigt, leuchtend in Agentenfarbe läuft gerade, orange wartet auf dich, gestrichelt wartet auf einen anderen Schritt. Ein Klick öffnet die Auftragsmappe.',
         'QA prüft das Ergebnis. Vor dem Veröffentlichen, Hochladen oder Verschicken fragt Claude dich immer.',
-        'Den Stand hält eine Auftragsmappe fest. Du findest sie im Agentur-Wissen.',
+        'Für den Überblick übers ganze Projekt: Knopf „Ziele“ neben dem Projektnamen. Er zeigt alle Ziele als drehbaren 3D-Graph, grün jetzt machbar, orange wartet, grau erledigt.',
       ],
-      k: 'auftrag projektleiter plan verteilen team qa prüfen mappe',
-      show: [{ sel: '#orderBtn', title: 'Auftrag geben', text: 'Hier beschreibst du einen größeren Auftrag. Claude plant und verteilt ihn.' }],
+      k: 'auftrag projektleiter plan verteilen team qa prüfen mappe fortschritt streifen ziele graph 3d',
+      show: [
+        { sel: '#orderBtn', title: 'Auftrag geben', text: 'Hier beschreibst du einen größeren Auftrag. Claude plant und verteilt ihn.' },
+        { sel: '#projectZiele', title: 'Ziele', text: 'Die Ziele des Projekts als 3D-Graph: grün jetzt machbar, orange wartet, grau erledigt.', missing: 'Der Ziele-Knopf erscheint neben dem Projektnamen, sobald ein Projekt offen ist.' },
+      ],
       focus: { x: 120, y: 50, w: 240, h: 170 },
       scene: () => [
         fig('claude', 'work', 220, 62, 40, null),

@@ -53,6 +53,9 @@
         <div class="project-head">
           <span class="project-name" id="projectName"></span>
           <span class="project-actions">
+            <button class="ghost" id="projectZiele" title="Ziele des Projekts als 3D-Graph: was erledigt ist, was jetzt machbar ist und was noch wartet" aria-label="Ziele des Projekts">
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="7" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="12" cy="17" r="2.6"/><path d="M7.8 8.4l3 6.3M16.6 7.8l-3.2 7M8.2 6.8l7.6-.6"/></svg>
+            </button>
             <button class="ghost" id="projectReveal" title="In Spozfinder zeigen" aria-label="In Spozfinder zeigen">
               <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5h6l2 2h10V19H3z"/></svg>
             </button>
@@ -91,6 +94,13 @@
       <div class="tab-note" id="tabNote" role="status" hidden>
         <span class="tn-text" id="tabNoteText"></span>
         <button class="ghost" id="tabNoteClose">Ausblenden</button>
+      </div>
+      <div class="fortschritt" id="fortschritt" hidden>
+        <button class="fs-leiste" id="fsLeiste" title="Auftragsmappe öffnen">
+          <span class="fs-segmente" id="fsSegmente" aria-hidden="true"></span>
+          <span class="fs-text" id="fsText"></span>
+        </button>
+        <button class="ghost" id="fsZu" title="Ausblenden" aria-label="Fortschritt ausblenden">✕</button>
       </div>
       <div id="terminal">
         <div class="no-tabs" id="noTabs" hidden>
@@ -138,6 +148,8 @@
   <script src="hilfe.js"></script>
   <script src="about.js"></script>
   <script src="lightroom.js"></script>
+  <script src="ziele.js"></script>
+  <script src="fortschritt.js"></script>
   <script src="spiel.js"></script>
 </body>
 </html>

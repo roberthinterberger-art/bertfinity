@@ -754,3 +754,59 @@ button.agent:hover { border-color: #3a3c42; }
 .lr-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 3px; }
 .lr-ok { color: var(--text); }
 .lr-legal { margin: 2px 0 0; font-size: 11px; line-height: 1.45; color: var(--muted); }
+
+/* ---------- Ziele-Graph (ziele.js) ---------- */
+.modal.ziele { width: min(1400px, 100%); height: calc(100vh - 48px); max-height: none; overflow: hidden; padding: 14px 16px; gap: 10px; }
+.ziele-kopf { display: flex; align-items: center; gap: 14px; }
+.ziele-kopf .spacer { flex: 1; }
+.ziele-summe { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ziele-zu { font-size: 15px; }
+.ziele-mitte { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.ziele-buehne { flex: 1; min-width: 0; position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); display: grid; place-items: center; }
+.ziele-buehne > canvas, .ziele-buehne > div:not(.ziele-leer) { place-self: stretch; }
+.ziele-hinweis { color: var(--muted); }
+.ziele-leer { max-width: 380px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.ziele-seite { width: 270px; flex: none; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.ziele-seite:empty { display: none; }
+.ziele-titel { margin: 4px 0 0; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.ziele-notiz { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.ziele-badge { align-self: flex-start; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.z-erledigt { color: #8a8d94; }
+.z-machbar { color: #3ddc84; }
+.z-wartet { color: #ffb347; }
+.ziele-bed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.ziele-bed li { display: flex; gap: 8px; align-items: flex-start; overflow-wrap: anywhere; }
+.ziele-bed li.ok { color: var(--muted); }
+.ziele-check { flex: none; width: 15px; height: 15px; margin-top: 1px; border: 1.5px solid var(--line); border-radius: 4px; display: grid; place-items: center; font-size: 11px; color: var(--bg); }
+.ziele-bed li.ok .ziele-check { background: #5c5f66; border-color: #5c5f66; color: var(--text); }
+.ziele-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; color: var(--text); }
+.ziele-item:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.ziele-item-t { overflow-wrap: anywhere; }
+.ziele-item-s { font-size: 11.5px; color: var(--muted); }
+.ziele-zurueck { align-self: flex-start; font-size: 12px; }
+.ziele-go { margin-top: 8px; }
+.ziele-legende { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12px; color: var(--muted); }
+.ziele-punkt { display: inline-flex; align-items: center; gap: 6px; }
+.ziele-punkt i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.ziele-tipp { margin-left: auto; }
+.ziele-tip { font: 12px/1.4 var(--ui); color: var(--text); }
+.float-tooltip-kap { background: var(--panel-2) !important; border: 1px solid var(--line); border-radius: 8px !important; padding: 6px 9px !important; }
+
+/* ---------- Fortschritts-Streifen (fortschritt.js) ---------- */
+.fortschritt { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.fs-leiste { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; color: var(--text); text-align: left; cursor: pointer; }
+.fs-segmente { flex: 1; min-width: 80px; max-width: 520px; display: flex; gap: 4px; }
+.fs-segmente i { flex: 1; height: 8px; border-radius: 3px; border: 1px solid transparent; box-sizing: border-box; }
+.fs-segmente i.erledigt { background: #3a3d44; }
+.fs-segmente i.laeuft { background: color-mix(in srgb, var(--seg) 70%, transparent); border-color: var(--seg); box-shadow: 0 0 6px color-mix(in srgb, var(--seg) 60%, transparent); animation: fsPuls 1.6s ease-in-out infinite; }
+@keyframes fsPuls { 50% { opacity: .55; } }
+.fs-segmente i.laeuft.qa { background: none; border-style: dashed; } /* QA-Rot nie als Fläche */
+.fs-segmente i.bereit { border-color: #5c5f66; }
+.fs-segmente i.wartet { border: 1px dashed #4d5058; }
+.fs-segmente i.dich { border-color: var(--accent); }
+.fs-segmente i.dich.jetzt { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.fs-segmente i.fehler { background: color-mix(in srgb, var(--off) 35%, transparent); border-color: var(--off); }
+.fs-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--muted); }
+.fs-text b { color: var(--text); font-weight: 600; }
+.fs-leiste:hover .fs-text { color: var(--text); }
+.ziele .primary { padding: 7px 14px; border-radius: 8px; background: var(--accent); border: 1px solid var(--accent); color: #1a1205; font-weight: 600; }

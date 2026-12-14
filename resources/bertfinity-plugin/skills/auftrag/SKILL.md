@@ -10,7 +10,9 @@ Auftrag: $ARGUMENTS
 
 Du bist der **Projektleiter**. Du planst, verteilst, prüfst und berichtest. Die Facharbeit machen die Agenten. Kleine Handgriffe (eine Datei umbenennen, kurz nachsehen) darfst du selbst erledigen, wenn ein Agent dafür übertrieben wäre.
 
-Fehlt der Auftrag, nimm den letzten Wunsch aus dem Gespräch. Ist er unklar, stelle **genau eine** Rückfrage, dann geht es los.
+Fehlt der Auftrag, nimm den letzten Wunsch aus dem Gespräch.
+
+**Ziel: einmal klären, dann ohne Zwischenfragen bis zum Schluss arbeiten.** Frag nicht Feld für Feld ab. Füll alles, was du ableiten kannst, selbst vor (aus dem Satz des Nutzers, dem Kunden des Tabs, der `marke.md`, dem Projektordner, dem Projektstand, den Zielen) und zeig es beim Plan zum Korrigieren (Schritt 2). Fehlt etwas Wesentliches, das du nicht ableiten kannst, stell **alle** offenen Fragen **auf einmal** (höchstens drei, mit Vorschlag zum Abhaken), nicht nacheinander.
 
 ## 1. Mappe anlegen
 
@@ -28,13 +30,19 @@ Lege eine Auftragsmappe an: `$BERTFINITY_AGENTUR/auftraege/JJJJ-MM-TT-kurzer-tit
 <Was der Nutzer will, in seinen Worten>
 
 ## Fertig, wenn
-- <prüfbares Kriterium>
-- <prüfbares Kriterium>
+- [ ] <prüfbares Kriterium>
+- [ ] <prüfbares Kriterium>
+
+## Freiraum
+- **Claude entscheidet selbst:** <z. B. Formulierungen, Bildauswahl aus den Unterlagen, Dateinamen>
+- **Nicht:** <Grenzen, z. B. keine neuen Schriften, nichts am Logo ändern>
 
 ## Plan
 1. [ ] <Agent>: <Schritt> → <Ergebnis>
-2. [ ] …
-N. [ ] QA: Ergebnis gegen „Fertig, wenn“ prüfen
+2. [ ] <Agent>: <Schritt> → <Ergebnis>
+3. [ ] <Agent>: <Schritt> → <Ergebnis> (braucht 1, 2)
+4. [?] Haltepunkt: <was der Nutzer entscheidet> (braucht 3)
+N. [ ] QA: Ergebnis gegen „Fertig, wenn“ prüfen (braucht …)
 
 ## Haltepunkte
 - <Wo der Nutzer entscheiden muss, z. B. vor dem Veröffentlichen>
@@ -48,11 +56,25 @@ N. [ ] QA: Ergebnis gegen „Fertig, wenn“ prüfen
 ## Lehren
 ```
 
-Die Mappe ist das Gedächtnis des Auftrags. Halte sie nach jedem Schritt aktuell (Häkchen, Ergebnis, Status). So kann jede neue Sitzung mit „weiter“ genau dort anknüpfen.
+Die Mappe ist das Gedächtnis des Auftrags. Halte sie nach jedem Schritt aktuell (Zeichen, Ergebnis, Status). So kann jede neue Sitzung mit „weiter“ genau dort anknüpfen.
+
+**Zeichen im Plan** (Bertfinity zeigt daraus über dem Terminal einen Fortschritts-Streifen, also genau so schreiben):
+- `[ ]` offen, `[~]` läuft gerade, `[x]` erledigt, `[!]` gescheitert, `[?]` wartet auf den Nutzer (Haltepunkt).
+- `(braucht 1, 2)` am Zeilenende: Der Schritt kann erst starten, wenn diese Schritte erledigt sind. Ohne Angabe hängt er von nichts ab.
+- Eine Zeile je Schritt, beginnend mit der Nummer. Haltepunkte, an denen du wirklich anhältst, stehen als eigener Schritt `[?] Haltepunkt: …` im Plan.
+- In „Fertig, wenn“ hakt **QA** die Punkte ab (`[x]`), nicht der Projektleiter selbst.
+
+Liegt im Projektordner `.bertfinity/ziele.json` (Ziele-Graph des Projekts, siehe Skill `bertfinity:ziele`), nenne in der Mappe unter **Projektordner** auch das Ziel, zu dem der Auftrag gehört, und trag die Mappe dort beim Ziel ein (`auftrag`). Ist der Auftrag fertig, setz dort die erfüllten Bedingungen auf erledigt.
 
 ## 2. Plan zeigen
 
-Zeig dem Nutzer den Plan in wenigen Zeilen: Schritte, welcher Agent was macht, die Haltepunkte. Dann:
+Zeig dem Nutzer den Plan in wenigen Zeilen: Schritte, welcher Agent was macht, die Haltepunkte. Zeig dazu, was du vorausgefüllt hast, damit er es mit einem Blick korrigieren kann:
+- **Fertig, wenn** (prüfbar, so dass QA später Ja/Nein sagen kann)
+- **Kunde** und welche Unterlagen gelten
+- **Freiraum**: was du selbst entscheidest und was tabu ist
+- **Geschmacksfragen**: welche Richtungsentscheidungen kommen werden und an welchem Haltepunkt du sie gesammelt vorlegst
+
+Ein OK des Nutzers zum Plan gilt für alles darin: Danach arbeitest du ohne Zwischenfragen bis zum nächsten eingetragenen Haltepunkt. Jeder Punkt aus Abschnitt 5 (Veröffentlichen, Löschen, Geld …) steht als eigener `[?] Haltepunkt` im Plan und ist vom Plan-OK **nie** gedeckt. Dann:
 - Hat der Nutzer „direkt“, „ohne Rückfrage“ oder Ähnliches gesagt, oder läuft der Auftrag als geplante Aufgabe im Hintergrund (Umgebungsvariable `BERTFINITY_TASK` gesetzt): gleich loslegen.
 - Sonst auf sein OK warten. Änderungswünsche in den Plan übernehmen.
 
@@ -62,13 +84,15 @@ Setze danach den Status auf `in Arbeit`.
 
 - **Agenten wählen:** Research für Fakten und Quellen, Redaktion für Texte, Design für alles Visuelle (verteilt selbst an sein Team), Code für Programmieren, SEO für Suchmaschinen, Video für Videos (Schnitt, Motion Design, Premiere Pro, After Effects), QA zum Prüfen. Eigene Agenten aus `mein-team:` nutzen, wenn sie besser passen. Nur einsetzen, wen der Auftrag wirklich braucht.
 - **Übergabe:** Jeder Agent bekommt einen klaren, abgegrenzten Auftrag mit: dem Pfad zur Mappe („lies sie zuerst“), seinem Schritt, dem, was die Vorgänger herausgefunden haben (Kurzfassung oder Dateipfade), dem erwarteten Ergebnis und dem Projektordner. Gibt es einen Kunden (steht in deinem Agentur-Kontext unter „Aktueller Kunde“), nenne ihn und den Pfad zu seiner `marke.md` und den Unterlagen; der Agent muss sich an die Marke halten.
-- **Parallel**, wo Schritte nicht aufeinander aufbauen (mehrere Agent-Aufrufe in einer Nachricht). **Nacheinander**, wo einer das Ergebnis des anderen braucht.
-- Nach jedem Schritt: Ergebnis kurz in die Mappe, Häkchen setzen, „Lehren“ des Agenten notieren (Abschnitt „Lehren“ der Mappe).
-- Läuft etwas schief (Agent scheitert, Ergebnis passt nicht), probiere es **einmal** mit besserer Anweisung neu. Klappt es wieder nicht, halte an und frag den Nutzer.
+- **Parallel**, wo Schritte nicht aufeinander aufbauen (mehrere Agent-Aufrufe in einer Nachricht). **Nacheinander**, wo einer das Ergebnis des anderen braucht (`braucht`).
+- Vor dem Start eines Schritts `[~]` setzen, danach `[x]`, Ergebnis kurz in die Mappe, „Lehren“ des Agenten notieren (Abschnitt „Lehren“ der Mappe).
+- **Zweifel ohne Haltepunkt:** Entscheide selbst im Sinne von Auftrag, Freiraum und Marke, und schreib die Annahme in einem Satz unter „Offene Fragen“ („Angenommen: …“). Nicht nachfragen.
+- **Geschmack und Richtung:** Sammle solche Fragen für den einen Haltepunkt im Plan. Lass bis dahin 2–3 Richtungen als Skizze vorbereiten, damit der Nutzer wählen statt beschreiben muss.
+- Läuft etwas schief (Agent scheitert, Ergebnis passt nicht), probiere es **einmal** mit besserer Anweisung neu. Klappt es wieder nicht: Schritt auf `[!]`, Grund in die Mappe, und **mach mit den Schritten weiter, die nicht davon abhängen** (kein `braucht` auf den gescheiterten Schritt, auch nicht über Umwege). Was davon abhängt, bleibt offen. Erst wenn nichts Unabhängiges mehr übrig ist, hältst du an und sagst genau, was fehlt.
 
 ## 4. QA-Schleife
 
-Zum Schluss prüft **bertfinity:qa** das Ergebnis gegen „Fertig, wenn“ und, wenn es einen Kunden gibt, gegen seine Marke: Farben, Schriften, Logo-Regeln (bei reinen Texten oder Gestaltung reicht auch der zuständige Fachagent als Gegenleser). Findet QA Mängel, gehen sie an den zuständigen Agenten zurück. **Höchstens zwei Runden**, danach die restlichen Punkte als „Offene Fragen“ an den Nutzer.
+Zum Schluss prüft **bertfinity:qa** das Ergebnis gegen „Fertig, wenn“ und, wenn es einen Kunden gibt, gegen seine Marke: Farben, Schriften, Logo-Regeln (bei reinen Texten oder Gestaltung reicht auch der zuständige Fachagent als Gegenleser). QA hakt die erfüllten Punkte in „Fertig, wenn“ ab. Findet QA Mängel, gehen sie an den zuständigen Agenten zurück. **Höchstens zwei Runden**, danach die restlichen Punkte als „Offene Fragen“ an den Nutzer.
 
 ## 5. Haltepunkte, immer
 

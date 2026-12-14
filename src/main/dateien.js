@@ -231,6 +231,28 @@ module.exports = function dateien({ ipcMain, shell, nativeImage, getWin, send, t
     return err ? { ok: false, reason: 'failed' } : { ok: true };
   });
 
+  // Ziele-Graph (Skill ziele): <Projekt>/.bertfinity/ziele.json des Tabs als Text. Die Oberfläche
+  // prüft und zeichnet ihn (ziele.js). Nur eine echte Datei im Projektordner, keine Verknüpfung nach
+  // draußen, höchstens ZIELE_MAX Bytes. Mit mtime, damit die Oberfläche nur bei Änderung neu zeichnet.
+  const ZIELE_MAX = 2 * 1024 * 1024;
+  ipcMain.handle('ziele:read', (_e, { tab, mtime } = {}) => {
+    if (typeof tab !== 'string' || !TAB.test(tab)) return { none: true };
+    const r = roots.get(tab);
+    if (!r) return { retry: true };
+    const file = path.join(r.root, '.bertfinity', 'ziele.json');
+    // Keine Verknüpfungen, weder Ordner noch Datei (wie der Hook wissen.mjs).
+    try { if (fs.lstatSync(path.dirname(file)).isSymbolicLink() || fs.lstatSync(file).isSymbolicLink()) return { none: true }; } catch { return { none: true }; }
+    const real = insideReal(r.root, file);
+    if (!real) return { none: true };
+    try {
+      const st = fs.statSync(real);
+      if (!st.isFile()) return { none: true };
+      if (st.size > ZIELE_MAX) return { error: 'gross' };
+      if (mtime === st.mtimeMs) return { same: true };
+      return { text: fs.readFileSync(real, 'utf8'), mtime: st.mtimeMs, project: path.basename(r.shown) };
+    } catch { return { none: true }; }
+  });
+
   return { stopAll: () => { for (const tab of [...roots.keys()]) stop(tab); } };
 };
 

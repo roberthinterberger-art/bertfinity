@@ -273,6 +273,7 @@ function activateTab(tab) {
   if (document.hasFocus()) markSeen(tab);
   renderKunde();
   renderNote();
+  window.renderFortschritt?.(); // fortschritt.js
   for (const t of tabs.values()) t.host.hidden = t !== tab;
   for (const t of tabs.values()) t.game?.setActive(t === tab); // Spiel-Tab (spiel.js) pausiert im Hintergrund
   requestAnimationFrame(() => {

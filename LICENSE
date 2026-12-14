@@ -145,7 +145,10 @@ umbenannt und mit Sperren versehen, Änderungen in `tools/lightroom/lightroom-mc
 Laufzeit-Paketen in `resources/lightroom/server/node_modules` (@modelcontextprotocol/server,
 @modelcontextprotocol/core, @opentelemetry/api: Apache 2.0; ajv, fast-deep-equal,
 json-schema-traverse, require-from-string, zod: MIT; fast-uri, jpeg-js: BSD-3-Clause; die
-Lizenzdatei liegt jeweils im Paket), dazu Electron mit Chromium (Lizenzen im App-Paket), xterm.js, node-pty und
+Lizenzdatei liegt jeweils im Paket), 3d-force-graph in `src/renderer/vendor` (MIT, Vasturiano,
+github.com/vasturiano/3d-force-graph, Version 1.80.3, unverändert; gebündelt mit three.js und
+weiteren Paketen unter MIT, ISC, BSD-3-Clause und MPL-2.0 OR Apache-2.0, Texte in
+`src/renderer/vendor/3d-force-graph.LICENSES.txt`), dazu Electron mit Chromium (Lizenzen im App-Paket), xterm.js, node-pty und
 node-addon-api (MIT). Ihre Lizenzdateien liegen
 jeweils daneben bzw. in den Paketen. PolyForm Shield does not apply to these parts.
 

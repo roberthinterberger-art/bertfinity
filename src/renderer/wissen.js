@@ -654,19 +654,22 @@ function confirmTrash(k) {
   cancel.focus();
 }
 
-async function openJob(job) {
+async function openJob(job, opts = {}) {
   const r = await bf.wissen.read('auftrag', job.name);
+  if (typeof r?.text !== 'string' || !r.text) return; // Mappe inzwischen weg
   const box = el('div', 'modal report');
   box.append(el('div', 'report-meta', `Auftragsmappe · ${job.status || 'ohne Status'} · ${job.name}`));
   const body = el('div', 'report-body');
   // Häkchen im Plan als Kästchen zeigen.
-  const ticks = r.text.replace(/^(\s*(?:[-*]|\d+\.)\s+)\[[xX]\]/gm, '$1☑').replace(/^(\s*(?:[-*]|\d+\.)\s+)\[ \]/gm, '$1☐');
+  // Plan-Zeichen aus dem Skill auftrag: [~] läuft, [!] gescheitert, [?] wartet auf dich.
+  const SYM = { x: '☑', X: '☑', ' ': '☐', '~': '◐', '!': '✕', '?': '◇' };
+  const ticks = r.text.replace(/^(\s*(?:[-*]|\d+\.)\s+)\[([ xX~!?])\]/gm, (_m, pre, c) => pre + SYM[c]);
   body.innerHTML = markdown(ticks);
   for (const a of body.querySelectorAll('a')) a.onclick = (e) => { e.preventDefault(); window.open(a.href); };
   box.append(body);
   const actions = el('div', 'actions');
-  const back = el('button', '', 'Zurück');
-  back.onclick = () => openWissen();
+  const back = el('button', '', opts.vomStreifen ? 'Schließen' : 'Zurück');
+  back.onclick = () => (opts.vomStreifen ? closeModal() : openWissen());
   const reveal = el('button', '', 'Im Finder zeigen');
   reveal.onclick = () => bf.wissen.reveal('auftrag', job.name);
   const resume = el('button', 'primary', 'In Claude weitermachen');
