@@ -2177,17 +2177,24 @@ const ALL_TOOL_CONTRACTS = [
 // Bertfinity: Diese Werkzeuge gibt es in der Bertfinity-Fassung nicht. Das Lightroom-Plugin
 // (BertfinityFotobruecke.lrplugin) kennt die Aktionen ebenfalls nicht mehr; die Sperre sitzt dort.
 export const BERTFINITY_BLOCKED_TOOLS = new Set([
-    "remove_photos_from_catalog",
-    "delete_collection",
     "export_photo_metadata",
     "rename_keyword",
+    "set_process_version",
+    "import_photos",
+]);
+// Bertfinity: Löschen. Sichtbar nur, wenn Bertfinity „Löschen erlauben“ eingeschaltet hat
+// (BERTFINITY_LR_LOESCHEN=1). Die echte Sperre sitzt im Plugin: Stufe „loeschen“ und eine
+// Bestätigung in Lightroom für jeden einzelnen Aufruf.
+export const BERTFINITY_DELETE_TOOLS = new Set([
+    "remove_photos_from_catalog",
+    "delete_collection",
     "remove_keyword_subtree",
     "delete_develop_snapshot",
     "delete_masks",
     "delete_spot",
     "reset_develop_adjustments",
-    "set_process_version",
     "undo_last_step",
-    "import_photos",
 ]);
-export const TOOL_CONTRACTS = ALL_TOOL_CONTRACTS.filter((contract) => !BERTFINITY_BLOCKED_TOOLS.has(contract.name));
+const deleteAllowed = process.env.BERTFINITY_LR_LOESCHEN === "1";
+export const TOOL_CONTRACTS = ALL_TOOL_CONTRACTS.filter((contract) => !BERTFINITY_BLOCKED_TOOLS.has(contract.name)
+    && (deleteAllowed || !BERTFINITY_DELETE_TOOLS.has(contract.name)));

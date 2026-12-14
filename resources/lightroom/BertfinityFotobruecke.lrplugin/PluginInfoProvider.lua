@@ -38,6 +38,9 @@ local HandlerMaskPointColors = require 'HandlerMaskPointColors'
 local HandlerMaskCreate = require 'HandlerMaskCreate'
 local HandlerMaskBatch = require 'HandlerMaskBatch'
 local HandlerMaskCombine = require 'HandlerMaskCombine'
+local HandlerMaskDelete = require 'HandlerMaskDelete'
+local HandlerRemoveFromCatalog = require 'HandlerRemoveFromCatalog'
+local HandlerUndo = require 'HandlerUndo'
 local Log = require 'Log'
 local Guard = require 'BertfinityGuard'
 
@@ -192,10 +195,10 @@ end
 local SUPERSEDED_CHECK_TICKS = 5
 
 -- Bertfinity: Diese Aktionen gibt es hier nicht (Plugin-seitige Sperre, nicht nur im Server):
--- remove_photos_from_catalog, delete_collection, export_photo_metadata, set_selection,
--- rename_keyword, remove_keyword_subtree, delete_develop_snapshot, delete_masks, delete_spot,
--- reset_develop_adjustments, set_process_version, undo_last_step, import_photos.
--- Alles, was nicht in BertfinityGuard.READ_ACTIONS steht, prüft Guard.checkWrite vor dem Ausführen.
+-- export_photo_metadata, set_selection, rename_keyword, set_process_version, import_photos.
+-- Alles, was nicht in BertfinityGuard.READ_ACTIONS steht, prüft Guard.checkWrite vor dem Ausführen,
+-- Löschen (BertfinityGuard.DELETE_ACTIONS) zusätzlich Guard.checkDelete (Stufe „loeschen“ und
+-- Bestätigung in Lightroom je Aufruf).
 local DISPATCH = {
     -- Heartbeat no-op. The MCP server pings on this action every
     -- HEARTBEAT_INTERVAL_SECONDS (server/src/index.ts) so the plugin can
@@ -214,6 +217,14 @@ local DISPATCH = {
     add_to_collection = HandlerCollections.addToCollection,
     get_collection_photos = HandlerCollections.getCollectionPhotos,
     remove_from_collection = HandlerCollections.removeFromCollection,
+    delete_collection = HandlerCollections.deleteCollection,
+    remove_keyword_subtree = HandlerOrganization.removeKeywordSubtree,
+    undo_last_step = HandlerUndo.undoLastStep,
+    remove_photos_from_catalog = HandlerRemoveFromCatalog.removePhotos,
+    delete_develop_snapshot = HandlerSnapshots.delete,
+    reset_develop_adjustments = HandlerDevelop.resetDevelopAdjustments,
+    delete_spot = HandlerSpots.delete,
+    delete_masks = HandlerMaskDelete.deleteMasks,
     get_lens_blur = HandlerLensBlur.get,
     set_lens_blur = HandlerLensBlur.set,
     get_photo_metadata = HandlerMetadata.getPhotoMetadata,
@@ -350,6 +361,7 @@ end
 local activeRequests = {}
 local LONG_ACTIONS = {
     export_photos = true, apply_denoise = true, create_mask_batch = true,
+    reset_develop_adjustments = true,
 }
 
 local function dispatchAction(request)
@@ -388,7 +400,11 @@ local function dispatchAction(request)
 
     -- Bertfinity: Änderungen nur mit Stufe „Ändern“, Sicherung und Bestätigung in Lightroom.
     if not Guard.isRead(action) then
-        local guardOk, refusal = LrTasks.pcall(function() return Guard.checkWrite(action) end)
+        local guardOk, refusal = LrTasks.pcall(function()
+            local why = Guard.checkWrite(action)
+            if why == nil and Guard.isDelete(action) then why = Guard.checkDelete(action, params) end
+            return why
+        end)
         if not guardOk then refusal = "Refused by Bertfinity: " .. tostring(refusal) end
         if refusal then
             addLog("Refused " .. tostring(action) .. " id=" .. tostring(id))
@@ -397,6 +413,8 @@ local function dispatchAction(request)
             pluginState.inFlightRequests = math.max(0, pluginState.inFlightRequests - 1)
             return
         end
+        -- Jede erlaubte Änderung macht ältere Lösch-Zustimmungen ungültig (Ziel könnte sich verschoben haben).
+        Guard.noteWrite()
     end
 
     -- xpcall, debug.traceback, and os.getenv aren't reliably exposed by

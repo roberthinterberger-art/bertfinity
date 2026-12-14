@@ -270,6 +270,7 @@ ipcMain.handle('lightroom:status', () => lightroom.status());
 ipcMain.handle('lightroom:install', () => lightroom.install());
 ipcMain.handle('lightroom:aus', () => lightroom.ausschalten());
 ipcMain.handle('lightroom:aendern', (_e, on) => lightroom.setAendern(on === true));
+ipcMain.handle('lightroom:loeschen', (_e, on) => lightroom.setLoeschen(on === true));
 ipcMain.handle('lightroom:pickKatalog', async () => {
   const r = await dialog.showOpenDialog(win, {
     title: 'Lightroom-Katalog wählen',

@@ -9,7 +9,10 @@
 --      b) Bertfinity für den geöffneten Katalog eine Sicherung eingetragen hat, die es gibt und die in
 --         <Katalogordner>/Bertfinity-Sicherung-JJJJ-MM-TT/ liegt und auf .lrcat endet, und
 --      c) der Mensch in Lightroom einmal je Lightroom-Sitzung und Freigabe „Erlauben“ geklickt hat.
---   3. Exporte nur nach ~/Pictures/Bertfinity Export (Unterordner nur als einfacher Name).
+--   3. Löschen (DELETE_ACTIONS) zusätzlich nur mit Stufe „loeschen“ und einer Bestätigung in
+--      Lightroom für genau diesen Aufruf (gleiche Aktion, gleiche Parameter, höchstens 5 Minuten alt).
+--      Dateien auf der Festplatte löscht keine dieser Aktionen, nur Einträge im Katalog.
+--   4. Exporte nur nach ~/Pictures/Bertfinity Export (Unterordner nur als einfacher Name).
 -- stufe.txt schreibt nur Bertfinity; ändert jemand sie, stellt Bertfinity sie wieder her.
 -- Der Dialog in Lightroom (Punkt c) lässt sich nicht über Dateien umgehen.
 
@@ -83,7 +86,7 @@ local function readStufe()
     fh:close()
     for line in content:gmatch("[^\r\n]+") do
         local key, value = line:match("^%s*([%a]+)%s*=%s*(.-)%s*$")
-        if key == "stufe" and (value == "lesen" or value == "aendern") then
+        if key == "stufe" and (value == "lesen" or value == "aendern" or value == "loeschen") then
             result.stufe = value
         elseif key == "freigabe" and value ~= "" then
             result.freigabe = value
@@ -108,7 +111,7 @@ local function askUser(freigabe, catalogPath)
             return LrDialogs.confirm(
                 "Bertfinity möchte Änderungen in diesem Katalog machen",
                 "Claude in Bertfinity hat eine Änderung angefragt (zum Beispiel Bewertung, Stichwörter oder Entwicklung). "
-                    .. "Bertfinity hat den Katalog vorher gesichert. Löschen und Entfernen aus dem Katalog sind immer gesperrt.\n\n"
+                    .. "Bertfinity hat den Katalog vorher gesichert. Vor jedem Löschen fragt Lightroom dich noch einmal einzeln.\n\n"
                     .. "Erlauben gilt, bis du Lightroom Classic beendest oder in Bertfinity „Ändern erlauben“ ausschaltest.\n\n"
                     .. "Katalog: " .. tostring(catalogPath),
                 "Erlauben",
@@ -126,7 +129,7 @@ end
 -- wie die übrigen Fehlermeldungen des Plugins, mit deutschem Satz für den Nutzer).
 function Guard.checkWrite(action)
     local st = readStufe()
-    if st.stufe ~= "aendern" or not st.freigabe then
+    if (st.stufe ~= "aendern" and st.stufe ~= "loeschen") or not st.freigabe then
         confirmed.freigabe = nil
         confirmed.catalog = nil
         return "Refused by Bertfinity: Lightroom access is set to read only (\"Lesen\"). "
@@ -149,6 +152,208 @@ function Guard.checkWrite(action)
             .. "Tell the user to answer the dialog in Lightroom Classic, then retry this call once. Nothing was changed."
     end
     return nil
+end
+
+-- ---------- Löschen: eigene Stufe und Rückfrage je Aufruf ----------
+
+-- Diese Aktionen löschen oder verwerfen etwas im Katalog. Keine davon löscht Dateien auf der Festplatte.
+local DELETE_ACTIONS = {
+    remove_photos_from_catalog = true,
+    delete_collection = true,
+    remove_keyword_subtree = true,
+    delete_develop_snapshot = true,
+    delete_masks = true,
+    delete_spot = true,
+    reset_develop_adjustments = true,
+    undo_last_step = true,
+}
+Guard.DELETE_ACTIONS = DELETE_ACTIONS
+
+function Guard.isDelete(action)
+    return DELETE_ACTIONS[action] == true
+end
+
+-- Gleiche Parameter ergeben denselben Text, egal in welcher Reihenfolge die Schlüssel kommen.
+local function canon(v, depth)
+    depth = depth or 0
+    if depth > 8 then error("parameters are nested too deeply") end
+    local t = type(v)
+    if t == "table" then
+        local keys = {}
+        for k in pairs(v) do keys[#keys + 1] = k end
+        table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+        local parts = {}
+        for _, k in ipairs(keys) do
+            parts[#parts + 1] = string.format("%q", type(k) .. ":" .. tostring(k)) .. "=" .. canon(v[k], depth + 1)
+        end
+        return "{" .. table.concat(parts, ",") .. "}"
+    elseif t == "string" then
+        return string.format("%q", v)
+    end
+    return tostring(v)
+end
+
+local function short(s, max)
+    s = tostring(s or ""):gsub("[%z\1-\31]", " ")
+    max = max or 120
+    if #s > max then s = s:sub(1, max) .. "…" end
+    return s
+end
+
+-- Liste der Fotos für den Dialog: Dateiname (Kopiename), höchstens 12 Zeilen.
+local function photoLines(ids)
+    if type(ids) ~= "table" then return "" end
+    local lines = {}
+    local ok = LrTasks.pcall(function()
+        local PhotoLookup = require 'PhotoLookup'
+        local catalog = LrApplication.activeCatalog()
+        local resolved = PhotoLookup.resolveMany(catalog, ids)
+        for i, entry in ipairs(resolved) do
+            if i > 12 then
+                lines[#lines + 1] = "… und " .. (#resolved - 12) .. " weitere"
+                break
+            end
+            local name = "nicht gefunden"
+            if entry.photo then
+                name = entry.photo:getFormattedMetadata("fileName") or "?"
+                local copy = entry.photo:getFormattedMetadata("copyName")
+                if copy and copy ~= "" then name = name .. " (" .. copy .. ")" end
+            end
+            lines[#lines + 1] = "• " .. short(name, 80) .. "  [ID " .. short(entry.id, 40) .. "]"
+        end
+    end)
+    if not ok or #lines == 0 then
+        for i, id in ipairs(ids) do
+            if i > 12 then lines[#lines + 1] = "… und " .. (#ids - 12) .. " weitere" break end
+            lines[#lines + 1] = "• ID " .. short(id, 40)
+        end
+    end
+    return table.concat(lines, "\n")
+end
+
+local function onePhoto(id)
+    if id == nil then return "" end
+    return "\nFoto:\n" .. photoLines({ id })
+end
+
+local function describeDelete(action, p)
+    p = type(p) == "table" and p or {}
+    if action == "remove_photos_from_catalog" then
+        return "Fotos aus dem Katalog entfernen",
+            "Die Bilddateien bleiben auf der Festplatte. Bearbeitungen, Stichwörter und Bewertungen dieser Fotos im Katalog gehen verloren, virtuelle Kopien sind danach ganz weg.\n\n"
+            .. photoLines(p.photo_ids)
+    elseif action == "delete_collection" then
+        return "Sammlung löschen",
+            "Sammlung: " .. short(p.collection_name) .. "\n\nDie Fotos bleiben im Katalog."
+    elseif action == "remove_keyword_subtree" then
+        local wo = p.catalog_wide == true and "von ALLEN Fotos im Katalog"
+            or ("von diesen Fotos:\n" .. photoLines(p.photo_ids))
+        return "Stichwort entfernen",
+            "Stichwort „" .. short(p.parent) .. "“ samt Unterbegriffen " .. wo
+    elseif action == "delete_develop_snapshot" then
+        return "Schnappschuss löschen", "Schnappschuss-ID: " .. short(p.snapshot_id) .. onePhoto(p.photo_id)
+    elseif action == "delete_masks" then
+        if p.photo_ids ~= nil then
+            return "Leere Masken entfernen", "Masken ohne Inhalt von diesen Fotos:\n" .. photoLines(p.photo_ids)
+        end
+        local was = p.all == true and "alle Masken"
+            or (type(p.mask_ids) == "table" and (#p.mask_ids .. " Maske(n)"))
+            or (type(p.tool_ids) == "table" and (#p.tool_ids .. " Teil(e) von Masken"))
+            or "Masken"
+        return "Masken löschen", "Löschen: " .. was .. onePhoto(p.photo_id)
+    elseif action == "delete_spot" then
+        return "Bereichsreparatur löschen", "Reparatur Nr. " .. short(p.index) .. onePhoto(p.photo_id)
+    elseif action == "reset_develop_adjustments" then
+        return "Entwicklung zurücksetzen",
+            "Alle Entwicklungs-Einstellungen dieser Fotos werden zurückgesetzt, auch Freistellen und Masken. Über das Protokoll in Lightroom lässt es sich zurückholen.\n\n"
+            .. photoLines(p.photo_ids)
+    elseif action == "undo_last_step" then
+        return "Letzten Schritt rückgängig machen",
+            "Wie ⌘Z in Lightroom. Welcher Schritt das ist, kann Bertfinity hier nicht anzeigen. "
+            .. "Achtung: Das kann auch ein Schritt sein, den du selbst gemacht hast. Die Zustimmung gilt nur 30 Sekunden."
+    end
+    return "Löschen", tostring(action)
+end
+
+-- Antworten je Aufruf: [Kennung] = { state = "asking" | "ok" | "no" | "error", at = Zeit, writes = Zähler }.
+-- Ein „Löschen“ gilt nur einmal, nur für genau diesen Aufruf, höchstens 5 Minuten (Rückgängig: 30 Sekunden)
+-- und nur, solange seit der Frage keine andere Änderung über die Fotobrücke lief.
+local APPROVAL_SECONDS = 300
+local UNDO_APPROVAL_SECONDS = 30
+local deleteAsks = {}
+local deleteAsking = false
+local writeCount = 0
+
+-- PluginInfoProvider ruft das auf, bevor eine erlaubte Änderung (auch ein Löschen) ausgeführt wird.
+function Guard.noteWrite()
+    writeCount = writeCount + 1
+end
+
+local function askDelete(sig, action, params, catalogPath)
+    deleteAsking = true
+    deleteAsks[sig] = { state = "asking", at = os.time(), writes = writeCount }
+    LrTasks.startAsyncTask(function()
+        local ok, answer = LrTasks.pcall(function()
+            local title, detail = describeDelete(action, params)
+            -- „Nicht löschen“ ist der Standard-Knopf (Return); nur der eigene Knopf „Löschen“ stimmt zu.
+            return LrDialogs.confirm(
+                "Bertfinity möchte löschen: " .. title,
+                detail .. "\n\nKatalog: " .. tostring(catalogPath)
+                    .. "\n\nNur „Löschen“ führt es aus, und nur dieses eine Mal.",
+                "Nicht löschen",
+                "Abbrechen",
+                "Löschen")
+        end)
+        local state = not ok and "error" or (answer == "other" and "ok" or "no")
+        deleteAsks[sig] = { state = state, at = os.time(), writes = deleteAsks[sig] and deleteAsks[sig].writes or writeCount }
+        deleteAsking = false
+    end)
+end
+
+-- Nach Guard.checkWrite aufrufen. Gibt nil zurück, wenn genau dieser Aufruf löschen darf.
+function Guard.checkDelete(action, params)
+    local st = readStufe()
+    if st.stufe ~= "loeschen" or not st.freigabe then
+        deleteAsks = {}
+        return "Refused by Bertfinity: deleting in Lightroom is not switched on. Nothing was deleted. "
+            .. "Tell the user: In Bertfinity, Menü Bertfinity > Lightroom Classic verbinden > „Löschen erlauben“, then open a new tab."
+    end
+    local catalogPath
+    local okCatalog = pcall(function() catalogPath = LrApplication.activeCatalog():getPath() end)
+    if not okCatalog or type(catalogPath) ~= "string" then
+        return "Refused by Bertfinity: could not determine the open catalog."
+    end
+    local now = os.time()
+    for key, entry in pairs(deleteAsks) do
+        if entry.state ~= "asking" and now - entry.at > APPROVAL_SECONDS then deleteAsks[key] = nil end
+    end
+    local sig = action .. "\n" .. canon(params) .. "\n" .. st.freigabe .. "\n" .. catalogPath
+    local entry = deleteAsks[sig]
+    if entry and entry.state == "ok" then
+        local limit = action == "undo_last_step" and UNDO_APPROVAL_SECONDS or APPROVAL_SECONDS
+        if entry.writes == writeCount and now - entry.at <= limit then
+            deleteAsks[sig] = nil
+            return nil
+        end
+        deleteAsks[sig] = nil
+        entry = nil -- veraltet (Zeit um oder inzwischen andere Änderungen): neu fragen
+    elseif entry and entry.state == "no" then
+        deleteAsks[sig] = nil
+        return "The user clicked „Nicht löschen“ in Lightroom Classic. Nothing was deleted. Do not retry unless the user asks again."
+    elseif entry and entry.state == "error" then
+        deleteAsks[sig] = nil
+        return "Lightroom Classic could not show the confirmation dialog. Nothing was deleted. Tell the user; retry once later if they want."
+    elseif entry and entry.state == "asking" then
+        return "Still waiting for the user to answer the dialog in Lightroom Classic. Nothing was deleted yet. "
+            .. "Retry this identical call once after the user answered."
+    end
+    if deleteAsking then
+        return "Another deletion is waiting for confirmation in Lightroom Classic. Nothing was deleted. "
+            .. "Wait until the user answered that dialog, then retry."
+    end
+    askDelete(sig, action, params, catalogPath)
+    return "Waiting for the user: Lightroom Classic now shows what will be deleted and asks for confirmation. "
+        .. "Tell the user to answer the dialog in Lightroom Classic, then retry this identical call once (same parameters). Nothing was deleted yet."
 end
 
 -- ---------- Export nur in einen festen Ordner ----------

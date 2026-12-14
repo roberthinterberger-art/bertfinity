@@ -41,7 +41,7 @@
     const row = (k, v, cls) => { rows.append(el('dt', '', k), el('dd', cls || '', v)); };
     row('Lightroom Classic', st.lrInstalliert ? `gefunden${st.lrVersion ? ` (Version ${st.lrVersion})` : ''}${st.lrLaeuft ? ', läuft gerade' : ''}` : 'nicht gefunden', st.lrInstalliert ? '' : 'lr-warn');
     row('Verbindung', !st.an ? 'aus' : st.verwaltetAnders ? 'an (Lesen oder Ändern stellt die andere Fassung ein)'
-      : st.aendern ? 'an: Lesen und Ändern' : 'an: nur Lesen');
+      : st.loeschen ? 'an: Lesen, Ändern und Löschen' : st.aendern ? 'an: Lesen und Ändern' : 'an: nur Lesen');
     if (st.an) {
       row('Plugin', st.verwaltetAnders ? `wird von der anderen Bertfinity-Fassung verwaltet („${st.verwaltetAnders}“)`
         : !st.pluginDa ? 'fehlt in Lightroom (unten neu installieren oder ausschalten)'
@@ -105,8 +105,30 @@
       box.append(l);
       box.append(el('p', 'hint', 'Beim Einschalten sichert Bertfinity zuerst den Katalog (dafür muss Lightroom Classic beendet sein). '
         + 'Beim ersten Ändern fragt Lightroom Classic einmal nach, ob Bertfinity darf. Ohne Häkchen schlägt Claude Änderungen als Vorgabe oder in Schritten vor.'));
-      box.append(el('p', 'hint', 'Immer gesperrt: Fotos aus dem Katalog entfernen, Sammlungen, Stichwörter, Schnappschüsse oder Masken löschen, '
-        + 'Entwicklung zurücksetzen, Dateien überschreiben. Exporte landen nur in ~/Bilder/Bertfinity Export.'));
+
+      // Löschen: nur zusätzlich zu „Ändern“; Lightroom fragt vor jedem einzelnen Löschen.
+      const ll = el('label', 'check warn');
+      const lcb = el('input');
+      lcb.type = 'checkbox';
+      lcb.checked = !!st.loeschen && !st.verwaltetAnders;
+      lcb.disabled = !!st.verwaltetAnders || !st.aendern;
+      const lt = el('span');
+      lt.append(document.createTextNode('Löschen erlauben'), el('small', '', ' – Fotos und virtuelle Kopien aus dem Katalog entfernen, Stichwörter von Fotos nehmen, Sammlungen, Schnappschüsse, Masken und Reparaturen löschen, Entwicklung zurücksetzen, Rückgängig'));
+      ll.append(lcb, lt);
+      box.append(ll);
+      box.append(el('p', 'hint', st.aendern
+        ? 'Vor jedem einzelnen Löschen zeigt Lightroom Classic, was weg soll, und fragt nach (Return heißt „Nicht löschen“). Bilddateien auf der Festplatte löscht Claude nie, nur Einträge im Katalog.'
+        : 'Geht erst, wenn „Ändern erlauben“ an ist.'));
+      lcb.onchange = async () => {
+        const want = lcb.checked;
+        lcb.disabled = true;
+        busy++;
+        const r = await bf.lightroom.setLoeschen(want);
+        busy--;
+        if (r?.ok) openLightroom(want ? '„Löschen“ ist an. Gilt ab dem nächsten Start von Claude im Tab.' : '„Löschen“ ist aus. Gilt ab dem nächsten Start von Claude im Tab.');
+        else { lcb.disabled = false; lcb.checked = !want; zeig(r?.grund || 'Das ging nicht.', false); }
+      };
+      box.append(el('p', 'hint', 'Immer gesperrt: Bilddateien löschen oder überschreiben, Importieren, Prozessversion ändern. Exporte landen nur in ~/Bilder/Bertfinity Export.'));
       if (st.sicherung) {
         const sRow = el('div', 'lr-kat');
         sRow.append(el('span', 'lr-pfad', `Letzte Sicherung: ${kurz(st.sicherung)}`));

@@ -9,12 +9,14 @@ und/oder anderen Ländern.
 Änderungen gegenüber dem Original:
 - Name „Bertfinity Fotobrücke“, Kennung com.bertfinity.lrbridge, eigene Ports 58773/58774,
   Token in ~/.config/bertfinity-fotobruecke, Protokoll ~/Documents/LrClassicLogs/BertfinityFotobruecke.log.
-- Entfernt (gibt es in dieser Fassung nicht): remove_photos_from_catalog, delete_collection,
-  export_photo_metadata, set_selection, rename_keyword, remove_keyword_subtree, delete_develop_snapshot,
-  delete_masks, delete_spot, reset_develop_adjustments, set_process_version, undo_last_step, import_photos
-  (Dateien HandlerRemoveFromCatalog.lua, HandlerUndo.lua, HandlerImport.lua, HandlerMaskDelete.lua gelöscht).
+- Entfernt (gibt es in dieser Fassung nicht): export_photo_metadata, set_selection, rename_keyword,
+  set_process_version, import_photos (Datei HandlerImport.lua gelöscht).
 - Neu: BertfinityGuard.lua. Lesen geht immer; jede andere Aktion nur mit Stufe „aendern“ in stufe.txt
   (schreibt Bertfinity), einer Katalog-Sicherung von Bertfinity und einer Bestätigung in Lightroom.
+- Löschen (remove_photos_from_catalog, delete_collection, remove_keyword_subtree, delete_develop_snapshot,
+  delete_masks, delete_spot, reset_develop_adjustments, undo_last_step) nur mit Stufe „loeschen“ und einer
+  Bestätigung in Lightroom für jeden einzelnen Aufruf (Dialog zeigt, was gelöscht wird). Dateien auf der
+  Festplatte löscht keine dieser Aktionen.
 - export_photos: nur nach ~/Pictures/Bertfinity Export (Unterordner als einfacher Name), nie überschreiben,
   kein Format „original“, nichts zurück in den Katalog, kein Nachbearbeiten in anderen Programmen.
 - export_develop_preset: nur nach ~/Pictures/Bertfinity Export.

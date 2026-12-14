@@ -54,12 +54,13 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
     && (() => { try { return fs.statSync(datei).isFile(); } catch { return false; } })();
 
   // Wahl des Nutzers: einmal beim Start gelesen, danach gilt der Stand im Speicher.
-  let prefs = { an: false, aendern: false, freigabe: null, katalog: null, sicherungen: {} };
+  let prefs = { an: false, aendern: false, loeschen: false, freigabe: null, katalog: null, sicherungen: {} };
   try {
     const p = JSON.parse(fs.readFileSync(prefsFile, 'utf8'));
     prefs = {
       an: p.an === true,
       aendern: p.aendern === true && typeof p.freigabe === 'string' && /^[a-f0-9]{32}$/.test(p.freigabe),
+      loeschen: p.loeschen === true,
       freigabe: typeof p.freigabe === 'string' && /^[a-f0-9]{32}$/.test(p.freigabe) ? p.freigabe : null,
       katalog: typeof p.katalog === 'string' && path.isAbsolute(p.katalog) ? p.katalog : null,
       sicherungen: Object.fromEntries(Object.entries(p.sicherungen && typeof p.sicherungen === 'object' ? p.sicherungen : {})
@@ -67,6 +68,7 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
     };
   } catch { /* noch nie eingerichtet */ }
   if (!prefs.an) prefs.aendern = false;
+  if (!prefs.aendern) prefs.loeschen = false;
 
   const save = () => {
     const tmp = `${prefsFile}.${process.pid}.tmp`;
@@ -99,7 +101,7 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
     } catch { return null; }
   };
   // „Ändern“ beim Start nur übernehmen, wenn es zum Katalog eine echte Sicherung gibt.
-  if (prefs.aendern && !prefs.sicherungen[lrKatalog()]) { prefs.aendern = false; prefs.freigabe = null; }
+  if (prefs.aendern && !prefs.sicherungen[lrKatalog()]) { prefs.aendern = false; prefs.loeschen = false; prefs.freigabe = null; }
   const katalogOffen = (k) => !!k && (fs.existsSync(`${k}.lock`) || lrLaeuft());
 
   // ---------- Plugin-Dateien: Soll-Stand und Prüfung ----------
@@ -118,7 +120,7 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
   }
   const stufeText = () => [
     '# Von Bertfinity geschrieben. Nicht von Hand ändern: Bertfinity stellt sie sonst wieder her.',
-    `stufe=${prefs.an && prefs.aendern ? 'aendern' : 'lesen'}`,
+    `stufe=${prefs.an && prefs.aendern ? (prefs.loeschen ? 'loeschen' : 'aendern') : 'lesen'}`,
     ...(prefs.an && prefs.aendern ? [`freigabe=${prefs.freigabe}`] : []),
     ...Object.entries(prefs.sicherungen).filter(([k, v]) => sicherungGueltig(k, v)).map(([k, v]) => `sicherung=${k}|${v}`),
     '',
@@ -169,7 +171,8 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
   const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
 
   // ---------- MCP-Einstellungen für claude ----------
-  const serverDef = (readOnly) => ({
+  // loeschen: Lösch-Werkzeuge zeigen (die Sperre selbst sitzt im Plugin: Stufe „loeschen“ + Rückfrage je Aufruf).
+  const serverDef = (readOnly, loeschen = false) => ({
     type: 'stdio',
     command: process.execPath,
     args: [serverJs],
@@ -177,13 +180,14 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
       ELECTRON_RUN_AS_NODE: '1',
       LIGHTROOM_MCP_TOOLSETS: 'all',
       LIGHTROOM_MCP_READ_ONLY: readOnly ? '1' : '0',
+      ...(loeschen && !readOnly ? { BERTFINITY_LR_LOESCHEN: '1' } : {}),
       ...(process.env.BF_LR_CONFIG ? { LIGHTROOM_MCP_TOKEN_PATH: path.join(configDir, 'token') } : {}),
     },
   });
   function writeMcp() {
     try {
       fs.mkdirSync(dataDir, { recursive: true });
-      writeAtomic(mcpFile, JSON.stringify({ mcpServers: prefs.an ? { [MCP_NAME]: serverDef(!prefs.aendern) } : {} }, null, 2));
+      writeAtomic(mcpFile, JSON.stringify({ mcpServers: prefs.an ? { [MCP_NAME]: serverDef(!prefs.aendern, prefs.aendern && prefs.loeschen) } : {} }, null, 2));
       if (prefs.an) writeAtomic(mcpLesenFile, JSON.stringify({ mcpServers: { [MCP_NAME]: serverDef(true) } }, null, 2));
       else fs.rmSync(mcpLesenFile, { force: true });
     } catch (err) { console.error('Bertfinity: Lightroom-MCP-Einstellung nicht geschrieben:', err.message); }
@@ -336,6 +340,7 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
       lrLaeuft: lrLaeuft(),
       an: prefs.an,
       aendern: prefs.an && prefs.aendern,
+      loeschen: prefs.an && prefs.aendern && prefs.loeschen,
       pluginDa: vorhanden,
       pluginOk: vorhanden && intakt(),
       verwaltetAnders: !verwalter && andere !== null ? (andere || 'andere Fassung') : null,
@@ -354,6 +359,7 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
       ensureConfigDir();
       prefs.an = true;
       prefs.aendern = false;
+      prefs.loeschen = false;
       prefs.freigabe = null;
       lastCopy = Date.now();
       await copyPlugin();
@@ -370,6 +376,7 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
     try {
       prefs.an = false;
       prefs.aendern = false;
+      prefs.loeschen = false;
       prefs.freigabe = null;
       save();
       try { watcher?.close(); } catch { /* egal */ }
@@ -421,6 +428,7 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
     if (!sperren()) return verwaltetVonAnderer();
     if (!on) {
       prefs.aendern = false;
+      prefs.loeschen = false;
       prefs.freigabe = null;
       save();
       changed();
@@ -433,10 +441,21 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
     try { dest = sichern(katalog); } catch (err) { return { ok: false, grund: `Die Sicherung des Katalogs ging nicht: ${err.message}` }; }
     prefs.sicherungen[katalog] = dest;
     prefs.aendern = true;
+    prefs.loeschen = false;
     prefs.freigabe = crypto.randomBytes(16).toString('hex');
     save();
     changed();
     return { ok: true, sicherung: dest };
+  }
+
+  // „Löschen erlauben“: nur zusätzlich zu „Ändern“. Lightroom fragt dann vor jedem einzelnen Löschen nach.
+  function setLoeschen(on) {
+    if (!prefs.an || !prefs.aendern) return { ok: false, grund: 'Erst „Ändern erlauben“ einschalten.' };
+    if (!sperren()) return verwaltetVonAnderer();
+    prefs.loeschen = on === true;
+    save();
+    changed();
+    return { ok: true };
   }
 
   function setKatalog(p) {
@@ -452,7 +471,7 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
   verify().then(watch);
 
   return {
-    status, install, ausschalten, setAendern, setKatalog, permissions,
+    status, install, ausschalten, setAendern, setLoeschen, setKatalog, permissions,
     // Aus (oder Datei fehlt): die leere, mitgelieferte Liste. So startet claude immer.
     mcpPath: () => (prefs.an && fs.existsSync(mcpFile) ? mcpFile : keineMcp),
     mcpLesenPath: () => (prefs.an ? mcpLesenFile : null),

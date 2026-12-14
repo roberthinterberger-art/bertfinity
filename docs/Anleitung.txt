@@ -46,8 +46,14 @@ Gut zu wissen:
   fragt Lightroom einmal nach: „Erlauben“ klicken und Claude „ok“
   sagen. Vor größeren Änderungen legt Claude einen Schnappschuss an
   (zurück im Modul Entwickeln unter „Schnappschüsse“).
-  Löschen, aus dem Katalog entfernen und Überschreiben sind immer
-  gesperrt, Exporte landen in Bilder > „Bertfinity Export“.
+  Mit dem Häkchen „Löschen erlauben“ (geht nur zusammen mit „Ändern“)
+  darf Claude auch Fotos und virtuelle Kopien aus dem Katalog
+  entfernen, Stichwörter von Fotos nehmen, Sammlungen, Schnappschüsse
+  und Masken löschen, die Entwicklung zurücksetzen und Rückgängig
+  machen. Vor jedem einzelnen Löschen fragt Lightroom und zeigt, was
+  weg soll: Nur der Knopf „Löschen“ führt es aus. Bilddateien auf der Festplatte löscht Claude
+  nie. Überschreiben ist immer gesperrt, Exporte landen in
+  Bilder > „Bertfinity Export“.
   Datenschutz: Was Claude liest (Vorschauen, Ort, Stichwörter, auch
   Namen), geht an Anthropic. Kundenfotos nur mit Einverständnis, und in
   Claude „Help improve Claude“ ausschalten. „Ausschalten“ legt das

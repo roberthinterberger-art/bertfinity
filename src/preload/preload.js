@@ -125,6 +125,7 @@ contextBridge.exposeInMainWorld('bf', {
     install: () => ipcRenderer.invoke('lightroom:install'),
     aus: () => ipcRenderer.invoke('lightroom:aus'),
     setAendern: (on) => ipcRenderer.invoke('lightroom:aendern', on === true),
+    setLoeschen: (on) => ipcRenderer.invoke('lightroom:loeschen', on === true),
     pickKatalog: () => ipcRenderer.invoke('lightroom:pickKatalog'),
     revealSicherung: () => ipcRenderer.invoke('lightroom:revealSicherung'),
     revealExport: () => ipcRenderer.invoke('lightroom:revealExport'),

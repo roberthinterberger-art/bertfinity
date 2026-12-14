@@ -535,9 +535,10 @@
         'Mit dem Häkchen „Ändern erlauben“ darf Claude Bewertungen, Stichwörter, Sammlungen, Entwicklung und Masken ändern. Vorher sichert Bertfinity den Katalog (Lightroom muss dafür beendet sein). Danach einen neuen Tab öffnen: Erst dort bekommt Claude die Werkzeuge zum Ändern.',
         'Beim ersten Ändern fragt Lightroom Classic in einem Fenster, ob Bertfinity darf. Klick auf „Erlauben“ und sag Claude „ok“, dann macht es weiter.',
         'Dann sagst du einfach, was du willst, zum Beispiel: „Mach aus dem ausgewählten Foto ein schönes Porträt“ oder „Exportier die 5-Sterne-Fotos als JPEG fürs Web“. Claude legt vorher einen Schnappschuss an. Zurück kommst du im Modul Entwickeln unter „Schnappschüsse“.',
-        'Immer gesperrt: Fotos aus dem Katalog entfernen, Löschen, Zurücksetzen, Überschreiben. Exporte landen nur in Bilder › „Bertfinity Export“. „Ausschalten“ legt das Plugin in den Papierkorb.',
+        'Mit „Löschen erlauben“ (nur zusammen mit „Ändern“) darf Claude auch Fotos aus dem Katalog entfernen, Stichwörter von Fotos nehmen, Sammlungen, Schnappschüsse und Masken löschen, die Entwicklung zurücksetzen und Rückgängig machen. Vor jedem einzelnen Löschen zeigt Lightroom, was weg soll; nur „Löschen“ führt es aus.',
+        'Immer gesperrt: Bilddateien löschen oder überschreiben. Exporte landen nur in Bilder › „Bertfinity Export“. „Ausschalten“ legt das Plugin in den Papierkorb.',
       ],
-      k: 'lightroom classic adobe foto fotos katalog bilder raw entwickeln stichwörter bewertung fotobrücke plugin vorgabe preset export porträt maske schnappschuss erlauben',
+      k: 'lightroom classic adobe foto fotos katalog bilder raw entwickeln stichwörter bewertung fotobrücke plugin vorgabe preset export porträt maske schnappschuss erlauben löschen entfernen virtuelle kopie zurücksetzen',
       show: [{ sel: '#composer', title: 'Einfach sagen, was du willst', text: 'Eingerichtet wird die Fotobrücke im Menü „Bertfinity“ > „Lightroom Classic verbinden …“. Danach schreibst du hier zum Beispiel: „Mach das ausgewählte Foto heller und wärmer.“', missing: 'Eingerichtet wird die Fotobrücke im Menü „Bertfinity“ > „Lightroom Classic verbinden …“. Danach sagst du Claude im Gespräch, was es in Lightroom tun soll. Das Eingabefeld erscheint, sobald Claude läuft.' }],
       focus: { x: 150, y: 60, w: 180, h: 150 },
       scene: () => [
