@@ -279,7 +279,7 @@
       id: 'wer', g: 'team', t: 'Wer macht was im Team', map: ['agents'],
       s: 'Jeder Agent hat sein Fachgebiet. Claude als Projektleiter holt den passenden dazu, du kannst ihn auch direkt nennen.',
       steps: [
-        'Design: alles Visuelle, mit eigenem Team für Typografie, Farbe, Layout, Logos und Bildbearbeitung (Freistellen, Retusche, Farbkorrektur, Druck- und Web-Ausgabe; mit der Brücke Flue auch in Photoshop 2027). Fremde Logos baut es nie nach.',
+        'Design: alles Visuelle, mit eigenem Team für Typografie, Farbe, Layout, Logos und Bild/Foto (Freistellen, Retusche, Farbkorrektur, Druck- und Web-Ausgabe; mit der Brücke Flue auch in Photoshop 2027). Fremde Logos baut es nie nach.',
         'Code: programmieren und Fehler beheben. SEO/GEO: Sichtbarkeit in Google und KI-Suchen.',
         'Redaktion: Texte und Lektorat. Research: Recherche und Fakten. QA: prüft, bevor etwas rausgeht.',
         'Video: Schnitt-Rhythmus, Komposition, Motion Design und Logo-Animation; mit der Brücke Flue auch in Premiere Pro, After Effects und Audition (immer mit einer Kopie des Projekts).',
