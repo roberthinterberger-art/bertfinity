@@ -14,6 +14,7 @@ const HEIKEL = [
   'Bash(git push)', 'Bash(git push *)', 'Bash(git * push*)', 'Bash(git reset --hard *)', 'Bash(git clean *)',
   'Bash(gh release *)', 'Bash(gh pr merge *)', 'Bash(gh repo delete *)',
   'Bash(npm publish *)',
+  'Bash(npx *)', 'Bash(brew install *)', 'Bash(pip install *)', 'Bash(pip3 install *)', 'Bash(python3 -m pip install *)', 'Bash(brew upgrade *)', 'Bash(brew reinstall *)',
   'Bash(curl * -T *)', 'Bash(curl * --upload-file *)',
   'Bash(scp *)', 'Bash(rsync *)', 'Bash(ssh *)', 'Bash(sftp *)', 'Bash(ftp *)',
   'Bash(launchctl *)', 'Bash(killall *)', 'Bash(diskutil *)', 'Bash(osascript *)',

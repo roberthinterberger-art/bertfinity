@@ -13,6 +13,7 @@ window.BF_BUILTIN = [
       { type: 'bertfinity:design-farbe', label: 'Farbe' },
       { type: 'bertfinity:design-layout', label: 'Layout' },
       { type: 'bertfinity:design-logo', label: 'Logo' },
+      { type: 'bertfinity:design-bild', label: 'Bild' },
     ],
   },
   { id: 'code', label: 'Code', match: [/^bertfinity:code$/] },

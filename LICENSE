@@ -131,7 +131,13 @@ Bertfinity bringt Teile anderer mit, die ihre eigene Lizenz behalten:
 `resources/bertfinity-plugin/skills/council` (MIT, Affaan Mustafa),
 `resources/bertfinity-plugin/skills/better-colors`, `better-layout`,
 `better-typography` (MIT, Jakub Krehel), `resources/bertfinity-plugin/skills/frontend-design`
-(Apache 2.0), three.js in `tools/figures/vendor/three` (MIT, nur zum Erzeugen der
+(Apache 2.0), `resources/bertfinity-plugin/skills/photo-editing-craft` (MIT, photo-editing-craft
+contributors, github.com/aipiratesMunich/photo-editing-craft, Commit 448f34f; ohne scripts/,
+tests/, docs/; SKILL.md um einen Bertfinity-Hinweis ergänzt; backends/photocraft-commands.tsv
+ist aus PhotoCraft erzeugt, github.com/storytold/photocraft, MIT OR Apache-2.0),
+`resources/bertfinity-plugin/skills/color-management` (MIT, Magnus Hedemark,
+github.com/magnus919/agent-skills, Commit 097dce0; ohne scripts/, evals/; SKILL.md um einen
+Bertfinity-Hinweis ergänzt), three.js in `tools/figures/vendor/three` (MIT, nur zum Erzeugen der
 Figuren), dazu Electron mit Chromium (Lizenzen im App-Paket), xterm.js, node-pty und
 node-addon-api (MIT). Ihre Lizenzdateien liegen
-jeweils daneben bzw. in den Paketen.
+jeweils daneben bzw. in den Paketen. PolyForm Shield does not apply to these parts.

@@ -34,6 +34,7 @@ Die Entwicklungsversion nutzt eigene Daten (`~/Library/Application Support/Bertf
 | Agenten-Leiste | Schilder mit Figuren (3D oder Pixel) pro Agent, zeigen „arbeitet“ und „wartet“ |
 | Eigene Agenten | Anlegen, bearbeiten, ausblenden; daraus entsteht der Rat „Mein Team“ |
 | Video-Agent | Cutter, Motion Designer und Regie: Schnitt-Rhythmus, Komposition, Motion Design, Logo-Animation; kann über die Brücke [Flue](https://github.com/SFKislev/Flue) (SFKislev, MIT) Adobe® Premiere Pro®, Adobe® After Effects® und Adobe® Audition® steuern, wenn beides installiert ist; dabei ändert er echte Projekte, also mit einer Kopie arbeiten. Weist auf Rechte hin (Musik, Schriften, Personen, KI-Kennzeichnung). Am besten mit den freiwilligen Video-Skills, siehe Anleitung |
+| Bildbearbeiter | Im Design-Team: Freistellen, Farb- und Lichtkorrektur, Retusche, Composing, Ausgabe für Druck (ICC-Profile, CMYK), Web und Social; feste Seh-Prüfung (Proportion, Licht, Schatten, Perspektive, Kanten) vor jeder Abgabe. Steuert über [Flue](https://github.com/SFKislev/Flue) Adobe® Photoshop® 2027 (nie die Beta), schreibt Lightroom-Vorgaben (.xmp) zum Importieren. Mit den mitgelieferten Skills photo-editing-craft und color-management |
 | Rat | Mehrere Agenten beraten eine Frage und fassen eine Empfehlung zusammen |
 | Agentur-Wissen | Handbuch für alle und Notizen je Agent; Claude und jeder Agent bekommen sie beim Start, Claude trägt ein, was das Team aus Aufträgen und deinen Rückmeldungen lernt. Lesen und ändern über das Buch-Symbol oben |
 | Kunden | Ein Kunde ist eine Marke: CD-Manual, Logos und Beispiele ablegen, Claude fasst daraus Farben, Schriften und Logo-Regeln zusammen. Je Tab wählbar, für wen gearbeitet wird; Claude und die Agenten halten sich dann an die Marke. Bertfinity merkt sich den Kunden je Projektordner |
@@ -79,6 +80,8 @@ Mitgelieferte Teile anderer Urheber behalten ihre eigene Lizenz, die jeweils im 
 | Skill council | Affaan Mustafa | MIT |
 | Skill frontend-design (unverändert aus [anthropics/skills](https://github.com/anthropics/skills)) | Anthropic | Apache 2.0 |
 | three.js (`tools/figures/vendor/three`) | three.js-Autoren | MIT |
+| Skill photo-editing-craft ([aipiratesMunich/photo-editing-craft](https://github.com/aipiratesMunich/photo-editing-craft), ohne scripts/, SKILL.md um Bertfinity-Hinweis ergänzt) | photo-editing-craft contributors (Max Anzile) | MIT |
+| Skill color-management ([magnus919/agent-skills](https://github.com/magnus919/agent-skills), ohne scripts/, SKILL.md um Bertfinity-Hinweis ergänzt) | Magnus Hedemark | MIT |
 
 Das Pixel-Porträt am Ende des Easter Eggs (`src/renderer/spiel/bert.png`) zeigt Robert Hinterberger und gehört ihm.
 
@@ -90,4 +93,4 @@ Bertfinity ist mit Claude Code entstanden und wird ohne Gewähr bereitgestellt. 
 
 ## Marken
 
-Claude und Claude Code sind Marken von Anthropic. Bertfinity ist ein unabhängiges Projekt und steht in keiner Verbindung zu Anthropic. Bertfinity startet das offizielle, unveränderte Claude Code des Nutzers. macOS und Finder sind Marken von Apple. Adobe, Premiere Pro, After Effects und Audition sind entweder eingetragene Marken oder Marken von Adobe in den USA und/oder anderen Ländern. Bertfinity nennt sie nur, um zu beschreiben, mit welchen Programmen der Video-Agent arbeiten kann; es ist nicht mit Adobe verbunden und wird von Adobe nicht unterstützt.
+Claude und Claude Code sind Marken von Anthropic. Bertfinity ist ein unabhängiges Projekt und steht in keiner Verbindung zu Anthropic. Bertfinity startet das offizielle, unveränderte Claude Code des Nutzers. macOS und Finder sind Marken von Apple. Adobe, Premiere Pro, After Effects, Audition, Photoshop, Lightroom (Classic) und Camera Raw sind entweder eingetragene Marken oder Marken von Adobe in den USA und/oder anderen Ländern. Bertfinity nennt sie nur, um zu beschreiben, mit welchen Programmen der Video-Agent und der Bildbearbeiter arbeiten können; es ist nicht mit Adobe verbunden und wird von Adobe nicht unterstützt.
