@@ -4,6 +4,10 @@ Terminal-Arbeitsumgebung rund um Claude Code für macOS, mit Agenten-Team, Skill
 
 Bertfinity startet Claude Code in Tabs mit echtem Terminal und legt eine freundlichere Oberfläche darüber: ein Eingabefeld, ein lesbares Ausgabefeld wie in der Claude-App, eine Agenten-Leiste mit Figuren, die zeigen, wer gerade arbeitet, und geplante Aufgaben, die Agenten regelmäßig im Hintergrund erledigen.
 
+![Bertfinity bei der Arbeit an einem Beispielprojekt: oben die Agenten-Leiste, links die Dateiliste mit Vorschaubildern, in der Mitte das Gespräch mit Claude samt Flyer-Entwürfen, rechts die Skills](docs/bilder/bertfinity.png)
+
+*Bertfinity mit einem (erfundenen) Flyer-Auftrag: Claude verteilt die Arbeit, die Figur des Design-Agenten leuchtet, solange er arbeitet. Entwürfe erscheinen direkt im Gespräch und in der Dateiliste.*
+
 ![Ziele-Graph eines Beispielprojekts: Ziele als Kugeln, grün jetzt machbar, orange wartet, grau erledigt; rechts das angewählte Ziel mit seinen Bedingungen](docs/bilder/ziele-graph.png)
 
 *Der Ziele-Graph eines (erfundenen) Projekts: Jede Kugel ist ein Ziel, die Pfeile zeigen, was wovon abhängt. Rechts das angewählte Ziel mit „Fertig, wenn“.*
