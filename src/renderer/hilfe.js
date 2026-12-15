@@ -244,7 +244,7 @@
       s: 'Zwei kleine Balken zeigen, wie viel von deinem Claude-Kontingent schon verbraucht ist.',
       steps: [
         'Rechts über den Skills: „Sitzung“ für die aktuellen 5 Stunden, „Woche“ für die ganze Woche.',
-        'Fährst du mit der Maus darüber, steht da, wann es zurückgesetzt wird.',
+        'Fährst du mit der Maus darüber, steht statt des Balkens, ab wann es wieder frei ist: bei der Sitzung die Uhrzeit, bei der Woche Tag, Datum und Uhrzeit.',
         'Die Balken erscheinen, sobald Claude im Tab einmal geantwortet hat. Nur mit Claude-Abo.',
       ],
       k: 'limit nutzung kontingent verbrauch balken sitzung woche abo',

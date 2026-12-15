@@ -635,22 +635,31 @@ function renderUsage() {
   const now = Date.now() / 1000;
   const time = (s) => new Date(s * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   const day = (s) => new Date(s * 1000).toLocaleDateString('de-DE', { weekday: 'long' });
+  const kurz = (s) => new Date(s * 1000).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+  const datum = (s) => new Date(s * 1000).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' });
+  // [Zeile, Werte, Name, Hinweistext, Kurztext beim Darüberfahren]
   const rows = [
-    ['#usage5h', usage.five_hour, 'Aktuelle Sitzung', (r) => `Wird um ${time(r)} zurückgesetzt`],
-    ['#usage7d', usage.seven_day, 'Diese Woche', (r) => `Zurücksetzung am ${day(r)}, ${time(r)}`],
+    ['#usage5h', usage.five_hour, 'Aktuelle Sitzung', (r) => `Wird um ${time(r)} Uhr zurückgesetzt`, (r) => `neu ab ${time(r)} Uhr`],
+    ['#usage7d', usage.seven_day, 'Diese Woche', (r) => `Zurücksetzung am ${day(r)}, ${datum(r)}, ${time(r)} Uhr`, (r) => `neu ab ${kurz(r)}, ${time(r)}`],
   ];
   let any = false;
-  for (const [sel, w, name, resetText] of rows) {
+  for (const [sel, w, name, resetText, resetKurz] of rows) {
     const row = $(sel);
     row.hidden = !w;
     if (!w) continue;
     any = true;
+    // Nur eine plausible Zeit in Sekunden anzeigen (sonst stünde „Invalid Date“ da).
+    const zeitOk = Number.isFinite(w.resets_at) && w.resets_at > 0 && w.resets_at < 1e11;
     const reset = w.resets_at && w.resets_at <= now; // Fenster ist inzwischen abgelaufen
     const pct = reset ? 0 : Math.max(0, Math.min(100, Math.round(w.used)));
     row.querySelector('i').style.width = `${pct}%`;
     row.querySelector('.usage-pct').textContent = `${pct} %`;
     row.classList.toggle('high', pct >= 90);
-    row.title = `${name}\n${pct} % verwendet` + (w.resets_at && !reset ? `\n${resetText(w.resets_at)}` : '');
+    row.title = `${name}\n${pct} % verwendet` + (zeitOk && !reset ? `\n${resetText(w.resets_at)}` : '');
+    // Beim Darüberfahren steht statt des Balkens, wann das Limit zurückgesetzt wird.
+    const neu = zeitOk && !reset ? resetKurz(w.resets_at) : '';
+    row.querySelector('.usage-reset').textContent = neu;
+    row.classList.toggle('has-reset', !!neu);
   }
   box.hidden = !any;
 }
