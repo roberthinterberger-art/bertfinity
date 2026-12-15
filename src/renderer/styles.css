@@ -240,9 +240,14 @@ button.agent:hover { border-color: #3a3c42; }
 .pop-add:hover { color: var(--text); border-color: var(--accent); }
 
 /* ---------- Modal ---------- */
-.modal-back { position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, .55); display: grid; place-items: center; padding: 24px; }
+.modal-back {
+  position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, .55); display: grid; place-items: center;
+  /* Oben Platz für die Fensterknöpfe (Ampel, y 37). no-drag: Die Ziehfläche der oberen Leiste wirkt
+     sonst durch den Dialog hindurch, Klicks auf Knöpfe dort würden zum Fensterziehen. */
+  padding: 60px 24px 24px; -webkit-app-region: no-drag;
+}
 .modal {
-  width: min(560px, 100%); max-height: calc(100vh - 48px); overflow-y: auto;
+  width: min(560px, 100%); max-height: calc(100vh - 84px); overflow-y: auto;
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px;
   padding: 20px 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
   display: flex; flex-direction: column; gap: 12px;
@@ -761,11 +766,12 @@ button.agent:hover { border-color: #3a3c42; }
 .lr-legal { margin: 2px 0 0; font-size: 11px; line-height: 1.45; color: var(--muted); }
 
 /* ---------- Ziele-Graph (ziele.js) ---------- */
-.modal.ziele { width: min(1400px, 100%); height: calc(100vh - 48px); max-height: none; overflow: hidden; padding: 14px 16px; gap: 10px; }
+.modal.ziele { width: min(1400px, 100%); height: calc(100vh - 84px); max-height: none; overflow: hidden; padding: 14px 16px; gap: 10px; }
 .ziele-kopf { display: flex; align-items: center; gap: 14px; }
 .ziele-kopf .spacer { flex: 1; }
 .ziele-summe { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.ziele-zu { font-size: 15px; }
+.ziele-zu { font-size: 15px; padding: 6px 10px; border-radius: 8px; }
+.ziele-zu:hover { background: var(--panel); }
 .ziele-mitte { flex: 1; min-height: 0; display: flex; gap: 12px; }
 .ziele-buehne { flex: 1; min-width: 0; position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); display: grid; place-items: center; }
 .ziele-buehne > canvas, .ziele-buehne > div:not(.ziele-leer) { place-self: stretch; }

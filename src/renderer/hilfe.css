@@ -13,7 +13,7 @@
 
 /* ---------- Hilfe-Zentrale ---------- */
 .hilfe-back {
-  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px;
+  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 60px 24px 24px; -webkit-app-region: no-drag; /* oben Platz für die Fensterknöpfe */
   background: rgba(4, 5, 7, .62); backdrop-filter: blur(5px);
 }
 .hilfe {
@@ -351,3 +351,6 @@
   .h-a, .h-box.clock::after { animation: none !important; }
   .h-pixels { display: none; }
 }
+
+/* Klickbar auch über der Ziehfläche der oberen Leiste */
+.tour-bubble, .hilfe-offer { -webkit-app-region: no-drag; }
