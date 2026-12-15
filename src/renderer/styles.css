@@ -770,6 +770,15 @@ button.agent:hover { border-color: #3a3c42; }
 .ziele-buehne { flex: 1; min-width: 0; position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); display: grid; place-items: center; }
 .ziele-buehne > canvas, .ziele-buehne > div:not(.ziele-leer) { place-self: stretch; }
 .ziele-hinweis { color: var(--muted); }
+.ziele-buehne > .ziele-schilder { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; isolation: isolate; }
+.ziele-buehne .float-tooltip-kap { z-index: 2; }
+.ziele-schild { position: absolute; left: 0; top: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11px/1.2 var(--ui); color: #e6e4df; text-shadow: 0 0 3px #0d0e10, 0 0 6px #0d0e10; will-change: transform; }
+.ziele-schild.erledigt { color: #8a8d94; }
+.ziele-schild.gewaehlt { color: #fff; font-weight: 650; }
+.ziele-namen { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.ziele-namen::before { content: '○ '; }
+.ziele-namen.on { background: var(--panel-2); color: var(--text); }
+.ziele-namen.on::before { content: '● '; color: var(--accent); }
 .ziele-leer { max-width: 380px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .ziele-seite { width: 270px; flex: none; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 .ziele-seite:empty { display: none; }

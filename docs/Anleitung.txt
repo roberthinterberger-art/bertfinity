@@ -140,6 +140,7 @@ Gut zu wissen:
   Ziele, legt Claude sie auf Knopfdruck an (Datei .bertfinity/ziele.json
   im Projektordner). Hat ein Ziel eine Auftragsmappe, öffnet ein
   Klick auf „Auftragsmappe öffnen“ sie direkt.
+  Der Knopf „Namen“ blendet die Namen an den Kugeln ein und aus.
   Aufträge lassen sich auch planen: Klick auf Claude, „+ Aufgabe
   hinzufügen“ und „Als Auftrag ausführen“ anhaken. Bei wichtigen
   Entscheidungen wartet der Auftrag dann im Postfach auf dein OK, und

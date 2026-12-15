@@ -326,17 +326,19 @@
     },
     {
       id: 'ziele', g: 'team', t: 'Ziele-Graph', map: [],
+      // Echtes Bild statt Pixel-Szene (dasselbe wie im README, erfundenes Beispielprojekt).
+      bild: { src: 'bilder/ziele-graph.png', alt: 'Ziele-Graph eines Beispielprojekts: Kugeln, grün jetzt machbar, orange wartet, grau erledigt; rechts das angewählte Ziel mit seinen Bedingungen' },
       s: 'Der Überblick über ein ganzes Projekt: alle Ziele, woran man „fertig“ erkennt und was wovon abhängt, als drehbarer 3D-Graph.',
       steps: [
         'Öffne ein Projekt und klick auf den Knopf „Ziele“ neben dem Projektnamen. Auch im Agentur-Wissen gibt es „Ziele-Graph öffnen“.',
         'Hat das Projekt noch keine Ziele, klick auf „Ziele mit Claude anlegen“. Claude schreibt sie in die Datei .bertfinity/ziele.json im Projektordner, jedes Ziel mit prüfbaren Bedingungen.',
         'Jede Kugel ist ein Ziel, die Linien zeigen, was vorher fertig sein muss. Grün ist jetzt machbar, orange wartet auf ein anderes Ziel, grau ist erledigt. Mit „Gruppe“ statt „Zustand“ färbt der Graph nach Themen.',
-        'Ziehen dreht den Graphen, Scrollen zoomt. Ein Klick auf eine Kugel zeigt rechts die Bedingungen, was vorher nötig ist und was darauf wartet.',
+        'Ziehen dreht den Graphen, Scrollen zoomt. Ein Klick auf eine Kugel zeigt rechts die Bedingungen, was vorher nötig ist und was darauf wartet. Der Knopf „Namen“ oben blendet die Namen an den Kugeln ein und aus.',
         '„Mit Claude weitermachen“ gibt Claude das Ziel: Es sieht sich die offenen Bedingungen an und schlägt den nächsten Schritt vor.',
         'Hat ein Ziel eine Auftragsmappe, öffnet „Auftragsmappe öffnen“ sie direkt. Mappen liegen nur auf deinem Mac; in einem geteilten Projekt sieht ein Kollege deshalb nur den Namen.',
         'Claude hakt erfüllte Bedingungen nach einem Auftrag selbst ab. Der Graph aktualisiert sich, solange er offen ist.',
       ],
-      k: 'ziele ziel graph 3d überblick projekt bedingungen abhängigkeiten machbar wartet erledigt fertig plan roadmap gruppe auftragsmappe',
+      k: 'ziele ziel graph 3d namen beschriftung überblick projekt bedingungen abhängigkeiten machbar wartet erledigt fertig plan roadmap gruppe auftragsmappe',
       show: [{ sel: '#projectZiele', title: 'Ziele', text: 'Hier öffnest du den Ziele-Graphen des Projekts.', missing: 'Der Ziele-Knopf erscheint neben dem Projektnamen, sobald ein Projekt offen ist.' }],
       focus: { x: 120, y: 50, w: 240, h: 170 },
       scene: () => [
@@ -922,6 +924,20 @@
     body.scrollTop = 0;
     if (id === null) return renderHome(body);
     const t = byId[id];
+    if (t.bild) {
+      const st = h('div', 'h-stage h-bild');
+      const img = h('img');
+      img.src = t.bild.src;
+      img.alt = t.bild.alt;
+      st.append(img);
+      body.append(st);
+    } else {
+      showScene(t, body);
+    }
+    showText(t, body);
+  }
+
+  function showScene(t, body) {
     const { st, mini } = stage(t);
     // Bereich hervorheben, dann Kamera hinfahren, dann spielen die Darsteller.
     for (const key of t.map || []) { const r = R[key]; mini.append(at(h('div', 'm-lit'), r.x - 1.5, r.y - 1.5, r.w + 3, r.h + 3)); }
@@ -939,7 +955,9 @@
       setTimeout(() => { mini.style.transform = camera(t.focus); }, 40);
       playTimer = setTimeout(() => actors.classList.add('play'), 1050);
     }
+  }
 
+  function showText(t, body) {
     const text = h('div', 'hilfe-text');
     const title = h('h2', 'hilfe-title', t.t);
     title.id = 'hilfeTitel';

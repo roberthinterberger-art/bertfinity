@@ -118,10 +118,15 @@
     const nachZustand = el('button', 'on', 'Zustand');
     const nachGruppe = el('button', '', 'Gruppe');
     farbe.append(nachZustand, nachGruppe);
+    // Namen an den Kugeln ein/aus (gemerkt).
+    const namenAn = localStorage.getItem('bf.zieleNamen') !== '0';
+    const namen = el('button', `ghost ziele-namen${namenAn ? ' on' : ''}`, 'Namen');
+    namen.title = 'Namen der Ziele an den Kugeln zeigen oder ausblenden';
+    namen.setAttribute('aria-pressed', String(namenAn));
     const zu = el('button', 'ghost ziele-zu', '✕');
     zu.title = 'Schließen (Esc)';
     zu.setAttribute('aria-label', 'Schließen');
-    kopf.append(h, summe, el('span', 'spacer'), farbe, zu);
+    kopf.append(h, summe, el('span', 'spacer'), namen, farbe, zu);
 
     const buehne = el('div', 'ziele-buehne');
     const seite = el('aside', 'ziele-seite');
@@ -130,11 +135,18 @@
     const legende = el('div', 'ziele-legende');
     box.append(kopf, mitte, legende);
 
-    lauf = { tab, box, buehne, seite, summe, legende, mtime: null, graph: null, timer: null, modus: 'zustand', daten: null, auswahl: null };
+    lauf = { tab, box, buehne, seite, summe, legende, mtime: null, graph: null, timer: null, modus: 'zustand', daten: null, auswahl: null, namen: namenAn, schilder: null };
     const meinLauf = lauf;
     box.onDismiss = schliessen;
     zu.onclick = schliessen;
     nachZustand.onclick = () => { setModus('zustand'); nachZustand.classList.add('on'); nachGruppe.classList.remove('on'); };
+    namen.onclick = () => {
+      lauf.namen = !lauf.namen;
+      localStorage.setItem('bf.zieleNamen', lauf.namen ? '1' : '0');
+      namen.classList.toggle('on', lauf.namen);
+      namen.setAttribute('aria-pressed', String(lauf.namen));
+      schilderAn();
+    };
     nachGruppe.onclick = () => { setModus('gruppe'); nachGruppe.classList.add('on'); nachZustand.classList.remove('on'); };
     showModal(box);
     zeigeHinweis('Lade …');
@@ -159,12 +171,13 @@
 
   // Graph abbauen (WebGL-Kontext sofort freigeben, sonst sammeln sich Kontexte an).
   function graphWeg(l) {
+    schilderAus(l);
     if (!l?.graph) return;
     try { l.graph.pauseAnimation(); l.graph.renderer()?.forceContextLoss?.(); l.graph._destructor?.(); } catch { /* egal */ }
     l.graph = null;
     l.eingepasst = false;
-    if (l.onResize) window.removeEventListener('resize', l.onResize);
-    l.onResize = null;
+    l.beobachter?.disconnect();
+    l.beobachter = null;
   }
   function aufraeumen(l) {
     if (!l) return;
@@ -235,7 +248,7 @@
         .backgroundColor('#0d0e10')
         .showNavInfo(false)
         .nodeRelSize(4)
-        .nodeVal((n) => (st0(n) === 'machbar' ? n.wert * 1.6 : st0(n) === 'erledigt' ? n.wert * 0.7 : n.wert))
+        .nodeVal(groesseVon)
         .nodeColor(farbeVon)
         .nodeOpacity(0.92)
         .nodeResolution(16)
@@ -260,19 +273,94 @@
         // Nach dem ersten Einpendeln alles ins Bild holen (später nicht mehr, sonst springt die Kamera).
         .onEngineStop(() => { if (lauf?.graph === g && !lauf.eingepasst) { lauf.eingepasst = true; g.zoomToFit(700, 40); } });
       lauf.graph = g;
-      lauf.onResize = () => groesse();
-      window.addEventListener('resize', lauf.onResize);
+      // Größe an die Bühne binden (nicht nur ans Fenster): beim Öffnen steht das Layout noch nicht fest.
+      lauf.beobachter = new ResizeObserver(() => groesse());
+      lauf.beobachter.observe(lauf.buehne);
       groesse();
     }
     lauf.graph.graphData({ nodes, links });
     lauf.graph.nodeColor(farbeVon); // Farben neu auswerten
+    schilderAn();
   }
+
+  // ---------- Namen an den Kugeln ----------
+  // Eine durchsichtige HTML-Schicht über dem Graphen; je Bild werden die Kugeln mit der Kamera
+  // auf den Bildschirm umgerechnet. Text nur per textContent. Nur solange der Schalter an ist.
+  const MAX_SCHILDER = 300;
+  function schilderAus(l) {
+    if (!l?.schilder) return;
+    cancelAnimationFrame(l.schilder.raf);
+    l.schilder.ebene.remove();
+    l.schilder = null;
+  }
+  function schilderAn() {
+    const l = lauf;
+    if (!l?.graph || !l.daten) return;
+    if (!l.namen) return schilderAus(l);
+    if (!l.schilder) {
+      const ebene = el('div', 'ziele-schilder');
+      ebene.setAttribute('aria-hidden', 'true');
+      l.buehne.append(ebene);
+      l.schilder = { ebene, map: new Map(), raf: 0 };
+      const schritt = () => {
+        if (lauf !== l || !l.schilder) return;
+        l.schilder.raf = requestAnimationFrame(schritt);
+        try { setzeSchilder(l); } catch { /* nächstes Bild versucht es wieder */ }
+      };
+      l.schilder.raf = requestAnimationFrame(schritt);
+    }
+    // Schilder an die aktuellen Ziele anpassen.
+    const { ebene, map } = l.schilder;
+    const nodes = l.graph.graphData().nodes.slice(0, MAX_SCHILDER);
+    const ids = new Set(nodes.map((n) => n.id));
+    for (const [id, d] of map) if (!ids.has(id)) { d.remove(); map.delete(id); }
+    for (const n of nodes) {
+      let d = map.get(n.id);
+      if (!d) { d = el('div', 'ziele-schild'); map.set(n.id, d); ebene.append(d); }
+      if (d.textContent !== n.titel) d.textContent = n.titel;
+      d.classList.toggle('erledigt', st0(n) === 'erledigt');
+    }
+  }
+  function setzeSchilder(l) {
+    const cam = l.graph.camera();
+    cam.updateMatrixWorld();
+    const v = cam.matrixWorldInverse.elements;
+    const p = cam.projectionMatrix.elements;
+    const r = { width: l.graph.width(), height: l.graph.height() };
+    const wahl = l.auswahl;
+    for (const n of l.graph.graphData().nodes) {
+      const d = l.schilder.map.get(n.id);
+      if (!d) continue;
+      if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) { d.style.display = 'none'; continue; }
+      // Welt → Kamera
+      const cx = v[0] * n.x + v[4] * n.y + v[8] * n.z + v[12];
+      const cy = v[1] * n.x + v[5] * n.y + v[9] * n.z + v[13];
+      const cz = v[2] * n.x + v[6] * n.y + v[10] * n.z + v[14];
+      if (cz > -1) { d.style.display = 'none'; continue; } // hinter der Kamera
+      // Kamera → Bildschirm (Perspektive)
+      const w = p[3] * cx + p[7] * cy + p[11] * cz + p[15];
+      const sx = (p[0] * cx + p[4] * cy + p[8] * cz + p[12]) / w;
+      const sy = (p[1] * cx + p[5] * cy + p[9] * cz + p[13]) / w;
+      if (Math.abs(sx) > 1.2 || Math.abs(sy) > 1.2) { d.style.display = 'none'; continue; }
+      const x = (sx + 1) / 2 * r.width;
+      const y = (1 - sy) / 2 * r.height;
+      // Abstand unter die Kugel: Radius auf dem Bildschirm grob aus Größe und Entfernung.
+      const rad = 4 * Math.cbrt(groesseVon(n) || 1) * p[5] * r.height / 2 / -cz;
+      const tr = `translate(${x.toFixed(1)}px, ${(y + rad + 3).toFixed(1)}px) translateX(-50%)`;
+      if (d.style.display) d.style.display = '';
+      if (d.style.transform !== tr) d.style.transform = tr;
+      d.style.zIndex = String(Math.max(1, Math.round(10000 + cz))); // nähere vorne (nur innerhalb der Ebene)
+      d.classList.toggle('gewaehlt', n.id === wahl);
+    }
+  }
+  const groesseVon = (n) => (st0(n) === 'machbar' ? n.wert * 1.6 : st0(n) === 'erledigt' ? n.wert * 0.7 : n.wert);
   const st0 = (n) => lauf?.daten?.st.get(typeof n === 'object' ? n.id : n) || 'wartet';
 
   function groesse() {
     if (!lauf?.graph) return;
-    const r = lauf.buehne.getBoundingClientRect();
-    lauf.graph.width(Math.max(200, r.width)).height(Math.max(200, r.height));
+    const w = Math.max(200, Math.floor(lauf.buehne.clientWidth));
+    const h = Math.max(200, Math.floor(lauf.buehne.clientHeight));
+    if (lauf.graph.width() !== w || lauf.graph.height() !== h) lauf.graph.width(w).height(h);
   }
 
   function fokus(n) {
