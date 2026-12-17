@@ -69,7 +69,7 @@ function svgLoadsNet(file) {
   } catch { return true; }
 }
 
-module.exports = function dateien({ ipcMain, shell, nativeImage, getWin, send, tabCwd }) {
+module.exports = function dateien({ ipcMain, shell, dialog, nativeImage, getWin, send, tabCwd }) {
   const roots = new Map(); // tab -> { root, shown, watcher, timer, pending:Set, many, since }
 
   // ---------- Projekt je Tab ----------
@@ -235,14 +235,17 @@ module.exports = function dateien({ ipcMain, shell, nativeImage, getWin, send, t
   // prüft und zeichnet ihn (ziele.js). Nur eine echte Datei im Projektordner, keine Verknüpfung nach
   // draußen, höchstens ZIELE_MAX Bytes. Mit mtime, damit die Oberfläche nur bei Änderung neu zeichnet.
   const ZIELE_MAX = 2 * 1024 * 1024;
+  const zieleFile = (root) => {
+    const file = path.join(root, '.bertfinity', 'ziele.json');
+    // Keine Verknüpfungen, weder Ordner noch Datei (wie der Hook wissen.mjs).
+    try { if (fs.lstatSync(path.dirname(file)).isSymbolicLink() || fs.lstatSync(file).isSymbolicLink()) return null; } catch { return null; }
+    return insideReal(root, file);
+  };
   ipcMain.handle('ziele:read', (_e, { tab, mtime } = {}) => {
     if (typeof tab !== 'string' || !TAB.test(tab)) return { none: true };
     const r = roots.get(tab);
     if (!r) return { retry: true };
-    const file = path.join(r.root, '.bertfinity', 'ziele.json');
-    // Keine Verknüpfungen, weder Ordner noch Datei (wie der Hook wissen.mjs).
-    try { if (fs.lstatSync(path.dirname(file)).isSymbolicLink() || fs.lstatSync(file).isSymbolicLink()) return { none: true }; } catch { return { none: true }; }
-    const real = insideReal(r.root, file);
+    const real = zieleFile(r.root);
     if (!real) return { none: true };
     try {
       const st = fs.statSync(real);
@@ -251,6 +254,63 @@ module.exports = function dateien({ ipcMain, shell, nativeImage, getWin, send, t
       if (mtime === st.mtimeMs) return { same: true };
       return { text: fs.readFileSync(real, 'utf8'), mtime: st.mtimeMs, project: path.basename(r.shown) };
     } catch { return { none: true }; }
+  });
+
+  // Ein Ziel entfernen (Knopf im Ziele-Graphen). Nur dieses Ziel und seine Nennung in „braucht“; alles
+  // andere in der Datei bleibt. Immer mit Rückfrage hier in main, Stand davor in ziele-vorher.json.
+  const ZIEL_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
+  const zieleUndo = new Map(); // Tab -> { real, text, mtime } des letzten Entfernens
+  // Erst daneben schreiben, dann umbenennen: nie eine halbe Datei, und folgt keiner Verknüpfung.
+  const schreibe = (file, text) => {
+    const tmp = `${file}.${process.pid}-${Date.now()}.tmp`;
+    try {
+      fs.writeFileSync(tmp, text, { flag: 'wx' });
+      fs.renameSync(tmp, file);
+    } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  };
+  ipcMain.handle('ziele:remove', async (_e, { tab, id, mtime } = {}) => {
+    if (typeof tab !== 'string' || !TAB.test(tab) || typeof id !== 'string' || !ZIEL_ID.test(id)) return { ok: false };
+    const root = roots.get(tab)?.root;
+    const real = root && zieleFile(root);
+    if (!real) return { ok: false };
+    try {
+      const st = fs.statSync(real);
+      if (!st.isFile() || st.size > ZIELE_MAX) return { ok: false };
+      if (st.mtimeMs !== mtime) return { ok: false, changed: true };
+      const text = fs.readFileSync(real, 'utf8');
+      const daten = JSON.parse(text);
+      if (!Array.isArray(daten?.ziele)) return { ok: false };
+      const ziel = daten.ziele.find((z) => z?.id === id);
+      if (!ziel) return { ok: false, changed: true };
+      const titel = (typeof ziel.titel === 'string' ? ziel.titel.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) : '') || id;
+      const warten = daten.ziele.filter((z) => z?.id !== id && Array.isArray(z?.braucht) && z.braucht.includes(id)).length;
+      const { response } = await dialog.showMessageBox(getWin(), {
+        type: 'question',
+        message: `Ziel „${titel}“ entfernen?`,
+        detail: `${warten ? `${warten === 1 ? 'Ein anderes Ziel wartet' : `${warten} andere Ziele warten`} darauf und ${warten === 1 ? 'braucht' : 'brauchen'} es dann nicht mehr.\n\n` : ''}Nur das Ziel verschwindet aus dem Graphen. Dateien und Auftragsmappen bleiben.`,
+        buttons: ['Ziel entfernen', 'Abbrechen'], defaultId: 1, cancelId: 1,
+      });
+      if (response !== 0) return { ok: false, cancelled: true };
+      // Während der Rückfrage kann sich alles geändert haben.
+      if (roots.get(tab)?.root !== root || zieleFile(root) !== real || fs.statSync(real).mtimeMs !== mtime) return { ok: false, changed: true };
+      daten.ziele = daten.ziele.filter((z) => z?.id !== id);
+      for (const z of daten.ziele) if (Array.isArray(z?.braucht)) z.braucht = z.braucht.filter((b) => b !== id);
+      schreibe(path.join(path.dirname(real), 'ziele-vorher.json'), text);
+      schreibe(real, `${JSON.stringify(daten, null, 2)}\n`);
+      zieleUndo.set(tab, { real, text, mtime: fs.statSync(real).mtimeMs });
+      return { ok: true };
+    } catch { return { ok: false }; }
+  });
+  ipcMain.handle('ziele:undo', (_e, { tab } = {}) => {
+    const u = typeof tab === 'string' ? zieleUndo.get(tab) : null;
+    const root = u && roots.get(tab)?.root;
+    if (!root) return { ok: false };
+    try {
+      if (zieleFile(root) !== u.real || fs.statSync(u.real).mtimeMs !== u.mtime) return { ok: false, changed: true };
+      schreibe(u.real, u.text);
+      zieleUndo.delete(tab);
+      return { ok: true };
+    } catch { return { ok: false }; }
   });
 
   return { stopAll: () => { for (const tab of [...roots.keys()]) stop(tab); } };

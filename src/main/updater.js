@@ -6,16 +6,22 @@
 // Die alte App kommt in den Papierkorb, nicht weg.
 const { app, dialog, shell, net } = require('electron');
 const path = require('node:path');
+const os = require('node:os');
 const fs = require('node:fs');
 const { execFile, execFileSync, spawn } = require('node:child_process');
 
 const REPO = 'roberthinterberger-art/bertfinity';
 const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
+const APP_VERWALTUNG = 'x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles';
 const ZIP_NAME = 'Bertfinity.zip';
 const BUNDLE_ID = 'com.bertfinity.app';
 const DAY = 20 * 3600 * 1000;
 // Testhilfe: prüft sofort (ohne Tages-Sperre) und installiert ohne Rückfrage. Signaturprüfung gilt trotzdem.
 const AUTO = process.env.BF_UPDATE_AUTOINSTALL === '1';
+
+// Testhilfe dazu: anderer „Programme“-Ordner, damit ein Test nie die echte App anfasst.
+const APPS_DIR = (AUTO && process.env.BF_UPDATE_APPS_DIR) || '/Applications';
+const USER_APPS_DIR = path.join(os.homedir(), 'Applications');
 
 const log = (...a) => console.log('Bertfinity-Update:', ...a);
 const run = (tool, args) => new Promise((resolve, reject) => {
@@ -84,7 +90,6 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
   function blocker(r) {
     if (!r.zip) return 'Zu dieser Version gibt es keine fertige App zum Laden.';
     const current = appPath();
-    if (/\/AppTranslocation\/|^\/Volumes\//.test(current)) return 'Bertfinity läuft nicht aus dem Ordner „Programme“. Bitte zuerst dorthin ziehen.';
     // Selbst gebaute App (dist/mac-arm64/Bertfinity.app im Projekt): neu bauen statt austauschen.
     const project = path.resolve(current, '..', '..', '..');
     try {
@@ -92,10 +97,30 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
         return 'Diese App ist selbst gebaut. Hol dir den neuen Stand mit git pull und baue sie mit npm run dist neu.';
       }
     } catch { /* kein Projekt */ }
-    try { fs.accessSync(path.dirname(current), fs.constants.W_OK); } catch {
-      return `Bertfinity darf den Ordner „${path.basename(path.dirname(current))}“ nicht ändern.`;
-    }
     return null;
+  }
+
+  /**
+   * Wohin die neue App kommt: normalerweise an die Stelle der laufenden. Läuft diese vom DMG oder aus
+   * einem schreibgeschützten Zwischenordner von macOS (AppTranslocation), oder darf der Nutzer ihren
+   * Ordner nicht ändern: nach „Programme“, sonst in den Programme-Ordner des Benutzers. Nie mit Admin-Rechten.
+   */
+  function target() {
+    const current = appPath();
+    const writable = (dir) => { try { fs.accessSync(dir, fs.constants.W_OK); return true; } catch { return false; } };
+    if (!/\/AppTranslocation\/|^\/Volumes\//.test(current) && writable(path.dirname(current))) return { dest: current, moved: false };
+    const dir = writable(APPS_DIR) ? APPS_DIR : USER_APPS_DIR;
+    return { dest: path.join(dir, 'Bertfinity.app'), moved: true, where: dir === APPS_DIR ? 'den Ordner „Programme“' : 'den Ordner „Programme“ in deinem Benutzerordner' };
+  }
+
+  const bundleId = async (p) => {
+    try { return (await run('/usr/bin/plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', path.join(p, 'Contents', 'Info.plist')])).stdout.trim(); } catch { return ''; }
+  };
+
+  /** macOS verweigert das Austauschen (Schutz „App-Verwaltung“): sagen, wo man es erlaubt. */
+  function swapError(e) {
+    if (e.code !== 'EPERM' && e.code !== 'EACCES') return new UpdateError(`Austausch fehlgeschlagen: ${e.message}`);
+    return Object.assign(new UpdateError('macOS lässt Bertfinity die App nicht austauschen. Schalte Bertfinity unter Systemeinstellungen > Datenschutz & Sicherheit > App-Verwaltung ein und versuch es dann noch einmal.'), { appVerwaltung: true });
   }
 
   /** Gleiche App, neuere Version, gültig signiert mit demselben Zertifikat wie die laufende App. */
@@ -122,9 +147,10 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
   async function install(r) {
     const win = getWin();
     const progress = (p) => { if (win && !win.isDestroyed()) win.setProgressBar(p); };
-    const current = appPath();
-    // Arbeitsordner auf demselben Volume wie die App, damit das Verschieben klappt.
-    const work = fs.mkdtempSync(path.join(path.dirname(current), '.bertfinity-update-'));
+    const { dest, moved } = target();
+    if (moved) fs.mkdirSync(path.dirname(dest), { recursive: true });
+    // Arbeitsordner auf demselben Volume wie das Ziel, damit das Verschieben klappt.
+    const work = fs.mkdtempSync(path.join(path.dirname(dest), '.bertfinity-update-'));
     let keepWork = false;
     try {
       log(`Lade ${r.version} …`);
@@ -150,26 +176,38 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
       if (!newApp) throw new UpdateError('In der Zip ist keine Bertfinity-App.');
       await verify(newApp);
 
-      log('Tausche aus …');
+      log(`Tausche aus: ${dest}`);
       // Alte App erst zur Seite (gleiches Volume, sofort), dann die neue an ihren Platz.
-      fs.mkdirSync(path.join(work, 'alt'));
-      const old = path.join(work, 'alt', path.basename(current));
-      fs.renameSync(current, old);
-      try {
-        fs.renameSync(newApp, current);
-      } catch (e) {
-        fs.renameSync(old, current); // alte App zurück
-        throw new UpdateError(`Austausch fehlgeschlagen: ${e.message}`);
+      const old = path.join(work, 'alt', path.basename(dest));
+      const exists = !!fs.lstatSync(dest, { throwIfNoEntry: false });
+      if (exists) {
+        // Anderes Ziel als die laufende App: nur ersetzen, was wirklich Bertfinity ist.
+        if (moved && await bundleId(dest) !== BUNDLE_ID) throw new UpdateError(`Unter ${dest} liegt etwas anderes. Bitte zuerst umbenennen.`);
+        fs.mkdirSync(path.dirname(old));
+        try { fs.renameSync(dest, old); } catch (e) { throw swapError(e); }
       }
-      keepWork = true; // ab hier liegt die alte App im Arbeitsordner: nie einfach löschen
       try {
-        await shell.trashItem(old);
-        fs.rmSync(work, { recursive: true, force: true });
-      } catch { log(`Alte App bleibt unter ${old}`); }
+        fs.renameSync(newApp, dest);
+      } catch (e) {
+        if (exists) {
+          try { fs.renameSync(old, dest); } catch { // alte App zurück; geht das nicht, bleibt sie im Arbeitsordner
+            keepWork = true;
+            throw new UpdateError(`Austausch fehlgeschlagen. Die bisherige App liegt unter ${old}`);
+          }
+        }
+        throw swapError(e);
+      }
+      if (exists) {
+        keepWork = true; // ab hier liegt die alte App im Arbeitsordner: nie einfach löschen
+        try {
+          await shell.trashItem(old);
+          fs.rmSync(work, { recursive: true, force: true });
+        } catch { log(`Alte App bleibt unter ${old}`); }
+      } else fs.rmSync(work, { recursive: true, force: true });
       // Neue App starten, sobald diese beendet ist. Feste Befehlszeile, Prozessnummer und Pfad nur als $1/$2.
       // „open -n“, sonst holt macOS nur eine andere laufende Kopie nach vorn.
       spawn('/bin/sh', ['-c', 'while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open -n "$2"',
-        'bertfinity-update', String(process.pid), current], { detached: true, stdio: 'ignore' }).unref();
+        'bertfinity-update', String(process.pid), dest], { detached: true, stdio: 'ignore' }).unref();
       log('Fertig, starte neu.');
       quit();
     } catch (e) {
@@ -183,10 +221,14 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
   async function offer(r) {
     const win = getWin();
     const why = blocker(r);
+    const t = target();
+    const how = t.moved
+      ? `Bertfinity lädt die neue Version, prüft die Signatur, legt sie in ${t.where} und startet sie von dort. Öffne Bertfinity danach immer von dort; die bisherige Kopie kannst du löschen.`
+      : 'Bertfinity lädt die neue Version, prüft die Signatur, legt die alte App in den Papierkorb und startet neu.';
     const detail = [
       `Du hast Version ${version()}.`,
       r.notes && `\nNeu:\n${r.notes.length > 1200 ? `${r.notes.slice(0, 1200)} …` : r.notes}`,
-      why ? `\n${why}` : '\nBertfinity lädt die neue Version, prüft die Signatur, legt die alte App in den Papierkorb und startet neu. Laufende Sitzungen in den Tabs werden dabei beendet.',
+      why ? `\n${why}` : `\n${how} Laufende Sitzungen in den Tabs werden dabei beendet.`,
     ].filter(Boolean).join('\n');
     const buttons = why ? ['Downloadseite öffnen', 'Später', 'Diese Version überspringen'] : ['Jetzt aktualisieren', 'Später', 'Diese Version überspringen'];
     const { response } = await dialog.showMessageBox(win, { type: 'info', message: `${r.title} ist da`, detail, buttons, defaultId: 0, cancelId: 1 });
@@ -200,9 +242,9 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
     try { await install(r); } catch (e) {
       const { response } = await dialog.showMessageBox(getWin(), {
         type: 'warning', message: 'Update hat nicht geklappt', detail: e instanceof UpdateError ? e.message : String(e.message || e),
-        buttons: ['Downloadseite öffnen', 'Schließen'], defaultId: 0, cancelId: 1,
+        buttons: [e.appVerwaltung ? 'Systemeinstellungen öffnen' : 'Downloadseite öffnen', 'Schließen'], defaultId: 0, cancelId: 1,
       });
-      if (response === 0) shell.openExternal(r.page);
+      if (response === 0) shell.openExternal(e.appVerwaltung ? APP_VERWALTUNG : r.page);
     }
   }
 

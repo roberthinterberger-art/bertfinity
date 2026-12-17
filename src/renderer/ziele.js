@@ -137,6 +137,7 @@
 
     lauf = { tab, box, buehne, seite, summe, legende, mtime: null, graph: null, timer: null, modus: 'zustand', daten: null, auswahl: null, namen: namenAn, schilder: null };
     const meinLauf = lauf;
+    klicks(lauf);
     box.onDismiss = schliessen;
     zu.onclick = schliessen;
     nachZustand.onclick = () => { setModus('zustand'); nachZustand.classList.add('on'); nachGruppe.classList.remove('on'); };
@@ -267,8 +268,8 @@
         .linkDirectionalParticles((l) => (st0(l.source) === 'erledigt' && st0(l.target) !== 'erledigt' ? 2 : 0))
         .linkDirectionalParticleWidth(1.6)
         .linkDirectionalParticleColor(() => FARBE.machbar)
-        .onNodeClick((n) => { zeigeZiel(n.id); fokus(n); })
-        .onBackgroundClick(() => naechster())
+        // Klicks wertet klicks() selbst aus. Kugeln nicht verschiebbar: Ziehen dreht immer.
+        .enableNodeDrag(false)
         .cooldownTicks(200)
         // Nach dem ersten Einpendeln alles ins Bild holen (später nicht mehr, sonst springt die Kamera).
         .onEngineStop(() => { if (lauf?.graph === g && !lauf.eingepasst) { lauf.eingepasst = true; g.zoomToFit(700, 40); } });
@@ -321,31 +322,82 @@
       d.classList.toggle('erledigt', st0(n) === 'erledigt');
     }
   }
-  function setzeSchilder(l) {
+  // Rechnet eine Kugel auf die Bühne um: { x, y, rad, cz } in Pixeln, null = nicht im Bild.
+  function projektor(l) {
     const cam = l.graph.camera();
     cam.updateMatrixWorld();
     const v = cam.matrixWorldInverse.elements;
     const p = cam.projectionMatrix.elements;
-    const r = { width: l.graph.width(), height: l.graph.height() };
-    const wahl = l.auswahl;
-    for (const n of l.graph.graphData().nodes) {
-      const d = l.schilder.map.get(n.id);
-      if (!d) continue;
-      if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) { d.style.display = 'none'; continue; }
+    const width = l.graph.width();
+    const height = l.graph.height();
+    return (n) => {
+      if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) return null;
       // Welt → Kamera
       const cx = v[0] * n.x + v[4] * n.y + v[8] * n.z + v[12];
       const cy = v[1] * n.x + v[5] * n.y + v[9] * n.z + v[13];
       const cz = v[2] * n.x + v[6] * n.y + v[10] * n.z + v[14];
-      if (cz > -1) { d.style.display = 'none'; continue; } // hinter der Kamera
+      if (cz > -1) return null; // hinter der Kamera
       // Kamera → Bildschirm (Perspektive)
       const w = p[3] * cx + p[7] * cy + p[11] * cz + p[15];
       const sx = (p[0] * cx + p[4] * cy + p[8] * cz + p[12]) / w;
       const sy = (p[1] * cx + p[5] * cy + p[9] * cz + p[13]) / w;
-      if (Math.abs(sx) > 1.2 || Math.abs(sy) > 1.2) { d.style.display = 'none'; continue; }
-      const x = (sx + 1) / 2 * r.width;
-      const y = (1 - sy) / 2 * r.height;
-      // Abstand unter die Kugel: Radius auf dem Bildschirm grob aus Größe und Entfernung.
-      const rad = 4 * Math.cbrt(groesseVon(n) || 1) * p[5] * r.height / 2 / -cz;
+      if (Math.abs(sx) > 1.2 || Math.abs(sy) > 1.2) return null;
+      // Radius auf dem Bildschirm grob aus Größe und Entfernung.
+      const rad = 4 * Math.cbrt(groesseVon(n) || 1) * p[5] * height / 2 / -cz;
+      return { x: (sx + 1) / 2 * width, y: (1 - sy) / 2 * height, rad, cz };
+    };
+  }
+
+  // ---------- Klicks ----------
+  // Eigene Auswertung statt onNodeClick der Bibliothek: Die verwirft einen Klick, sobald die Maus auch
+  // nur wenig wackelt, und kennt die Namen unter den Kugeln nicht.
+  const WACKELN = 6;
+  function treffer(l, e) {
+    if (!l.graph || !l.daten) return null;
+    const b = l.buehne.getBoundingClientRect();
+    const x = e.clientX - b.left - l.buehne.clientLeft;
+    const y = e.clientY - b.top - l.buehne.clientTop;
+    const projekt = projektor(l);
+    let kugel = null;
+    let name = null;
+    for (const n of l.graph.graphData().nodes) {
+      const o = projekt(n);
+      if (!o) continue;
+      if (Math.hypot(o.x - x, o.y - y) <= Math.max(o.rad + 3, 9) && (!kugel || o.cz > kugel.cz)) kugel = { n, cz: o.cz };
+      const d = l.schilder?.map.get(n.id);
+      if (d && d.style.display !== 'none') {
+        const q = d.getBoundingClientRect();
+        if (e.clientX >= q.left - 2 && e.clientX <= q.right + 2 && e.clientY >= q.top - 2 && e.clientY <= q.bottom + 2 && (!name || o.cz > name.cz)) name = { n, cz: o.cz };
+      }
+    }
+    return (kugel || name)?.n || null;
+  }
+  function klicks(l) {
+    let ab = null;
+    l.buehne.addEventListener('pointerdown', (e) => { ab = e.button === 0 && e.isPrimary ? { x: e.clientX, y: e.clientY, weit: false } : null; }, true);
+    l.buehne.addEventListener('pointermove', (e) => {
+      if (ab && Math.hypot(e.clientX - ab.x, e.clientY - ab.y) > WACKELN) ab.weit = true;
+      if (!e.buttons) l.buehne.classList.toggle('treffer', !!treffer(l, e));
+    }, true);
+    l.buehne.addEventListener('pointercancel', () => { ab = null; }, true);
+    l.buehne.addEventListener('pointerup', (e) => {
+      const klick = ab && !ab.weit && Math.hypot(e.clientX - ab.x, e.clientY - ab.y) <= WACKELN;
+      ab = null;
+      if (!klick || lauf !== l || !l.graph || !l.daten) return;
+      const n = treffer(l, e);
+      if (n) { zeigeZiel(n.id); fokus(n); } else naechster();
+    }, true);
+  }
+
+  function setzeSchilder(l) {
+    const projekt = projektor(l);
+    const wahl = l.auswahl;
+    for (const n of l.graph.graphData().nodes) {
+      const d = l.schilder.map.get(n.id);
+      if (!d) continue;
+      const o = projekt(n);
+      if (!o) { d.style.display = 'none'; continue; }
+      const { x, y, rad, cz } = o;
       const tr = `translate(${x.toFixed(1)}px, ${(y + rad + 3).toFixed(1)}px) translateX(-50%)`;
       if (d.style.display) d.style.display = '';
       if (d.style.transform !== tr) d.style.transform = tr;
@@ -496,6 +548,49 @@
       };
       s.append(go);
     }
+    const weg = el('button', 'ghost ziele-weg', 'Ziel entfernen …');
+    weg.title = 'Nimmt das Ziel aus dem Graphen. Dateien und Auftragsmappen bleiben.';
+    weg.onclick = () => entferne(id, weg);
+    s.append(weg);
+  }
+
+  // Entfernen fragt main in einem eigenen Fenster nach und schreibt ziele.json (dateien.js).
+  async function entferne(id, knopf) {
+    const l = lauf;
+    knopf.disabled = true;
+    let r = null;
+    try { r = await bf.ziele.remove(l.tab.key, id, l.mtime); } catch { /* unten */ }
+    if (lauf !== l) return;
+    knopf.disabled = false;
+    if (r?.cancelled) return;
+    await neuLesen(l);
+    if (lauf !== l || !l.daten && !r?.ok) return;
+    if (!r?.ok) return meldung(r?.changed ? 'Claude hat die Ziele gerade geändert. Bitte sieh nach und versuch es noch einmal.' : 'Das Ziel ließ sich nicht entfernen. Ist der Projektordner beschreibbar?');
+    if (l.daten) naechster();
+    const p = meldung('Ziel entfernt.');
+    const u = el('button', 'ghost', 'Rückgängig');
+    u.onclick = async () => {
+      u.disabled = true;
+      const z = await bf.ziele.undo(l.tab.key).catch(() => null);
+      if (lauf !== l) return;
+      await neuLesen(l);
+      if (lauf !== l) return;
+      if (z?.ok) { if (l.daten?.ziele.has(id)) zeigeZiel(id); } else meldung('Rückgängig ging nicht, die Ziele wurden inzwischen geändert. Der Stand davor liegt in .bertfinity/ziele-vorher.json.');
+    };
+    p.append(u);
+  }
+  async function neuLesen(l) {
+    const n = await bf.ziele.read(l.tab.key, null).catch(() => null);
+    if (lauf !== l || !n) return;
+    if (n.none) leer(false); else if (n.text != null) aktualisiere(n);
+  }
+  function meldung(text) {
+    lauf.seite.querySelector('.ziele-meldung')?.remove();
+    const p = el('div', 'ziele-meldung');
+    p.setAttribute('role', 'status');
+    p.append(el('span', '', text));
+    lauf.seite.prepend(p);
+    return p;
   }
 
   window.openZiele = oeffnen;

@@ -23,8 +23,12 @@ Gut zu wissen:
 
 - Updates: Bertfinity schaut einmal am Tag auf GitHub nach einer neuen
   Version und fragt dich, ob es sie einspielen soll. Die alte App kommt
-  dabei in den Papierkorb. Von Hand: Menü „Bertfinity“ > „Nach Updates
-  suchen …“. Dort lässt sich das automatische Suchen auch abschalten.
+  dabei in den Papierkorb. Von Hand: Menü „Bertfinity“ > „Bertfinity
+  updaten …“. Dort lässt sich das automatische Suchen auch abschalten.
+  Liegt Bertfinity nicht in „Programme“, legt es die neue Version
+  dorthin (oder in den Programme-Ordner deines Benutzers). Verbietet
+  macOS das Austauschen: Systemeinstellungen > Datenschutz & Sicherheit
+  > App-Verwaltung > Bertfinity einschalten.
 
 - Rückfragen von Claude: Menü „Bertfinity“ > „Rückfragen von Claude“.
   „Automatisch entscheiden“ ist wie bisher. „Bei heiklen Befehlen
@@ -138,9 +142,12 @@ Gut zu wissen:
   anderes, grau ist erledigt. Ein Klick auf ein Ziel zeigt, woran man
   „fertig“ erkennt und was davon abhängt. Hat ein Projekt noch keine
   Ziele, legt Claude sie auf Knopfdruck an (Datei .bertfinity/ziele.json
-  im Projektordner). Hat ein Ziel eine Auftragsmappe, öffnet ein
-  Klick auf „Auftragsmappe öffnen“ sie direkt.
+  im Projektordner). Bei Aufträgen mit etwa 5 oder mehr Zielen
+  fragt Claude beim Plan, ob es den Graphen anlegen soll.
+  Hat ein Ziel eine Auftragsmappe, öffnet ein Klick auf
+  „Auftragsmappe öffnen“ sie direkt.
   Der Knopf „Namen“ blendet die Namen an den Kugeln ein und aus.
+  „Ziel entfernen …“ nimmt ein angeklicktes Ziel aus dem Graphen.
   Aufträge lassen sich auch planen: Klick auf Claude, „+ Aufgabe
   hinzufügen“ und „Als Auftrag ausführen“ anhaken. Bei wichtigen
   Entscheidungen wartet der Auftrag dann im Postfach auf dein OK, und

@@ -67,7 +67,7 @@ const mitteilungen = require('./mitteilungen')({ ipcMain, dataDir: DATA_DIR, get
 
 // Dateiliste: Vorschaubilder, Quick Look, Öffnen, Projektordner beobachten (nur im Projekt des Tabs).
 const tabCwd = new Map(); // Tab -> { dir, id }: Ordner, in dem main die laufende Shell des Tabs gestartet hat
-const dateien = require('./dateien')({ ipcMain, shell, nativeImage, getWin: () => win, send: (c, p) => send(c, p), tabCwd: (t) => tabCwd.get(t)?.dir });
+const dateien = require('./dateien')({ ipcMain, shell, dialog, nativeImage, getWin: () => win, send: (c, p) => send(c, p), tabCwd: (t) => tabCwd.get(t)?.dir });
 app.on('will-quit', () => dateien.stopAll());
 
 const sessions = new Map(); // id -> { proc }
@@ -476,7 +476,7 @@ function buildMenu() {
       role: 'appMenu',
       submenu: [
         { label: 'Über Bertfinity', click: cmd('about') },
-        { label: 'Nach Updates suchen …', click: () => updater.checkNow(), enabled: app.isPackaged },
+        { label: 'Bertfinity updaten …', click: () => updater.checkNow(), enabled: app.isPackaged },
         { label: 'Automatisch nach Updates suchen', type: 'checkbox', checked: updater.enabled(), enabled: app.isPackaged, click: (item) => updater.setEnabled(item.checked) },
         { type: 'separator' },
         {
@@ -546,10 +546,11 @@ app.whenReady().then(() => {
   tasks.ready.then(({ claude, tempLocation }) => {
     if (process.env.BF_SNAPSHOT || !win || win.isDestroyed()) return;
     const note = (message, detail) => dialog.showMessageBox(win, { type: 'info', message, detail });
-    if (tempLocation) note('Bitte Bertfinity in den Ordner „Programme“ ziehen', 'Beende Bertfinity, zieh es in den Ordner „Programme“ und starte es von dort. Sonst funktionieren die geplanten Aufgaben nicht.');
+    const hinweis = !tempLocation || process.env.BF_UPDATE_AUTOINSTALL === '1' ? Promise.resolve() : note('Bitte Bertfinity in den Ordner „Programme“ ziehen', 'Beende Bertfinity, zieh es in den Ordner „Programme“ und starte es von dort. Sonst funktionieren die geplanten Aufgaben nicht.\n\nGibt es eine neuere Version, kann auch Menü „Bertfinity“ > „Bertfinity updaten …“ sie dorthin legen.');
     if (!claude) note('Claude Code wurde nicht gefunden', 'Bertfinity braucht Claude Code. Installiere es, melde dich einmal im Terminal mit „claude“ an und starte Bertfinity dann neu.\n\nAnleitung: https://code.claude.com/docs');
     // Einmal am Tag bei GitHub nach einer neuen Version fragen (abschaltbar im App-Menü).
-    if (!tempLocation) setTimeout(() => updater.checkIfDue(), 4000);
+    // Auch außerhalb von „Programme“: Das Update legt die neue App dann dorthin.
+    hinweis.then(() => setTimeout(() => updater.checkIfDue(), 4000));
   });
 });
 app.on('window-all-closed', () => {

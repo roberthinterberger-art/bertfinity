@@ -44,7 +44,7 @@
     const btn = (label, fn) => { const b = el('button', 'small', label); b.type = 'button'; b.onclick = fn; actions.append(b); return b; };
     btn('Hilfe öffnen', () => { closeModal(); window.hilfe?.open(); });
     btn('Rundgang starten', () => { closeModal(); window.hilfe?.tour(); });
-    const upd = btn('Nach Updates suchen', async () => { await bf.checkUpdates(); closeModal(); });
+    const upd = btn('Bertfinity updaten', async () => { await bf.checkUpdates(); closeModal(); });
     if (!info.packaged) { upd.disabled = true; upd.title = 'Geht nur in der installierten App.'; }
     btn('Auf GitHub ansehen', () => bf.openRepo());
     box.append(actions);

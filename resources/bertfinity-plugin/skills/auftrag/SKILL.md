@@ -76,6 +76,11 @@ Zeig dem Nutzer den Plan in wenigen Zeilen: Schritte, welcher Agent was macht, d
 - **Freiraum**: was du selbst entscheidest und was tabu ist
 - **Geschmacksfragen**: welche Richtungsentscheidungen kommen werden und an welchem Haltepunkt du sie gesammelt vorlegst
 
+**Ziele-Graph anbieten (ab 5 Zielen):** Hat der Auftrag einen Projektordner (nicht den Benutzerordner selbst), in dem es noch keine `.bertfinity/ziele.json` gibt, schätz, wie viele **Ziele** darin stecken. Ein Ziel ist ein eigenständiges Ergebnis („Texte sind freigegeben“, „Shop läuft“, „Seite ist online“), kein Arbeitsschritt: Entwurf, Korrektur, Prüfung und Druck-PDF eines Flyers sind Schritte zu einem Ziel.
+- **5 oder mehr:** Nenn die Ziele beim Plan in je einer kurzen Zeile und frag in derselben Nachricht einmal: „Soll ich dafür auch einen Ziele-Graphen anlegen?“ Bei Ja nach Skill `bertfinity:ziele` anlegen (das Ja gilt als OK für die gezeigten Ziele) und die Mappe dort eintragen. Bei Nein oder ohne Antwort darauf keinen anlegen, nicht nachhaken und in der Mappe unter „Freiraum“ bei „Nicht“ vermerken: „kein Ziele-Graph“. Steht das schon in einer Mappe dieses Projekts, nicht wieder fragen.
+- **Weniger als 5:** Nicht fragen und nichts dazu sagen.
+- Wird nicht auf ein OK gewartet („direkt“ oder `BERTFINITY_TASK` gesetzt): nicht fragen und keinen anlegen, höchstens im Bericht in einem Satz vorschlagen.
+
 Ein OK des Nutzers zum Plan gilt für alles darin: Danach arbeitest du ohne Zwischenfragen bis zum nächsten eingetragenen Haltepunkt. Jeder Punkt aus Abschnitt 5 (Veröffentlichen, Löschen, Geld …) steht als eigener `[?] Haltepunkt` im Plan und ist vom Plan-OK **nie** gedeckt. Dann:
 - Hat der Nutzer „direkt“, „ohne Rückfrage“ oder Ähnliches gesagt, oder läuft der Auftrag als geplante Aufgabe im Hintergrund (Umgebungsvariable `BERTFINITY_TASK` gesetzt): gleich loslegen.
 - Sonst auf sein OK warten. Änderungswünsche in den Plan übernehmen.

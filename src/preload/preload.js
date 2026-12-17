@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('bf', {
   // Ziele-Graph (ziele.js): <Projekt>/.bertfinity/ziele.json des Tabs als Text; mtime = schon bekannt.
   ziele: {
     read: (tab, mtime) => ipcRenderer.invoke('ziele:read', { tab, mtime }),
+    remove: (tab, id, mtime) => ipcRenderer.invoke('ziele:remove', { tab, id, mtime }),
+    undo: (tab) => ipcRenderer.invoke('ziele:undo', { tab }),
   },
   onMenu: (cb) => ipcRenderer.on('menu', (_e, c) => cb(c)),
   // „Über Bertfinity“
