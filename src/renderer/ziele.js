@@ -199,6 +199,8 @@
   function leer(retry) {
     graphWeg(lauf);
     lauf.mtime = null;
+    lauf.daten = null;
+    lauf.auswahl = null;
     lauf.summe.textContent = '';
     lauf.seite.replaceChildren();
     lauf.legende.replaceChildren();
@@ -218,7 +220,7 @@
     lauf.mtime = r.mtime;
     const d = lies(r.text);
     if (d.fehler) { lauf.daten = null; return zeigeHinweis(d.fehler); }
-    if (!d.ziele.size) return leer(false);
+    if (!d.ziele.size) { leer(false); lauf.mtime = r.mtime; return; } // Stand merken, sonst zeichnet die Uhr alle 2 s neu
     const { st, nach, wirkung } = zustaende(d.ziele);
     lauf.daten = { ...d, st, nach, wirkung, farben: gruppenFarben(d.ziele) };
     zeichne();

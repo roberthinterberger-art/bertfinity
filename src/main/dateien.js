@@ -261,10 +261,11 @@ module.exports = function dateien({ ipcMain, shell, dialog, nativeImage, getWin,
   const ZIEL_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
   const zieleUndo = new Map(); // Tab -> { real, text, mtime } des letzten Entfernens
   // Erst daneben schreiben, dann umbenennen: nie eine halbe Datei, und folgt keiner Verknüpfung.
-  const schreibe = (file, text) => {
+  const schreibe = (file, text, mode) => {
     const tmp = `${file}.${process.pid}-${Date.now()}.tmp`;
     try {
       fs.writeFileSync(tmp, text, { flag: 'wx' });
+      if (mode != null) fs.chmodSync(tmp, mode & 0o777); // Rechte behalten (geteilte Projektordner)
       fs.renameSync(tmp, file);
     } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
   };
@@ -281,13 +282,14 @@ module.exports = function dateien({ ipcMain, shell, dialog, nativeImage, getWin,
       const daten = JSON.parse(text);
       if (!Array.isArray(daten?.ziele)) return { ok: false };
       const ziel = daten.ziele.find((z) => z?.id === id);
+      const gleiche = daten.ziele.filter((z) => z?.id === id).length;
       if (!ziel) return { ok: false, changed: true };
-      const titel = (typeof ziel.titel === 'string' ? ziel.titel.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) : '') || id;
+      const titel = (typeof ziel.titel === 'string' ? ziel.titel.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, 120) : '') || id;
       const warten = daten.ziele.filter((z) => z?.id !== id && Array.isArray(z?.braucht) && z.braucht.includes(id)).length;
       const { response } = await dialog.showMessageBox(getWin(), {
         type: 'question',
         message: `Ziel „${titel}“ entfernen?`,
-        detail: `${warten ? `${warten === 1 ? 'Ein anderes Ziel wartet' : `${warten} andere Ziele warten`} darauf und ${warten === 1 ? 'braucht' : 'brauchen'} es dann nicht mehr.\n\n` : ''}Nur das Ziel verschwindet aus dem Graphen. Dateien und Auftragsmappen bleiben.`,
+        detail: `${gleiche > 1 ? `Die Kennung „${id}“ kommt ${gleiche}-mal vor, alle ${gleiche} Einträge werden entfernt.\n\n` : ''}${warten ? `${warten === 1 ? 'Ein anderes Ziel wartet' : `${warten} andere Ziele warten`} darauf und ${warten === 1 ? 'braucht' : 'brauchen'} es dann nicht mehr.\n\n` : ''}Nur das Ziel verschwindet aus dem Graphen. Dateien und Auftragsmappen bleiben.`,
         buttons: ['Ziel entfernen', 'Abbrechen'], defaultId: 1, cancelId: 1,
       });
       if (response !== 0) return { ok: false, cancelled: true };
@@ -295,8 +297,8 @@ module.exports = function dateien({ ipcMain, shell, dialog, nativeImage, getWin,
       if (roots.get(tab)?.root !== root || zieleFile(root) !== real || fs.statSync(real).mtimeMs !== mtime) return { ok: false, changed: true };
       daten.ziele = daten.ziele.filter((z) => z?.id !== id);
       for (const z of daten.ziele) if (Array.isArray(z?.braucht)) z.braucht = z.braucht.filter((b) => b !== id);
-      schreibe(path.join(path.dirname(real), 'ziele-vorher.json'), text);
-      schreibe(real, `${JSON.stringify(daten, null, 2)}\n`);
+      schreibe(path.join(path.dirname(real), 'ziele-vorher.json'), text, st.mode);
+      schreibe(real, `${JSON.stringify(daten, null, 2)}\n`, st.mode);
       zieleUndo.set(tab, { real, text, mtime: fs.statSync(real).mtimeMs });
       return { ok: true };
     } catch { return { ok: false }; }
@@ -307,7 +309,7 @@ module.exports = function dateien({ ipcMain, shell, dialog, nativeImage, getWin,
     if (!root) return { ok: false };
     try {
       if (zieleFile(root) !== u.real || fs.statSync(u.real).mtimeMs !== u.mtime) return { ok: false, changed: true };
-      schreibe(u.real, u.text);
+      schreibe(u.real, u.text, fs.statSync(u.real).mode);
       zieleUndo.delete(tab);
       return { ok: true };
     } catch { return { ok: false }; }

@@ -108,18 +108,24 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
   function target() {
     const current = appPath();
     const writable = (dir) => { try { fs.accessSync(dir, fs.constants.W_OK); return true; } catch { return false; } };
-    if (!/\/AppTranslocation\/|^\/Volumes\//.test(current) && writable(path.dirname(current))) return { dest: current, moved: false };
-    const dir = writable(APPS_DIR) ? APPS_DIR : USER_APPS_DIR;
+    if (!/\/AppTranslocation\/|^\/Volumes\//.test(current) && writable(path.dirname(current)) && writable(current)) return { dest: current, moved: false };
+    // Auch die App selbst muss uns gehören: eine von einem anderen Benutzer installierte lässt sich nicht verschieben.
+    const there = path.join(APPS_DIR, 'Bertfinity.app');
+    const free = !fs.lstatSync(there, { throwIfNoEntry: false }) || writable(there);
+    const dir = writable(APPS_DIR) && free ? APPS_DIR : USER_APPS_DIR;
     return { dest: path.join(dir, 'Bertfinity.app'), moved: true, where: dir === APPS_DIR ? 'den Ordner „Programme“' : 'den Ordner „Programme“ in deinem Benutzerordner' };
   }
 
-  const bundleId = async (p) => {
-    try { return (await run('/usr/bin/plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', path.join(p, 'Contents', 'Info.plist')])).stdout.trim(); } catch { return ''; }
+  const plistValue = async (p, key) => {
+    try { return (await run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', path.join(p, 'Contents', 'Info.plist')])).stdout.trim(); } catch { return ''; }
   };
+  const bundleId = (p) => plistValue(p, 'CFBundleIdentifier');
+  const plistVersion = (p) => plistValue(p, 'CFBundleShortVersionString');
 
   /** macOS verweigert das Austauschen (Schutz „App-Verwaltung“): sagen, wo man es erlaubt. */
   function swapError(e) {
-    if (e.code !== 'EPERM' && e.code !== 'EACCES') return new UpdateError(`Austausch fehlgeschlagen: ${e.message}`);
+    if (e.code === 'EACCES') return new UpdateError('Die bisherige App gehört einem anderen Benutzer dieses Macs und lässt sich nicht austauschen. Bitte lass sie von diesem Benutzer oder einem Administrator erneuern.');
+    if (e.code !== 'EPERM') return new UpdateError(`Austausch fehlgeschlagen: ${e.message}`);
     return Object.assign(new UpdateError('macOS lässt Bertfinity die App nicht austauschen. Schalte Bertfinity unter Systemeinstellungen > Datenschutz & Sicherheit > App-Verwaltung ein und versuch es dann noch einmal.'), { appVerwaltung: true });
   }
 
@@ -144,13 +150,31 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
     }
   }
 
+  /** Neue App starten, sobald diese beendet ist. Feste Befehlszeile, Prozessnummer und Pfad nur als $1/$2. */
+  function restart(dest) {
+    // „open -n“, sonst holt macOS nur eine andere laufende Kopie nach vorn.
+    spawn('/bin/sh', ['-c', 'while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open -n "$2"',
+      'bertfinity-update', String(process.pid), dest], { detached: true, stdio: 'ignore' }).unref();
+    log('Fertig, starte neu.');
+    quit();
+  }
+
   async function install(r) {
     const win = getWin();
     const progress = (p) => { if (win && !win.isDestroyed()) win.setProgressBar(p); };
     const { dest, moved } = target();
-    if (moved) fs.mkdirSync(path.dirname(dest), { recursive: true });
+    // Liegt am Ausweichziel schon eine mindestens so neue, gültig signierte Bertfinity: nur diese starten.
+    if (moved && await bundleId(dest) === BUNDLE_ID && !isNewer(r.version, await plistVersion(dest))
+      && await verify(dest).then(() => true, () => false)) {
+      log(`Neue Version liegt schon unter ${dest}`);
+      return restart(dest);
+    }
     // Arbeitsordner auf demselben Volume wie das Ziel, damit das Verschieben klappt.
-    const work = fs.mkdtempSync(path.join(path.dirname(dest), '.bertfinity-update-'));
+    let work;
+    try {
+      if (moved) fs.mkdirSync(path.dirname(dest), { recursive: true });
+      work = fs.mkdtempSync(path.join(path.dirname(dest), '.bertfinity-update-'));
+    } catch { throw new UpdateError(`Bertfinity darf im Ordner ${path.dirname(dest)} nichts anlegen.`); }
     let keepWork = false;
     try {
       log(`Lade ${r.version} …`);
@@ -204,12 +228,7 @@ module.exports = function createUpdater({ dataDir, getWin, quit }) {
           fs.rmSync(work, { recursive: true, force: true });
         } catch { log(`Alte App bleibt unter ${old}`); }
       } else fs.rmSync(work, { recursive: true, force: true });
-      // Neue App starten, sobald diese beendet ist. Feste Befehlszeile, Prozessnummer und Pfad nur als $1/$2.
-      // „open -n“, sonst holt macOS nur eine andere laufende Kopie nach vorn.
-      spawn('/bin/sh', ['-c', 'while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open -n "$2"',
-        'bertfinity-update', String(process.pid), dest], { detached: true, stdio: 'ignore' }).unref();
-      log('Fertig, starte neu.');
-      quit();
+      restart(dest);
     } catch (e) {
       if (!keepWork) fs.rmSync(work, { recursive: true, force: true });
       progress(-1);
