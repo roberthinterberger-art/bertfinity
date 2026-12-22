@@ -16,7 +16,7 @@ const os = require('node:os');
 const TEAM_PLUGIN = 'mein-team';
 // Die eingebauten Agenten aus dem Bertfinity-Plugin (ihr Aussehen steht in renderer/agents.js).
 const BUILTIN = [
-  { id: 'design', label: 'Design', description: 'Gestaltung: UI, Layout, Farben, Typografie, Logos, Bildbearbeitung' },
+  { id: 'design', label: 'Design', description: 'Gestaltung: UI, Layout, Farben, Typografie, Logos, Bildbearbeitung, 3D (Blender)' },
   { id: 'code', label: 'Code', description: 'Programmieren, Fehler beheben, Architektur' },
   { id: 'seo', label: 'SEO/GEO', description: 'Suchmaschinen-Optimierung mit den claude-seo-Skills' },
   { id: 'redaktion', label: 'Redaktion', description: 'Texte, Blog, Social Media, Tonalität' },

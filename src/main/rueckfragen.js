@@ -19,6 +19,7 @@ const HEIKEL = [
   'Bash(curl * -T *)', 'Bash(curl * --upload-file *)',
   'Bash(scp *)', 'Bash(rsync *)', 'Bash(ssh *)', 'Bash(sftp *)', 'Bash(ftp *)',
   'Bash(launchctl *)', 'Bash(killall *)', 'Bash(diskutil *)', 'Bash(osascript *)',
+  'mcp__blender__execute_blender_code', // führt beliebiges Python aus
   'mcp__claude_ai_Gmail__send_message', 'mcp__claude_ai_Gmail__reply', 'mcp__claude_ai_Gmail__forward',
   'mcp__claude_ai_Gmail__trash_message', 'mcp__claude_ai_Gmail__trash_thread',
   'mcp__claude_ai_Gmail__delete_draft', 'mcp__claude_ai_Gmail__delete_label',

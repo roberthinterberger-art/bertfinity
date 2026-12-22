@@ -30,7 +30,7 @@ const READ_TOOLS = ['search_photos', 'get_selected_photos', 'get_photo_metadata'
   'get_collection_photos', 'list_keywords', 'list_export_presets', 'summarize_develop_settings', 'list_develop_presets',
   'get_develop_preset', 'compare_develop_presets', 'get_lens_blur', 'list_develop_snapshots', 'list_spots', 'list_masks', 'get_mask'];
 
-module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange = () => {}, onRepaired = () => {} }) {
+module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, extraServers = () => ({}), onChange = () => {}, onRepaired = () => {} }) {
   const home = os.homedir();
   // BF_LR_MODULES / BF_LR_CONFIG nur für Tests (nie Roberts echte Ordner im Test anfassen).
   const modulesDir = process.env.BF_LR_MODULES || path.join(home, 'Library', 'Application Support', 'Adobe', 'Lightroom', 'Modules');
@@ -187,7 +187,7 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
   function writeMcp() {
     try {
       fs.mkdirSync(dataDir, { recursive: true });
-      writeAtomic(mcpFile, JSON.stringify({ mcpServers: prefs.an ? { [MCP_NAME]: serverDef(!prefs.aendern, prefs.aendern && prefs.loeschen) } : {} }, null, 2));
+      writeAtomic(mcpFile, JSON.stringify({ mcpServers: { ...extraServers(), ...(prefs.an ? { [MCP_NAME]: serverDef(!prefs.aendern, prefs.aendern && prefs.loeschen) } : {}) } }, null, 2));
       if (prefs.an) writeAtomic(mcpLesenFile, JSON.stringify({ mcpServers: { [MCP_NAME]: serverDef(true) } }, null, 2));
       else fs.rmSync(mcpLesenFile, { force: true });
     } catch (err) { console.error('Bertfinity: Lightroom-MCP-Einstellung nicht geschrieben:', err.message); }
@@ -473,7 +473,9 @@ module.exports = function lightroom({ dataDir, resDir, keineMcp, shell, onChange
   return {
     status, install, ausschalten, setAendern, setLoeschen, setKatalog, permissions,
     // Aus (oder Datei fehlt): die leere, mitgelieferte Liste. So startet claude immer.
-    mcpPath: () => (prefs.an && fs.existsSync(mcpFile) ? mcpFile : keineMcp),
+    // Die Datei trägt auch den Blender-Connector (extraServers, blender.js); darum hier neu schreiben.
+    mcpPath: () => { writeMcp(); return (prefs.an || Object.keys(extraServers()).length) && fs.existsSync(mcpFile) ? mcpFile : keineMcp; },
+    refreshMcp: writeMcp,
     mcpLesenPath: () => (prefs.an ? mcpLesenFile : null),
     readTools: () => READ_TOOLS.map((t) => `mcp__${MCP_NAME}__${t}`),
     statusFile: () => prefsFile,

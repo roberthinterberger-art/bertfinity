@@ -79,10 +79,29 @@ const LR_READ_TOOLS = ['search_photos', 'get_selected_photos', 'get_photo_metada
 const garten = task.garten === true && task.id === 'claude-garten' && typeof cfg.agenturDir === 'string' && path.isAbsolute(cfg.agenturDir);
 const lrServer = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lightroom', 'server', 'dist', 'index.js');
 const lightroom = !garten && fs.existsSync(path.join(dataDir, 'lightroom-mcp-lesen.json')) && fs.existsSync(lrServer) && process.env.ELECTRON_RUN_AS_NODE
-  ? JSON.stringify({ mcpServers: { fotobruecke: { type: 'stdio', command: process.execPath, args: [lrServer],
-    env: { ELECTRON_RUN_AS_NODE: '1', LIGHTROOM_MCP_TOOLSETS: 'all', LIGHTROOM_MCP_READ_ONLY: '1' } } } })
+  ? { fotobruecke: { type: 'stdio', command: process.execPath, args: [lrServer],
+    env: { ELECTRON_RUN_AS_NODE: '1', LIGHTROOM_MCP_TOOLSETS: 'all', LIGHTROOM_MCP_READ_ONLY: '1' } } }
   : null;
 if (garten) task.allowWrite = false;
+// Blender-Connector (falls in Bertfinity eingerichtet, main/blender.js; findBlender und Aufruf dort gleich halten).
+// Er führt beliebiges Python aus, wäre also ein Weg um „nur lesen“ und die Sandbox herum: darum nur für Aufgaben,
+// die Dateien ändern dürfen und nicht im geschützten Modus laufen. Rechnen im Hintergrund geht auch ohne ihn.
+const blenderBin = ['/Applications/Blender.app', path.join(process.env.HOME || '/', 'Applications', 'Blender.app')]
+  .map((a) => path.join(a, 'Contents', 'MacOS', 'Blender')).find((p) => fs.existsSync(p));
+const darfBlender = !garten && !!task.allowWrite && !task.sandbox && !!blenderBin;
+const blender = (() => {
+  if (!darfBlender) return null;
+  try {
+    const st = JSON.parse(fs.readFileSync(path.join(dataDir, 'blender.json'), 'utf8'));
+    const server = path.join(dataDir, 'blender', 'server');
+    if (st.an !== true || !/^3\.\d+$/.test(st.py) || !fs.existsSync(path.join(server, 'blmcp', '__init__.py'))) return null;
+    const res = path.join(blenderBin, '..', '..', 'Resources');
+    const python = fs.readdirSync(res).filter((n) => /^\d+\.\d+$/.test(n))
+      .map((v) => path.join(res, v, 'python', 'bin', `python${st.py}`)).find((p) => fs.existsSync(p));
+    return python ? { type: 'stdio', command: python, args: ['-P', '-s', '-B', '-m', 'blmcp'], env: { PYTHONPATH: server, BLENDER_PATH: blenderBin } } : null;
+  } catch { return null; }
+})();
+const mcpServers = { ...(lightroom || {}), ...(blender ? { blender } : {}) };
 // Gemeinsames Wissen: Pfade wie hooks/wissen.mjs und src/main/wissen.js, geprüft wie dort
 // (nie Festplatte, Benutzerordner oder Datenordner; nur wenn Handbuch, Kunden oder Notizen geteilt sind).
 // 'weg' = eingerichtet, aber gerade nicht erreichbar: dann nicht die alten lokalen Kopien prüfen.
@@ -128,9 +147,13 @@ const GARTEN_PROMPT = garten ? [
   'Erfinde nichts. Ist alles in Ordnung, sag das in zwei Sätzen statt aufzufüllen.',
 ].join('\n') : '';
 const allowed = garten ? [] : [...(task.allowWrite ? [...READ_ONLY, 'Edit(./**)', 'Bash'] : READ_ONLY),
-  ...(lightroom ? LR_READ_TOOLS.map((t) => `mcp__fotobruecke__${t}`) : [])];
+  ...(lightroom ? LR_READ_TOOLS.map((t) => `mcp__fotobruecke__${t}`) : []),
+  ...(blender ? ['mcp__blender'] : [])];
 const denied = [...SECRETS, ...(task.allowWrite ? [] : ['Write', 'Edit', 'Bash', 'NotebookEdit']),
-  ...(garten ? ['WebFetch', 'WebSearch', 'Agent', 'Task', 'Skill', 'mcp__fotobruecke'] : [])];
+  ...(garten ? ['WebFetch', 'WebSearch', 'Agent', 'Task', 'Skill', 'mcp__fotobruecke'] : []),
+  // Öffnen .blend-Dateien ohne --disable-autoexec (gleiche Liste wie CLI_TOOLS in main/blender.js)
+  ...(blender ? ['execute_blender_code', 'get_blendfile_summary_datablocks', 'get_blendfile_summary_missing_files', 'get_blendfile_summary_of_linked_libraries',
+    'get_blendfile_summary_path_info', 'get_blendfile_summary_usage_guess'].map((t) => `mcp__blender__${t}_for_cli`) : [])];
 
 // Agentenliste stammt aus Bertfinity (tasks.json); ältere Dateien haben noch keine.
 const team = Array.isArray(cfg.agents) && cfg.agents.length ? cfg.agents
@@ -169,6 +192,8 @@ const prompt = [
     '',
   ] : []),
   ...(garten ? [] : [`${asJob ? 'Auftrag' : 'Aufgabe'}: ${task.prompt}`, '']),
+  // 3D: nur ein Hinweis, falls die Aufgabe so etwas verlangt.
+  ...(darfBlender ? ['Nur falls die Aufgabe 3D verlangt: Skill bertfinity:blender (Blender ist installiert). Nicht im Hintergrund starten, sondern in Stücken von höchstens 8 Minuten rechnen, wie im Skill beschrieben, mit Bash-Timeout 600000.', ''] : []),
   ...(garten ? [] : asJob ? JOB_FINISH : [
     'Schreib als Ergebnis einen kurzen Bericht auf Deutsch in Markdown:',
     '- erste Zeile: eine Überschrift (# …), die das Wichtigste in wenigen Worten sagt',
@@ -190,7 +215,7 @@ const args = [
   // Fremde Projekte dürfen nichts mitbringen: keine Projekt-Einstellungen, Hooks oder MCP-Server.
   '--setting-sources', 'user',
   '--strict-mcp-config',
-  ...(lightroom ? ['--mcp-config', lightroom] : []),
+  ...(Object.keys(mcpServers).length ? ['--mcp-config', JSON.stringify({ mcpServers })] : []),
   // Wissens-Check: Liegt ein Teil im gemeinsamen Ordner, darf er dort lesen (mehr nicht).
   ...(gemeinsam && !gemeinsam.weg ? ['--add-dir', gemeinsam.ordner] : []),
   '--permission-mode', 'dontAsk',
@@ -216,9 +241,13 @@ if (garten && gemeinsam?.weg) {
 }
 
 const started = Date.now();
+// 3D rechnet lange: mehr Zeit, wenn die Aufgabe danach klingt.
+const dreiD = darfBlender && /\b3d\b|blender|\brender/i.test(task.prompt);
 const env = { ...process.env, PATH: cfg.path || process.env.PATH, BERTFINITY_TASK: task.id };
 // Agentur-Wissen (Handbuch, Notizen) auch für geplante Aufgaben; der Hook läuft mit dem Node der App.
 if (cfg.agenturDir && fs.existsSync(cfg.agenturDir)) Object.assign(env, { BERTFINITY_AGENTUR: cfg.agenturDir, BERTFINITY_NODE: process.execPath });
+if (blender) env.BERTFINITY_BLENDER = path.join(dataDir, 'blender.json'); // Hinweis im Hook wissen.mjs
+else delete env.BERTFINITY_BLENDER;
 delete env.ELECTRON_RUN_AS_NODE; // galt nur für diesen Läufer
 delete env.BERTFINITY_SOCK; // keine Lämpchen-Meldungen aus dem Hintergrund
 // Nur ein Programm namens „claude“ mit vollem Pfad starten (tasks.json könnte verändert sein).
@@ -232,7 +261,7 @@ let out = '';
 let err = '';
 child.stdout.on('data', (d) => { out += d; });
 child.stderr.on('data', (d) => { err += d; });
-const killer = setTimeout(() => child.kill('SIGTERM'), (task.timeoutMin || (asJob ? 60 : task.agent === 'claude' ? 30 : 15)) * 60_000);
+const killer = setTimeout(() => child.kill('SIGTERM'), (task.timeoutMin || (asJob || dreiD ? 60 : task.agent === 'claude' ? 30 : 15)) * 60_000);
 
 let finished = false;
 child.on('error', (e) => finish(127, `claude konnte nicht gestartet werden (${e.code || e.message}). Pfad: ${cfg.claudePath || 'claude'}`));

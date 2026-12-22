@@ -125,6 +125,15 @@ contextBridge.exposeInMainWorld('bf', {
     setProject: (project, id) => ipcRenderer.invoke('kunden:setProject', { project, id }),
     setTab: (tab, id) => ipcRenderer.invoke('kunden:setTab', { tab, id }),
   },
+  // Blender verbinden (main/blender.js): Connector einrichten und ausschalten.
+  blender: {
+    status: () => ipcRenderer.invoke('blender:status'),
+    install: () => ipcRenderer.invoke('blender:install'),
+    aus: () => ipcRenderer.invoke('blender:aus'),
+    open: () => ipcRenderer.invoke('blender:open'),
+    web: () => ipcRenderer.invoke('blender:web'),
+    onChanged: (cb) => ipcRenderer.on('blender:changed', () => cb()),
+  },
   // Lightroom Classic verbinden (main/lightroom.js): Einrichtung, Stufe „Ändern“, Ausschalten.
   lightroom: {
     status: () => ipcRenderer.invoke('lightroom:status'),

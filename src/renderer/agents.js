@@ -14,6 +14,7 @@ window.BF_BUILTIN = [
       { type: 'bertfinity:design-layout', label: 'Layout' },
       { type: 'bertfinity:design-logo', label: 'Logo' },
       { type: 'bertfinity:design-bild', label: 'Bild/Foto' },
+      { type: 'bertfinity:design-3d', label: '3D' },
     ],
   },
   { id: 'code', label: 'Code', match: [/^bertfinity:code$/] },

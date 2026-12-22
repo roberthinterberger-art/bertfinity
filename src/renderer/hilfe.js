@@ -279,14 +279,14 @@
       id: 'wer', g: 'team', t: 'Wer macht was im Team', map: ['agents'],
       s: 'Jeder Agent hat sein Fachgebiet. Claude als Projektleiter holt den passenden dazu, du kannst ihn auch direkt nennen.',
       steps: [
-        'Design: alles Visuelle, mit eigenem Team für Typografie, Farbe, Layout, Logos und Bild/Foto (Freistellen, Retusche, Farbkorrektur, Druck- und Web-Ausgabe; mit der Brücke Flue auch in Photoshop 2027). Fremde Logos baut es nie nach.',
+        'Design: alles Visuelle, mit eigenem Team für Typografie, Farbe, Layout, Logos, Bild/Foto (Freistellen, Retusche, Farbkorrektur, Druck- und Web-Ausgabe; mit der Brücke Flue auch in Photoshop 2027) und 3D (mit Blender). Fremde Logos baut es nie nach.',
         'Code: programmieren und Fehler beheben. SEO/GEO: Sichtbarkeit in Google und KI-Suchen.',
         'Redaktion: Texte und Lektorat. Research: Recherche und Fakten. QA: prüft, bevor etwas rausgeht.',
         'Video: Schnitt-Rhythmus, Komposition, Motion Design und Logo-Animation; mit der Brücke Flue auch in Premiere Pro, After Effects und Audition (immer mit einer Kopie des Projekts).',
         'Der Video-Agent denkt an die Rechte: Musik, Schriften, gefilmte Personen und die Kennzeichnung von KI-Inhalten. Mehr kann er mit den freiwilligen Video-Skills (siehe Anleitung).',
         'Direkt ansprechen: zum Beispiel „Lass Video einen 15-Sekunden-Clip für Instagram planen“.',
       ],
-      k: 'wer macht was team agenten design code seo redaktion research qa video schnitt film premiere after effects audition motion animation flue musik rechte',
+      k: 'wer macht was team agenten design 3d blender code seo redaktion research qa video schnitt film premiere after effects audition motion animation flue musik rechte',
       show: [{ sel: '#agents', title: 'Dein Team', text: 'Jede Figur ist ein Fachgebiet. Neu: Video mit Kopfhörern und Filmklappe.' }],
       focus: { x: 80, y: 0, w: 300, h: 200 },
       scene: () => [
@@ -576,6 +576,25 @@
       focus: { x: 150, y: 60, w: 180, h: 150 },
       scene: () => [
         box(150, 70, 120, 60, 'card', 'in1', 'Fotobrücke\n● Lesen\n○ Ändern'),
+      ],
+    },
+    {
+      id: 'blender', g: 'mehr', t: '3D mit Blender', map: [],
+      s: 'Mit Blender (kostenlos) baut Claude 3D-Logos, Produkte, Animationen und kurze Filme. Das übernimmt der 3D-Gestalter im Design-Team.',
+      steps: [
+        'Installiere Blender von blender.org in den Ordner „Programme“. Mehr braucht es für Bilder und Filme nicht: Claude rechnet sie im Hintergrund.',
+        'Sag, was du willst, zum Beispiel: „Mach aus unserem Logo eine 5-Sekunden-Animation in 3D.“ Du bekommst zuerst Probebilder, das lange Rechnen kommt danach.',
+        'Ein Film rechnet oft eine halbe Stunde oder länger. Du kannst dabei weiterarbeiten.',
+        'Willst du zusehen und selbst mitarbeiten, richte den Connector ein: Menü „Bertfinity“ > „Blender verbinden …“ (Blender ab 5.1, vorher beenden). Danach in Blender einmal „Allow Online Access“ einschalten und in Bertfinity einen neuen Tab öffnen.',
+        'Über den Connector kann Claude in Blender alles ausführen, was ein Skript kann. Speichere deine Szene vorher, und schließ Blender, wenn du es nicht brauchst.',
+        'Geplante Aufgaben können auch 3D, wenn sie Dateien ändern dürfen. Schreib „3D“ in die Aufgabe, dann bekommt sie bis zu einer Stunde Zeit. Plane kleine Sachen.',
+      ],
+      k: '3d blender animation film rendern logo schrift produkt modell haare fell licht kamera connector glb stl 3d-druck verbinden',
+      show: [{ sel: '#composer', title: 'Einfach sagen, was du willst', text: 'Zum Beispiel: „Mach aus unserem Logo eine 5-Sekunden-Animation in 3D.“', missing: 'Das Eingabefeld erscheint, sobald Claude läuft. Dann schreibst du zum Beispiel: „Mach aus unserem Logo eine 5-Sekunden-Animation in 3D.“' }],
+      focus: { x: 150, y: 60, w: 180, h: 150 },
+      scene: () => [
+        fig('design', 'work', 170, 140, 40, 'in1'),
+        box(206, 82, 96, 40, 'card', 'in2', '3D-Logo\nBild 48 von 120'),
       ],
     },
     {
@@ -985,7 +1004,7 @@
       const show = h('button', 'hilfe-show', 'Zeig’s mir in der App');
       show.onclick = () => { closeHelp(true); startTour(t.show, { back: t.id }); };
       actions.append(show);
-    } else if (t.id === 'updates' || t.id === 'rueckfragen' || t.id === 'lightroom') {
+    } else if (t.id === 'updates' || t.id === 'rueckfragen' || t.id === 'lightroom' || t.id === 'blender') {
       actions.append(h('span', 'hilfe-note', 'Das steht im Menü „Bertfinity“ ganz oben links.'));
     }
     const i = T.indexOf(t);

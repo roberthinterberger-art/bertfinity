@@ -27,11 +27,19 @@ const team = require('./agents')({ ipcMain, dialog, shell, getWin: () => win, da
 const wissen = require('./wissen')({ ipcMain, shell, dialog, getWin: () => win, dataDir: DATA_DIR, team });
 // Rückfragen von Claude (Menü „Bertfinity“): Einstellungsdatei für `claude` in den Tabs.
 const rueckfragen = require('./rueckfragen')({ dataDir: DATA_DIR, pluginDir: PLUGIN_DIR });
+// Blender verbinden (Menü „Bertfinity“): offizieller Connector von Blender Lab, freiwillig. Siehe blender.js.
+const blender = require('./blender')({
+  dataDir: DATA_DIR,
+  resDir: app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', '..', 'resources'),
+  shell,
+  onChange: () => { lightroom.refreshMcp(); rueckfragen.refresh(); send('blender:changed'); },
+});
 // Lightroom Classic verbinden (Menü „Bertfinity“): Plugin, Stufen, Sicherung, MCP für claude. Siehe lightroom.js.
 const lightroom = require('./lightroom')({
   dataDir: DATA_DIR,
   resDir: app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', '..', 'resources'),
   keineMcp: path.join(PLUGIN_DIR, 'keine-mcp.json'),
+  extraServers: () => blender.servers(),
   shell,
   onChange: () => { rueckfragen.refresh(); send('lightroom:changed'); },
   onRepaired: () => {
@@ -47,7 +55,10 @@ const lightroom = require('./lightroom')({
     }
   },
 });
-rueckfragen.setExtra(() => lightroom.permissions());
+rueckfragen.setExtra(() => {
+  const teile = [lightroom.permissions(), blender.permissions()].filter(Boolean);
+  return teile.length ? { allow: teile.flatMap((t) => t.allow), deny: teile.flatMap((t) => t.deny) } : null;
+});
 // Eigene Agenten geändert (auch von Kollegen im geteilten Ordner): Leiste neu laden.
 team.onChange(() => { try { win?.webContents.send('agents:changed'); } catch { /* Fenster zu */ } });
 
@@ -199,7 +210,8 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd, tab }) => {
       BERTFINITY_TEAM: team.teamDir,
       BERTFINITY_AGENTUR: wissen.dir,
       BERTFINITY_SETTINGS: rueckfragen.settingsPath(),
-      BERTFINITY_MCP: lightroom.mcpPath(), // MCP-Server für claude (keine-mcp.json, solange Lightroom aus ist)
+      BERTFINITY_MCP: lightroom.mcpPath(), // MCP-Server für claude (keine-mcp.json, solange Lightroom und Blender aus sind)
+      BERTFINITY_BLENDER: blender.statusFile(), // Stand des Blender-Connectors für den Hook wissen.mjs
       BERTFINITY_LR: lightroom.statusFile(), // Stand der Lightroom-Anbindung für den Hook wissen.mjs
       ...(isZsh ? { ZDOTDIR: path.join(RES_DIR, 'zsh'), BERTFINITY_USER_ZDOTDIR: process.env.ZDOTDIR || '' } : {}),
       // bash: `claude` lädt in Bertfinity automatisch beide Plugins (und den Lightroom-MCP, falls an).
@@ -265,7 +277,14 @@ const isBash = /bash$/.test(process.env.SHELL || '');
 const isZsh = /zsh$/.test(process.env.SHELL || '/bin/zsh');
 ipcMain.handle('app:claudeCmd', () => (isBash || isZsh ? 'claude' : `claude --plugin-dir ${shq(PLUGIN_DIR)} --plugin-dir ${shq(team.teamDir)} --mcp-config ${shq(lightroom.mcpPath())} --settings ${shq(rueckfragen.settingsPath())}`));
 
-// ---------- Lightroom Classic verbinden (Einrichtung in lightroom-setup.js) ----------
+// ---------- Blender verbinden (Einrichtung in renderer/blender.js) ----------
+ipcMain.handle('blender:status', () => blender.status());
+ipcMain.handle('blender:install', () => blender.install());
+ipcMain.handle('blender:aus', () => blender.ausschalten());
+ipcMain.handle('blender:open', () => blender.openBlender());
+ipcMain.handle('blender:web', () => shell.openExternal('https://www.blender.org/download/'));
+
+// ---------- Lightroom Classic verbinden (Einrichtung in renderer/lightroom.js) ----------
 ipcMain.handle('lightroom:status', () => lightroom.status());
 ipcMain.handle('lightroom:install', () => lightroom.install());
 ipcMain.handle('lightroom:aus', () => lightroom.ausschalten());
@@ -490,6 +509,7 @@ function buildMenu() {
           ],
         },
         { label: 'Lightroom Classic verbinden …', click: cmd('lightroom') },
+        { label: 'Blender verbinden …', click: cmd('blender') },
         {
           label: 'Mitteilungen',
           submenu: [
