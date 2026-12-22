@@ -145,12 +145,16 @@ Gut zu wissen:
   kommen, sobald Claude im Tab einmal geantwortet hat. Nur mit Claude-Abo.
 - „Auftrag geben“ (oben rechts): Für größere Aufgaben, bei denen mehrere
   Agenten helfen sollen. Claude plant als Projektleiter, zeigt dir den
-  Plan, verteilt die Arbeit an die Agenten, lässt das Ergebnis prüfen
-  und berichtet. Vor dem Veröffentlichen, Hochladen oder Verschicken
-  fragt Claude immer. Den Stand hält eine Auftragsmappe fest.
+  Plan, stellt dir am Anfang alle wichtigen Fragen auf einmal,
+  verteilt dann die Arbeit an die Agenten und berichtet. Vor dem
+  Veröffentlichen, Hochladen oder Verschicken fragt Claude immer.
+  Den Stand hält eine Auftragsmappe fest.
   Claude füllt vorab aus, was es ableiten kann (woran man „fertig“
-  erkennt, Kunde, was es selbst entscheiden darf), du korrigierst nur.
-  Danach arbeitet die Agentur ohne Zwischenfragen bis zum Haltepunkt.
+  erkennt, Kunde, was es selbst entscheiden darf). Passt etwas nicht,
+  schreib es dazwischen. Das Team prüft sich gegenseitig und bessert
+  nach, bis es gut ist (höchstens fünf Runden). Zwischendurch wirst du
+  nur gefragt, wenn es wichtig ist. Willst du den Plan zuerst
+  freigeben, sag es dazu.
   Über dem Terminal zeigt ein Streifen, wie weit der Auftrag ist.
 - „Ziele“ (Knopf neben dem Projektnamen): Die Ziele des Projekts als
   drehbarer 3D-Graph. Grün ist jetzt machbar, orange wartet auf etwas
@@ -158,7 +162,7 @@ Gut zu wissen:
   „fertig“ erkennt und was davon abhängt. Hat ein Projekt noch keine
   Ziele, legt Claude sie auf Knopfdruck an (Datei .bertfinity/ziele.json
   im Projektordner). Bei Aufträgen mit etwa 5 oder mehr Zielen
-  fragt Claude beim Plan, ob es den Graphen anlegen soll.
+  bietet Claude beim Plan an, den Graphen anzulegen.
   Hat ein Ziel eine Auftragsmappe, öffnet ein Klick auf
   „Auftragsmappe öffnen“ sie direkt.
   Der Knopf „Namen“ blendet die Namen an den Kugeln ein und aus.

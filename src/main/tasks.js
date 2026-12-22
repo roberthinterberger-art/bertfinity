@@ -361,7 +361,18 @@ ${intervals}
         fs.mkdirSync(path.dirname(notes), { recursive: true });
         let text = '';
         try { text = fs.readFileSync(notes, 'utf8'); } catch { /* neu */ }
-        writeAtomic(notes, `${text ? text.replace(/\s*$/, '\n') : `# Notizen: ${agent.label}\n\n`}${line}\n`);
+        // Nach Themen geordnet: nicht ans letzte Thema hängen, sondern unter „Neu“ sammeln.
+        const neu = text.match(/^##[ \t]+Neu[ \t]*\r?$/m);
+        if (neu) {
+          const ab = neu.index + neu[0].length;
+          const next = text.slice(ab).search(/^##\s/m);
+          const ende = next < 0 ? text.length : ab + next;
+          text = `${text.slice(0, ende).replace(/\s*$/, '\n')}${line}\n${next < 0 ? '' : `\n${text.slice(ende)}`}`;
+        } else {
+          const kopf = /^##\s/m.test(text) ? '\n## Neu\n' : '';
+          text = `${text ? text.replace(/\s*$/, '\n') : `# Notizen: ${agent.label}\n\n`}${kopf}${line}\n`;
+        }
+        writeAtomic(notes, text);
       } else {
         wissen?.mustWrite('handbuch');
         const hb = wissen ? wissen.paths().handbuch : path.join(agenturDir, 'handbuch.md');

@@ -301,12 +301,12 @@
       s: 'Für größere Aufgaben, bei denen mehrere Agenten zusammenarbeiten sollen.',
       steps: [
         'Klick oben rechts auf „Auftrag geben“ und beschreib, was du brauchst.',
-        'Claude plant als Projektleiter und zeigt dir den Plan mit allem, was es schon vorausgefüllt hat: woran man „fertig“ erkennt, Kunde, was es selbst entscheiden darf. Du korrigierst nur, was nicht stimmt.',
-        'Nach deinem OK arbeitet die Agentur ohne Zwischenfragen. Geschmacksfragen sammelt sie für einen Haltepunkt und legt dir dort Richtungen zur Wahl vor.',
+        'Claude plant als Projektleiter, zeigt dir kurz den Plan und stellt dir am Anfang alle wichtigen Fragen auf einmal, jeweils mit Vorschlag. Nach deinen Antworten legt das Team los. Mit „mach du“ nimmt es die Vorschläge.',
+        'Kleinigkeiten entscheidet das Team selbst. Danach wirst du nur gefragt, wenn es wichtig ist, etwa bei der Grundrichtung eines neuen Logos.',
         'Über dem Terminal zeigt ein Streifen den Fortschritt: grau erledigt, leuchtend in Agentenfarbe läuft gerade, orange wartet auf dich, gestrichelt wartet auf einen anderen Schritt. Ein Klick öffnet die Auftragsmappe.',
-        'QA prüft das Ergebnis. Vor dem Veröffentlichen, Hochladen oder Verschicken fragt Claude dich immer.',
+        'Das Team prüft sich gegenseitig und bessert nach, höchstens fünf Runden: QA sucht Fehler, ein unbeteiligter Agent schaut mit frischem Blick, ob es wirklich gut ist. Vor dem Veröffentlichen, Hochladen oder Verschicken fragt Claude dich immer.',
         'Für den Überblick übers ganze Projekt: Knopf „Ziele“ neben dem Projektnamen. Er zeigt alle Ziele als drehbaren 3D-Graph, grün jetzt machbar, orange wartet, grau erledigt. Hat ein Ziel eine Auftragsmappe, öffnet „Auftragsmappe öffnen“ sie direkt.',
-        'Stecken in einem Auftrag etwa 5 oder mehr Ziele und hat das Projekt noch keinen Graphen, fragt Claude beim Plan, ob es einen anlegen soll. Bei kleinen Aufträgen fragt es nicht.',
+        'Stecken in einem Auftrag etwa 5 oder mehr Ziele und hat das Projekt noch keinen Graphen, bietet Claude beim Plan an, einen anzulegen. Bei kleinen Aufträgen nicht.',
       ],
       k: 'auftrag projektleiter plan verteilen team qa prüfen mappe fortschritt streifen ziele graph 3d',
       show: [
