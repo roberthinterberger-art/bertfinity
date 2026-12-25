@@ -328,6 +328,7 @@
   top: calc(var(--topbar-h) + 10px); right: 10px; z-index: 250; display: flex; gap: 12px;
   animation: hilfe-in .24s steps(4, jump-none) both;
 }
+body:has(> .modal-back:not([hidden])) > .hilfe-offer { visibility: hidden; } /* wartet, solange ein Dialog offen ist */
 .hilfe-offer::before { top: -6px; right: 22px; transform: rotate(45deg); }
 .ho-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12.5px; line-height: 1.45; }
 .ho-text strong { font-size: 13.5px; }

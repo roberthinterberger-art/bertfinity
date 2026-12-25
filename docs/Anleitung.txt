@@ -79,6 +79,40 @@ Gut zu wissen:
   Skript kann. Szene vorher speichern, Blender schließen, wenn du es
   nicht brauchst. Was Claude in der Szene liest, geht an Anthropic.
 
+- Schnittstelle für Kollegen (freiwillig, zunächst aus): Menü
+  „Bertfinity“ > „Schnittstelle für Kollegen …“. Kollegen im selben
+  Büronetz lesen dann mit ihrem eigenen Claude Code oder Cursor (nur am
+  Mac) dein Agentur-Wissen und legen Aufträge in eine gemeinsame Liste.
+  Neu und noch in Erprobung: Getestet ist sie bisher nur auf einem Mac
+  mit Claude Code. Das Büronetz mit mehreren Macs und Cursor sind noch
+  nicht erprobt.
+  So geht es:
+  1. Wählen, was sie lesen dürfen. Am Anfang sind nur die Kunden
+     angehakt. Im Handbuch stehen auch deine persönlichen Vorlieben, in
+     den Notizen Arbeitsnotizen aus Aufträgen. Dann „Probe
+     starten“. Das gilt erst nur auf deinem Mac.
+  2. Person eintragen und ihr zwei Dinge schicken, nur ihr: die
+     Einrichtung und den Schlüssel. Sie fügt zuerst die Einrichtung im
+     Programm „Terminal“ ein, dann den Schlüssel (man sieht dabei
+     nichts), und startet Claude Code oder Cursor neu.
+  3. „Für Kollegen öffnen …“. Fragt macOS nach eingehenden Verbindungen:
+     „Erlauben“. Ist dein Mac später in einem anderen Netz oder kann
+     Bertfinity das Netz nicht erkennen, macht es wieder zu und sagt es.
+  Kein Auftrag startet von selbst, und Dateien werden nicht übertragen.
+  „In Claude öffnen“ setzt den Text nur ins Eingabefeld. Lehren, die
+  Kollegen vorschlagen, gelten erst nach „Ins Wissen eintragen“.
+  Ist für Kollegen offen oder wartet etwas Neues, steht das links unten.
+  Zu ist es wieder mit „Wieder zusperren“ oder „Ausschalten“.
+  Bertfinity muss offen und dein Mac wach sein. Schließt du Bertfinity,
+  kommt niemand herein; beim nächsten Öffnen läuft es weiter wie zuvor.
+  „Sperren“ nimmt einer Person den Zugang sofort.
+  Datenschutz: Was Kollegen lesen, geht an den Anbieter ihres Programms
+  (bei Claude an Anthropic, USA).
+  Wieder loswerden (beim Kollegen, im Terminal):
+  claude mcp remove --scope user bertfinity
+  Bei Cursor den Eintrag „bertfinity“ aus ~/.cursor/mcp.json nehmen.
+  Danach den Ordner .bertfinity-schnittstelle im Benutzerordner löschen.
+
 - Mitteilungen: Liegt Bertfinity nicht vorn, meldet macOS, wenn Claude
   in einem Tab fertig ist, auf dich wartet oder mit einem Fehler
   abbricht. Ein Klick darauf öffnet den Tab. Die Zahl am Dock-Symbol

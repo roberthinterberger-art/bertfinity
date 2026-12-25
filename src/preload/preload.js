@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('bf', {
     resize: (id, cols, rows) => ipcRenderer.send('pty:resize', { id, cols, rows }),
     kill: (id) => ipcRenderer.send('pty:kill', { id }),
     atShell: (id) => ipcRenderer.invoke('pty:atShell', { id }),
+    istClaude: (id) => ipcRenderer.invoke('pty:istClaude', { id }),
     onData: (cb) => ipcRenderer.on('pty:data', (_e, m) => cb(m)),
     onExit: (cb) => ipcRenderer.on('pty:exit', (_e, m) => cb(m)),
   },
@@ -133,6 +134,25 @@ contextBridge.exposeInMainWorld('bf', {
     open: () => ipcRenderer.invoke('blender:open'),
     web: () => ipcRenderer.invoke('blender:web'),
     onChanged: (cb) => ipcRenderer.on('blender:changed', () => cb()),
+  },
+  // Schnittstelle für Kollegen (main/schnittstelle.js). Antworten: { ok, … } oder { ok: false, grund }.
+  schnittstelle: {
+    status: () => ipcRenderer.invoke('schnittstelle:status'),
+    setAn: (on) => ipcRenderer.invoke('schnittstelle:an', on === true),
+    setNetz: (on) => ipcRenderer.invoke('schnittstelle:netz', on === true),
+    setTeil: (teil, an) => ipcRenderer.invoke('schnittstelle:teil', { teil, an }),
+    zertNeu: () => ipcRenderer.invoke('schnittstelle:zertNeu'),
+    personNeu: (name) => ipcRenderer.invoke('schnittstelle:personNeu', name),
+    personSchluessel: (id) => ipcRenderer.invoke('schnittstelle:personSchluessel', id),
+    personSperren: (id) => ipcRenderer.invoke('schnittstelle:personSperren', id),
+    personEntfernen: (id) => ipcRenderer.invoke('schnittstelle:personEntfernen', id),
+    kopieren: (text) => ipcRenderer.invoke('schnittstelle:kopieren', text),
+    auftrag: (id, aktion, text) => ipcRenderer.invoke('schnittstelle:auftrag', { id, aktion, text }),
+    auftragLesen: (id) => ipcRenderer.invoke('schnittstelle:auftragLesen', id),
+    aufraeumen: () => ipcRenderer.invoke('schnittstelle:aufraeumen'),
+    auftragText: (id) => ipcRenderer.invoke('schnittstelle:auftragText', id),
+    vorschlag: (id, uebernehmen) => ipcRenderer.invoke('schnittstelle:vorschlag', { id, uebernehmen }),
+    onChanged: (cb) => ipcRenderer.on('schnittstelle:changed', () => cb()),
   },
   // Lightroom Classic verbinden (main/lightroom.js): Einrichtung, Stufe „Ändern“, Ausschalten.
   lightroom: {

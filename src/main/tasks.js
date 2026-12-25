@@ -342,6 +342,49 @@ ${intervals}
     } catch { /* egal */ }
     try { return fs.readFileSync(file, 'utf8'); } catch { return ''; }
   });
+  // Eine Lehre eintragen: ins Handbuch oder in die Notizen eines Agenten. Genutzt vom Postfach und von den
+  // Vorschlägen der Kollegen (schnittstelle.js).
+  function lehreAblegen(lesson) {
+    const d = new Date();
+    const line = `- ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}: ${String(lesson.text).replace(/\s+/g, ' ').trim()}`;
+    if (lesson.target === 'notiz') {
+      const agent = team.all().find((a) => a.id === lesson.agent);
+      if (!agent) throw new Error('Diesen Agenten gibt es nicht (mehr).');
+      wissen?.mustWrite('notizen');
+      const notes = path.join(wissen ? wissen.paths().notizen : path.join(agenturDir, 'notizen'), `${agent.id}.md`);
+      fs.mkdirSync(path.dirname(notes), { recursive: true });
+      let text = '';
+      try { text = fs.readFileSync(notes, 'utf8'); } catch { /* neu */ }
+      // Nach Themen geordnet: nicht ans letzte Thema hängen, sondern unter „Neu“ sammeln.
+      const neu = text.match(/^##[ \t]+Neu[ \t]*\r?$/m);
+      if (neu) {
+        const ab = neu.index + neu[0].length;
+        const next = text.slice(ab).search(/^##\s/m);
+        const ende = next < 0 ? text.length : ab + next;
+        text = `${text.slice(0, ende).replace(/\s*$/, '\n')}${line}\n${next < 0 ? '' : `\n${text.slice(ende)}`}`;
+      } else {
+        const kopf = /^##\s/m.test(text) ? '\n## Neu\n' : '';
+        text = `${text ? text.replace(/\s*$/, '\n') : `# Notizen: ${agent.label}\n\n`}${kopf}${line}\n`;
+      }
+      writeAtomic(notes, text);
+    } else {
+      wissen?.mustWrite('handbuch');
+      const hb = wissen ? wissen.paths().handbuch : path.join(agenturDir, 'handbuch.md');
+      const text = fs.readFileSync(hb, 'utf8').replace(/\s*$/, '\n');
+      const head = text.match(/^## Gelernt aus Aufträgen[^\n]*\n/m);
+      let out;
+      if (!head) out = `${text}\n## Gelernt aus Aufträgen\n${line}\n`;
+      else {
+        // Ans Ende dieses Abschnitts, also vor die nächste Überschrift „## “.
+        const start = head.index + head[0].length;
+        const next = text.slice(start).search(/^## /m);
+        const end = next < 0 ? text.length : start + next;
+        const before = text.slice(0, end).replace(/\s*$/, '\n');
+        out = `${before}${line}\n${next < 0 ? '' : `\n${text.slice(end)}`}`;
+      }
+      writeAtomic(hb, out);
+    }
+  }
   // Lehre aus einem Auftrags-Bericht übernehmen (ins Handbuch oder in die Notizen eines Agenten)
   // oder verwerfen. Der Text kommt aus der Bericht-Datei, nicht aus der Oberfläche.
   ipcMain.handle('inbox:lesson', (_e, { file, index, apply }) => {
@@ -350,47 +393,7 @@ ${intervals}
     const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
     const lesson = meta.lessons?.[index];
     if (!lesson || lesson.state) return false;
-    if (apply) {
-      const d = new Date();
-      const line = `- ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}: ${String(lesson.text).replace(/\s+/g, ' ').trim()}`;
-      if (lesson.target === 'notiz') {
-        const agent = team.all().find((a) => a.id === lesson.agent);
-        if (!agent) throw new Error('Diesen Agenten gibt es nicht (mehr).');
-        wissen?.mustWrite('notizen');
-        const notes = path.join(wissen ? wissen.paths().notizen : path.join(agenturDir, 'notizen'), `${agent.id}.md`);
-        fs.mkdirSync(path.dirname(notes), { recursive: true });
-        let text = '';
-        try { text = fs.readFileSync(notes, 'utf8'); } catch { /* neu */ }
-        // Nach Themen geordnet: nicht ans letzte Thema hängen, sondern unter „Neu“ sammeln.
-        const neu = text.match(/^##[ \t]+Neu[ \t]*\r?$/m);
-        if (neu) {
-          const ab = neu.index + neu[0].length;
-          const next = text.slice(ab).search(/^##\s/m);
-          const ende = next < 0 ? text.length : ab + next;
-          text = `${text.slice(0, ende).replace(/\s*$/, '\n')}${line}\n${next < 0 ? '' : `\n${text.slice(ende)}`}`;
-        } else {
-          const kopf = /^##\s/m.test(text) ? '\n## Neu\n' : '';
-          text = `${text ? text.replace(/\s*$/, '\n') : `# Notizen: ${agent.label}\n\n`}${kopf}${line}\n`;
-        }
-        writeAtomic(notes, text);
-      } else {
-        wissen?.mustWrite('handbuch');
-        const hb = wissen ? wissen.paths().handbuch : path.join(agenturDir, 'handbuch.md');
-        const text = fs.readFileSync(hb, 'utf8').replace(/\s*$/, '\n');
-        const head = text.match(/^## Gelernt aus Aufträgen[^\n]*\n/m);
-        let out;
-        if (!head) out = `${text}\n## Gelernt aus Aufträgen\n${line}\n`;
-        else {
-          // Ans Ende dieses Abschnitts, also vor die nächste Überschrift „## “.
-          const start = head.index + head[0].length;
-          const next = text.slice(start).search(/^## /m);
-          const end = next < 0 ? text.length : start + next;
-          const before = text.slice(0, end).replace(/\s*$/, '\n');
-          out = `${before}${line}\n${next < 0 ? '' : `\n${text.slice(end)}`}`;
-        }
-        writeAtomic(hb, out);
-      }
-    }
+    if (apply) lehreAblegen(lesson);
     lesson.state = apply ? 'applied' : 'dismissed';
     writeAtomic(metaFile, JSON.stringify(meta, null, 2));
     return true;
@@ -441,5 +444,5 @@ ${intervals}
   let t;
   const ready = shellReady.then(() => ({ claude: shellEnv.ok, tempLocation }));
   fs.watch(inbox, () => { clearTimeout(t); t = setTimeout(() => send('inbox:changed'), 300); });
-  return { ready };
+  return { ready, lehreAblegen };
 }

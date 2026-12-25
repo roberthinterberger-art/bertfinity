@@ -598,6 +598,29 @@
       ],
     },
     {
+      id: 'schnittstelle', g: 'mehr', t: 'Schnittstelle für Kollegen', map: [],
+      s: 'Kollegen lesen mit ihrem eigenen Claude Code oder Cursor dein Agentur-Wissen und legen dir Aufträge in eine Liste. Solange du sie nicht einschaltest, ist sie aus.',
+      steps: [
+        'Menü „Bertfinity“ > „Schnittstelle für Kollegen …“: Wähl, was Kollegen lesen dürfen, und klick auf „Probe starten“. Das gilt erst nur auf diesem Mac.',
+        'Trag eine Person ein und schick ihr die Einrichtung und den Schlüssel. Beides fügt sie auf ihrem Mac im Programm „Terminal“ ein.',
+        'Mit „Für Kollegen öffnen …“ kommen sie im Büronetz herein, mit „Wieder zusperren“ nicht mehr. In einem anderen Netz macht Bertfinity von selbst wieder zu.',
+        'Unter „Aufträge“ startet nichts von selbst. „In Claude öffnen“ setzt den Text nur ins Eingabefeld, absenden musst du.',
+        'Unter „Vorschläge“ liegen Lehren von Kollegen. Sie gelten erst nach „Ins Wissen eintragen“.',
+        'Bertfinity muss offen und der Mac wach sein. „Sperren“ nimmt einer Person den Zugang sofort.',
+        'Noch in Erprobung: Getestet ist sie bisher nur auf einem Mac mit Claude Code, noch nicht mit mehreren Macs im Büronetz und nicht mit Cursor.',
+      ],
+      k: 'schnittstelle kollegen mcp server cursor claude code zugang schlüssel netz büro büronetz auftragsliste auftrag aufträge vorschlag lehre teilen sperren verbinden team',
+      show: [],
+      focus: { x: 150, y: 60, w: 180, h: 150 },
+      scene: () => [
+        box(196, 76, 64, 40, 'card', 'in1', 'Dein Wissen'),
+        box(284, 70, 56, 34, 'card', 'in2', 'Anna'),
+        box(284, 112, 56, 34, 'card', 'in3', 'Ben'),
+        box(216, 100, 36, 10, 'pill', 'move', 'Marke', [70, -10]),
+        box(284, 132, 40, 10, 'pill', 'move2', 'Auftrag', [-70, -20]),
+      ],
+    },
+    {
       id: 'spenden', g: 'mehr', t: 'Über Bertfinity und Spendenwand', map: [],
       s: 'Bertfinity ist kostenlos. Wer Danke sagen mag, spendet für einen guten Zweck seiner Wahl.',
       steps: [
@@ -1004,7 +1027,7 @@
       const show = h('button', 'hilfe-show', 'Zeig’s mir in der App');
       show.onclick = () => { closeHelp(true); startTour(t.show, { back: t.id }); };
       actions.append(show);
-    } else if (t.id === 'updates' || t.id === 'rueckfragen' || t.id === 'lightroom' || t.id === 'blender') {
+    } else if (t.id === 'updates' || t.id === 'rueckfragen' || t.id === 'lightroom' || t.id === 'blender' || t.id === 'schnittstelle') {
       actions.append(h('span', 'hilfe-note', 'Das steht im Menü „Bertfinity“ ganz oben links.'));
     }
     const i = T.indexOf(t);
@@ -1243,6 +1266,7 @@
   let offerEl = null;
   function offer() {
     if (localStorage.getItem(OFFER_KEY)) return;
+    if (document.querySelector('.modal-back:not([hidden])')) { setTimeout(offer, 2000); return; } // nicht über einen offenen Dialog legen
     localStorage.setItem(OFFER_KEY, '1');
     if (tourState || (root && !root.hidden)) return;
     offerEl = h('div', 'hilfe-offer');

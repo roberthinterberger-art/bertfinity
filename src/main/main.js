@@ -1,5 +1,5 @@
 // Bertfinity – Hauptprozess: Fenster, Terminal-Prozesse (PTY), IPC.
-const { app, BrowserWindow, ipcMain, shell, Menu, dialog, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, dialog, nativeImage, clipboard } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -240,6 +240,8 @@ ipcMain.handle('pty:atShell', (_e, { id }) => {
   const fg = sessions.get(id)?.proc.process || '';
   return path.basename(fg).replace(/^-/, '') === name;
 });
+// Strenger, nur für „In Claude öffnen“ bei Aufträgen von Kollegen: Läuft vorn nachweislich Claude?
+ipcMain.handle('pty:istClaude', (_e, { id }) => require('./vordergrund').istClaude(sessions.get(id)?.proc.pid));
 ipcMain.handle('transcript:read', (_e, { file, offset }) => require('./transcript').read(file, offset));
 ipcMain.handle('transcript:history', (_e, cwd) => require('./transcript').history(cwd));
 ipcMain.handle('transcript:context', (_e, file) => require('./transcript').context(file));
@@ -463,6 +465,12 @@ const tasks = require('./tasks')({
   labelPrefix: app.isPackaged ? 'com.bertfinity.task.' : 'com.bertfinity.dev.task.',
 });
 
+// Schnittstelle für Kollegen (Menü „Bertfinity“): Wissen lesen und Auftragsliste per MCP, freiwillig. Siehe schnittstelle.js.
+const schnittstelle = require('./schnittstelle')({
+  ipcMain, dataDir: DATA_DIR, team, wissen, shell, clipboard, send, lehreAblegen: tasks.lehreAblegen, version: app.getVersion(),
+});
+app.on('will-quit', () => schnittstelle.stop());
+
 // „Über Bertfinity“: Angaben für das Fenster in about.js. Die GitHub-Adresse ist fest.
 ipcMain.handle('app:info', () => ({
   version: app.getVersion(),
@@ -510,6 +518,7 @@ function buildMenu() {
         },
         { label: 'Lightroom Classic verbinden …', click: cmd('lightroom') },
         { label: 'Blender verbinden …', click: cmd('blender') },
+        { label: 'Schnittstelle für Kollegen …', click: cmd('schnittstelle') },
         {
           label: 'Mitteilungen',
           submenu: [
@@ -563,6 +572,7 @@ app.whenReady().then(() => {
   buildMenu();
   startHookServer();
   createWindow();
+  schnittstelle.init();
   tasks.ready.then(({ claude, tempLocation }) => {
     if (process.env.BF_SNAPSHOT || !win || win.isDestroyed()) return;
     const note = (message, detail) => dialog.showMessageBox(win, { type: 'info', message, detail });

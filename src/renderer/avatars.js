@@ -342,4 +342,21 @@
     if (agent?.custom || !Object.hasOwn(FIGURES, id)) return FIGURES.custom(id) + fig3d(agent?.color ? `custom-${agent.color}` : 'custom');
     return FIGURES[id]() + fig3d(id);
   };
+
+  // Figur an der Tür für „Schnittstelle für Kollegen“: Die Leitung ist der Türsteher. Drei Bilder, die sich in der Form
+  // unterscheiden, nicht nur in der Farbe: zu (Tür zu, Figur schläft), probe (Spalt offen, Figur wach),
+  // offen (Tür weit auf, Figur winkt). „steht“ = gestört: Tür zu, Figur mit Ausrufezeichen.
+  // d/D = Türblatt hell/dunkel, y = Licht und Klinke, m = Rahmen. Bewegung und Farben: styles.css (.tuer).
+  const TUER = {
+    zu: ['....mmmmmmmmmmmmmm', '....mddddddddddddm', ...Array(6).fill('....mdDDDDddDDDDdm'), '....mddddddddddddm', '....mddddddddddddm', '....mddddddddddydm', '....mddddddddddydm',
+      ...Array(6).fill('....mdDDDDddDDDDdm'), '....mddddddddddddm', '....mddddddddddddm'],
+    offen: ['....mmmmmmmmmmmmmm', 'd...myyyyyyyyyyyym', 'ddd.myyyyyyyyyyyym', ...Array(7).fill('dDDdmyyyyyyyyyyyym'), 'dddymyyyyyyyyyyyym', ...Array(7).fill('dDDdmyyyyyyyyyyyym'), 'dddd.yyyyyyyyyyyy.', 'dd..yyyyyyyyyyyyyy'],
+  };
+  const SCHLAF = `<g class="av-idle">${g('', 13, ['.......kkk....kkk.......'])}${SMILE}</g>`;
+  window.tuerFor = (zustand) => {
+    let figur = FIGURES.claude();
+    if (zustand === 'zu') figur = figur.replace(FACE.idle, SCHLAF).replace('</svg>', `${g('tuer-z', 0, ['.................kkkkk..', '....................k...', '...................k....', '..................k.....', '.................kkkkk..'])}</svg>`);
+    const stand = zustand === 'offen' ? ' px-work' : zustand === 'steht' ? ' px-wait' : '';
+    return `<div class="tuer tuer-${zustand}${stand}" aria-hidden="true">${figur}<svg class="av tuer-bild" viewBox="0 0 18 24" shape-rendering="crispEdges">${g('', 2, TUER[zustand] || TUER.zu)}</svg></div>`;
+  };
 })();

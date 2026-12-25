@@ -768,6 +768,79 @@ button.agent:hover { border-color: #3a3c42; }
 .lr-ok { color: var(--text); }
 .lr-legal { margin: 2px 0 0; font-size: 11px; line-height: 1.45; color: var(--muted); }
 
+/* ---------- Schnittstelle für Kollegen (schnittstelle.js, nutzt .lr-*, .mr-* und .manage-section mit) ---------- */
+.ss-inhalt, .ss-teil { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ss-teil:empty { display: none; }
+.schnittstelle.ss-eigen :is(.ss-reiter, .ss-fuss) { display: none; }
+/* Fest oben, damit die Reiter beim Wechseln nicht springen; der Zustandskasten ist der einzige richtige Kasten. */
+.modal.schnittstelle { align-self: start; }
+.modal.schnittstelle:focus { outline: none; }
+.schnittstelle input[type=checkbox] { color-scheme: dark; }
+.schnittstelle .ss-reiter { display: grid; grid-template-columns: repeat(3, 1fr); align-self: stretch; flex: none; }
+.ss-eigen .ss-oben-fest { display: none; }
+.ss-punkt { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--idle); }
+.ss-zustand { display: flex; align-items: center; gap: 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.ss-zustand[data-z=offen] { border-color: color-mix(in srgb, var(--on) 55%, var(--line)); }
+.ss-zustand[data-z=steht] { border-color: color-mix(in srgb, var(--off) 55%, var(--line)); }
+.ss-ztext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ss-ztext strong { font-size: 16px; line-height: 1.3; }
+.ss-ztext > span { font-size: 12.5px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+.ss-ztext .actions { margin-top: 8px; flex-wrap: wrap; }
+.tuer { flex: none; display: flex; align-items: flex-end; }
+.tuer svg.av { width: 96px; height: 96px; filter: none; }
+.tuer svg.tuer-bild { width: 72px; margin-left: -4px; }
+.tuer .d { fill: color-mix(in srgb, var(--c-orange) 48%, #000); }
+.tuer .D { fill: color-mix(in srgb, var(--c-orange) 32%, #000); }
+.tuer .tuer-z .k { fill: var(--muted); }
+.tuer-zu .av-claude { opacity: .8; }
+/* Ruhig: nur das Blinzeln bleibt, im offenen Zustand winkt die Figur langsam. */
+.tuer :is(.av-bob, .av-fx, .av-bubble) { animation: none !important; }
+.tuer.px-work .av-fx.fa { opacity: 1; }
+.tuer.px-work .av-arm { animation-duration: 2.4s !important; }
+.ss-zeile { padding: 12px 2px 2px; border-top: 1px solid var(--line); min-width: 0; }
+.ss-zeile + .ss-neu { margin-top: 2px; padding-top: 12px; border-top: 1px solid var(--line); }
+.manage-section + .ss-zeile { border-top: 0; padding-top: 0; }
+.ss-karte { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; min-width: 0; }
+.ss-ganzwort { white-space: nowrap; }
+.schnittstelle .ss-sicher { border-color: var(--accent); color: var(--accent); }
+.ss-achtung { margin: 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 9px; font-size: 12.5px; line-height: 1.45; }
+.schnittstelle .actions .ss-leise { border-color: transparent; background: none; }
+.ss-teile { display: flex; flex-direction: column; gap: 8px; }
+.schnittstelle .ss-teile .check { align-items: flex-start; }
+.ss-teile small { display: block; margin-top: 1px; font-size: 11.5px; }
+.ss-person { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ss-person .mr-text { flex: 1 1 200px; }
+.schnittstelle .mr-name { overflow-wrap: anywhere; }
+.schnittstelle .mr-desc { white-space: normal; overflow-wrap: anywhere; }
+.ss-neu { display: flex; gap: 8px; }
+.ss-neu input { flex: 1; min-width: 0; }
+.ss-gut summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.ss-gut .lr-list { margin-top: 8px; }
+.ss-paar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ss-paar .ss-karte { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.ss-paar .actions { margin-top: auto; padding-top: 6px; }
+.ss-extra { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ss-extra:empty { display: none; }
+.ss-ende { display: flex; flex-direction: column; gap: 6px; }
+.ss-auftrag summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.ss-auftrag summary::after { content: '›'; flex: none; color: var(--muted); }
+.ss-auftrag[open] summary::after { rotate: 90deg; }
+.ss-stand { flex: none; max-width: 45%; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.ss-text { font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto; }
+.ss-text.ss-voll { max-height: none; overflow: visible; }
+.ss-ganz { margin-top: 8px; }
+.ss-antwort { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ss-ort { margin-top: 4px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.ss-akt { margin-top: 10px; flex-wrap: wrap; }
+.ss-vorschlag { display: flex; flex-direction: column; gap: 4px; }
+.ss-fertig { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.memory-btn.ss-hinweis { margin-top: auto; }
+.ss-hinweis + #memoryBtn { margin-top: 0; }
+.ss-hinweis .ss-hinweis-text { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.ss-hinweis .ss-neuzahl { flex: none; color: var(--accent); }
+.ss-hinweis[data-z=offen] .ss-punkt { background: var(--on); }
+.ss-hinweis[data-z=steht] .ss-punkt { background: var(--off); }
+
 /* ---------- Ziele-Graph (ziele.js) ---------- */
 .modal.ziele { width: min(1400px, 100%); height: calc(100vh - 84px); max-height: none; overflow: hidden; padding: 14px 16px; gap: 10px; }
 .ziele-kopf { display: flex; align-items: center; gap: 14px; }
