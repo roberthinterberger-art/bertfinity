@@ -1536,39 +1536,59 @@ const BROWSER_PROMPT = 'Öffne bitte mit Claude in Chrome ein Browserfenster, da
   + '(tabs_context_mcp mit createIfEmpty). Gibt es schon eines, lege darin einen neuen Tab an. '
   + 'Lass es offen, rufe noch keine Seite auf und warte, was ich dort brauche. '
   + 'Ist Claude in Chrome nicht verfügbar, sag mir kurz, was fehlt (Erweiterung oder /chrome).';
-let openingBrowser = false;
-async function openBrowser(tab) {
-  if (tab.handoff) return noticeBox('Das Gespräch wird gerade an Claude Desktop übergeben.');
-  if (tab.composerSending) return;
+let sendingButton = false;
+// Schickt einen fertigen Text oder Befehl an Claude in diesem Tab. true, wenn abgesendet.
+async function sendToClaude(tab, text) {
+  if (tab.handoff) { noticeBox('Das Gespräch wird gerade an Claude Desktop übergeben.'); return false; }
+  if (tab.composerSending) return false;
+  let sent = false;
   if (tab.starting) await tab.starting.catch(() => {});
-  if (!tab.claudeRunning && tab.ptyId && !await bf.pty.atShell(tab.ptyId)) return noticeBox('In diesem Tab läuft gerade etwas anderes. Bitte danach noch einmal klicken.');
-  if (!await ensureClaude(tab)) return;
+  if (!tab.claudeRunning && tab.ptyId && !await bf.pty.atShell(tab.ptyId)) { noticeBox('In diesem Tab läuft gerade etwas anderes. Bitte danach noch einmal klicken.'); return false; }
+  if (!await ensureClaude(tab)) return false;
   // Nie in eine Rückfrage oder einen Entwurf hinein absenden.
   const pty = tab.ptyId;
   const free = () => { const f = composer.find(tab); return !tab.closed && tab.ptyId === pty && f && !f.draft; };
   const t0 = Date.now();
   while (!free() && Date.now() - t0 < 1500) await sleep(60);
-  if (tab.closed) return;
-  if (!free() || tab.composerSending || tab.handoff) return noticeBox('Claudes Eingabezeile ist nicht frei. Bitte den Text dort absenden oder löschen, offene Rückfragen beantworten und noch einmal klicken.');
+  if (tab.closed) return false;
+  if (!free() || tab.composerSending || tab.handoff) { noticeBox('Claudes Eingabezeile ist nicht frei. Bitte den Text dort absenden oder löschen, offene Rückfragen beantworten und noch einmal klicken.'); return false; }
   tab.composerSending = true;
   try {
-    tab.term.paste(BROWSER_PROMPT);
+    tab.term.paste(text);
     const t1 = Date.now();
     while (!composer.find(tab)?.draft && Date.now() - t1 < 2000) await sleep(60);
     await sleep(250);
     if (!tab.closed && tab.ptyId === pty && composer.find(tab)?.draft) {
       bf.pty.write(pty, '\r');
+      sent = true;
       const t2 = Date.now();
       while (composer.find(tab)?.draft && Date.now() - t2 < 1500) await sleep(60);
     }
   } finally { tab.composerSending = false; }
+  return sent;
 }
-$('#browserBtn').onclick = async () => {
-  if (!active || openingBrowser) return;
+// Für Knöpfe, die etwas an Claude schicken: immer nur einer zugleich, im Spiel-Tab in einem neuen Tab.
+async function withButton(fn) {
+  if (!active || sendingButton) return;
   if (active.game) createTab();
-  openingBrowser = true;
-  try { await openBrowser(active); } finally { openingBrowser = false; }
-};
+  sendingButton = true;
+  try { await fn(active); } finally { sendingButton = false; }
+}
+$('#browserBtn').onclick = () => withButton((tab) => sendToClaude(tab, BROWSER_PROMPT));
+
+// ---------- Am iPhone weitermachen ----------
+// Claudes eigene Fernsteuerung (/remote-control): Das Gespräch läuft weiter hier am Mac, die Claude-App
+// zeigt es nur. Die Zustimmung beim ersten Mal gibt der Nutzer selbst im Terminal, nie Bertfinity.
+// Ist das Gespräch schon verbunden, zeigt derselbe Befehl QR-Code und „Trennen“. Ohne Namen schicken:
+// Claude Code 2.1.358 nimmt einen Text dahinter als Auftrag und fängt an zu arbeiten.
+$('#phoneBtn').onclick = () => withButton(async (tab) => {
+  const again = tab.phone && tab.phone === tab.sessionId;
+  if (!await sendToClaude(tab, '/remote-control')) return;
+  if (tab === active) focusTerminal(); // sonst löst Enter bei Claudes Zustimmungsfrage den Knopf noch einmal aus
+  if (again) return;
+  tab.phone = tab.sessionId;
+  setNote(tab, 'quiet', 'Am iPhone: Claude-App öffnen (gleiches Claude-Konto), auf „Code“ tippen und dieses Gespräch wählen. Fragt Claude hier zuerst nach deiner Zustimmung, bestätige sie im Terminal. Dieser Tab muss offen und der Mac wach bleiben. Erscheint das Gespräch am iPhone nicht, schalte oben rechts das „Ausgabefeld“ aus: Im Terminal steht dann der Grund.');
+});
 
 // ---------- In Claude Desktop weitermachen ----------
 // Stand speichern lassen, Claude im Tab beenden, Gespräch mit `claude --desktop` übergeben.

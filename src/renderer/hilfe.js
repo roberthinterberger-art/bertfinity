@@ -35,7 +35,7 @@
     recent: { x: 4, y: 76, w: 80, h: 13 },
     kunde: { x: 4, y: 89, w: 80, h: 13 },
     tree: { x: 4, y: 102, w: 80, h: 62 },
-    memory: { x: 4, y: 225, w: 80, h: 43 },
+    memory: { x: 4, y: 214, w: 80, h: 56 },
     tabs: { x: 88, y: 34, w: 206, h: 16 },
     toggles: { x: 296, y: 35, w: 82, h: 14 },
     term: { x: 90, y: 52, w: 288, h: 186 },
@@ -213,28 +213,30 @@
       ],
       focus: { x: 0, y: 140, w: 220, h: 130 },
       scene: () => [
-        cur(40, 234),
+        cur(40, 225),
         box(118, 168, 70, 48, 'card note', 'move2', 'Stand\nfertig: Logo\noffen: Farben\nweiter: Flyer', [-80, 50]),
         box(118, 150, 22, 15, 'folder', 'in1'),
         box(135, 147, 7, 7, 'tag', 'pop'),
       ],
     },
     {
-      id: 'browser', g: 'claude', t: 'Browser und Claude Desktop', map: ['memory'],
-      s: 'Zwei Knöpfe unten links verbinden Claude mit Chrome und mit der Claude-App.',
+      id: 'browser', g: 'claude', t: 'Browser, Claude Desktop und iPhone', map: ['memory'],
+      s: 'Drei Knöpfe unten links verbinden Claude mit Chrome, mit der Claude-App am Mac und mit deinem iPhone.',
       steps: [
         '„Browser öffnen“: Claude öffnet ein Chrome-Fenster, das es selbst bedienen kann. Dafür braucht Chrome die Erweiterung „Claude in Chrome“.',
         '„Claude Desktop“: speichert den Stand, beendet Claude im Tab und öffnet das Gespräch in der Claude-App. Braucht Claude Desktop und ein Claude-Abo.',
+        '„Am iPhone“: führt das Gespräch in der Claude-App weiter. Dort auf „Code“ tippen und das Gespräch wählen. Alles läuft weiter an deinem Mac: Der Tab muss offen und der Mac wach bleiben. Solange verbunden ist, liegt der Gesprächsverlauf auch bei Anthropic, und wer in dein Claude-Konto kommt, kann mitschreiben. Noch ein Klick auf den Knopf zeigt den QR-Code und „Trennen“. Braucht ein Claude-Abo und am iPhone dasselbe Konto.',
       ],
-      k: 'browser chrome internet webseite desktop claude app übergeben',
+      k: 'browser chrome internet webseite desktop claude app übergeben iphone ipad handy telefon unterwegs mobil qr fernsteuerung remote control',
       show: [
         { sel: '#browserBtn', title: 'Browser öffnen', text: 'Claude öffnet ein Chrome-Fenster, das es steuern kann.' },
         { sel: '#desktopBtn', title: 'Claude Desktop', text: 'Gibt das Gespräch an die Claude-App weiter.' },
+        { sel: '#phoneBtn', title: 'Am iPhone', text: 'Führt das Gespräch in der Claude-App am iPhone weiter.' },
       ],
       focus: { x: 0, y: 150, w: 240, h: 120 },
       scene: () => [
-        cur(40, 250),
-        ring({ x: 6, y: 247, w: 76, h: 9 }, 'glow'),
+        cur(40, 240),
+        ring({ x: 6, y: 236, w: 76, h: 9 }, 'glow'),
         box(112, 168, 110, 72, 'win', 'pop'),
         fig('claude', 'work', 150, 192, 34, 'pop'),
       ],
@@ -742,7 +744,7 @@
     { sel: '#usage', title: 'Nutzungslimit', text: 'Wie viel von deinem Claude-Abo verbraucht ist: oben die laufende Sitzung, unten die Woche. Rot wird es ab 90 Prozent.' },
     { sel: '#composer, #terminal', title: 'Lightroom Classic', text: 'Claude kann auch in Lightroom arbeiten. Für Adobe® Lightroom® Classic richtest du im Menü „Bertfinity“ > „Lightroom Classic verbinden …“ die Fotobrücke ein. Dann sagst du einfach: „Mach das ausgewählte Foto heller“ oder „Exportier die Auswahl fürs Web“. Gelöscht wird dort nie etwas.' },
     { sel: '#memoryBtn', title: 'Stand merken', text: 'Bevor du Schluss machst: Claude schreibt den Stand auf. Später sagst du einfach „weiter“.' },
-    { sel: '#browserBtn, #desktopBtn', title: 'Browser und Claude Desktop', text: '„Browser öffnen“ gibt Claude ein Chrome-Fenster, das es selbst steuern kann. „Claude Desktop“ gibt das Gespräch an die Claude-App weiter.' },
+    { sel: '#browserBtn, #desktopBtn, #phoneBtn', title: 'Browser, Claude Desktop und iPhone', text: '„Browser öffnen“ gibt Claude ein Chrome-Fenster, das es selbst steuern kann. „Claude Desktop“ gibt das Gespräch an die Claude-App weiter. „Am iPhone“ führt das Gespräch unterwegs in der Claude-App weiter.' },
     { sel: '#brand', title: 'Über Bertfinity', text: 'Ein Klick aufs Logo zeigt Version, Updates und die Spendenwand. Bertfinity ist kostenlos.' },
     { sel: '#helpBtn', title: 'Hier findest du alles wieder', text: 'Hinter dem Fragezeichen steckt die Hilfe mit allen Themen, oder du drückst ⌘?. Viel Spaß!' },
   ];
@@ -775,9 +777,10 @@
       add('m-thumb' + (i === 1 ? ' img' : ''), 9, 113 + i * 8, 4, 4);
       add('m-ln', 16, 114 + i * 8, [42, 34, 50, 28, 38, 32][i], 2.5);
     }
-    add('m-btn big', 6, 228, 76, 16, 'Stand merken');
-    add('m-btn', 6, 247, 76, 9, 'Browser öffnen');
-    add('m-btn', 6, 258, 76, 9, 'Claude Desktop');
+    add('m-btn big', 6, 217, 76, 16, 'Stand merken');
+    add('m-btn', 6, 236, 76, 9, 'Browser öffnen');
+    add('m-btn', 6, 247, 76, 9, 'Claude Desktop');
+    add('m-btn', 6, 258, 76, 9, 'Am iPhone');
     add('m-tabline', 88, 48.5, 292, 0.6);
     add('m-tab', 92, 37, 48, 11.5, 'Terminal');
     add('m-plus', 144, 37, 10, 10, '+');

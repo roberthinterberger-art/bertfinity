@@ -173,6 +173,12 @@ Gut zu wissen:
 - „Claude Desktop“ (unten links): speichert den Stand,
   beendet Claude im Tab und öffnet das Gespräch in Claude Desktop.
   Braucht Claude Desktop, ein Claude-Abo und Claude Code ab 2.1.285.
+- „Am iPhone“ (unten links): führt das Gespräch in der Claude-App am iPhone
+  oder iPad weiter (dort „Code“ antippen, gleiches Claude-Konto). Es läuft
+  weiter am Mac: Der Tab muss offen und der Mac wach bleiben. Noch ein
+  Klick zeigt den QR-Code und „Trennen“. Solange verbunden ist, liegt der
+  Gesprächsverlauf auch bei Anthropic, und wer in dein Claude-Konto kommt,
+  kann mitschreiben. Braucht ein Claude-Abo.
 - Nutzungslimit (rechts über den Skills): zwei blaue Balken zeigen, wie
   viel von der aktuellen Sitzung (5 Stunden) und der Woche verbraucht
   ist. Mit der Maus darüber steht, wann es zurückgesetzt wird. Die Werte

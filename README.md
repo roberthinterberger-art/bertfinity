@@ -60,7 +60,7 @@ Die Entwicklungsversion nutzt eigene Daten (`~/Library/Application Support/Bertf
 | Stand merken | Claude hält den Stand fest: privat in seinem Memory und den Projektstand zusätzlich in `<Projekt>/.bertfinity/stand.md` (für alle, die den Ordner haben, z. B. in der Cloud; bekommt Claude beim Start automatisch). Der Ordner bekommt das orange Finder-Etikett |
 | Updates | Sucht einmal am Tag auf GitHub nach einer neuen Version, lädt sie auf Wunsch, prüft die Signatur und startet neu (abschaltbar im App-Menü) |
 | Hilfe | Hilfe-Zentrale (⌘? oder Fragezeichen oben) mit Themen, Suche und kleinen Szenen mit den Pixel-Figuren, „Zeig's mir“ zeigt die Stelle in der App; beim ersten Start ein kurzer Rundgang |
-| Browser / Claude Desktop | Chrome mit „Claude in Chrome“ öffnen, Gespräch an Claude Desktop übergeben |
+| Browser / iPhone / Claude Desktop | Chrome mit „Claude in Chrome“ öffnen, Gespräch in der Claude-App am iPhone weiterführen (Claudes Remote Control, läuft weiter am Mac), Gespräch an Claude Desktop übergeben |
 
 Für Agenten und Entwickler: siehe [AGENTS.md](AGENTS.md).
 

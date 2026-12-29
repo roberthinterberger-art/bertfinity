@@ -85,7 +85,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .memory-btn.small-btn { height: 27px; margin-top: 0; white-space: nowrap; } /* halb so hoch */
 .memory-btn svg { flex: none; }
-#desktopBtn { margin-bottom: 12px; }
+#phoneBtn { margin-bottom: 12px; }
 .memory-btn:hover { border-color: var(--accent); color: var(--accent); }
 
 /* ---------- Layout ---------- */
