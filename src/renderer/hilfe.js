@@ -247,7 +247,8 @@
       steps: [
         'Einmal einrichten: Codex installieren (im Terminal „brew install --cask codex“). Beim ersten Start meldest du dich mit deinem ChatGPT-Konto an.',
         '„Mit Codex weiter“ unten links, oder der Knopf im roten Hinweis, wenn Claudes Limit erreicht ist: Ein neuer Tab öffnet sich, und Codex kennt den letzten Teil des Gesprächs, den Projektstand, das Agentur-Handbuch und den Kunden.',
-        'Codex arbeitet im reinen Terminal. Die Agenten, die Skills und die Lämpchen gehören zu Claude.',
+        'Codex schlüpft je nach Aufgabe in die Rollen deiner Agenten (Design, Redaktion, QA …) und liest deren Anweisung und Notizen. Es ist aber ein Codex, der die Rollen wechselt: Die Figuren oben leuchten nur bei Claude.',
+        'Schreiben kannst du auch bei Codex im Eingabefeld. Codex’ Antworten stehen im Terminal, ebenso seine Rückfragen: Klick dafür ins Terminal.',
         '„Zurück zu Claude“ (derselbe Knopf im Codex-Tab): Claude bekommt einen Bericht, was mit Codex passiert ist.',
         'Wichtig: Was Codex bekommt und liest, geht an OpenAI. Überleg das bei Kundenprojekten vorher.',
       ],

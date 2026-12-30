@@ -28,7 +28,7 @@ const wissen = require('./wissen')({ ipcMain, shell, dialog, getWin: () => win, 
 // Rückfragen von Claude (Menü „Bertfinity“): Einstellungsdatei für `claude` in den Tabs.
 const rueckfragen = require('./rueckfragen')({ dataDir: DATA_DIR, pluginDir: PLUGIN_DIR });
 // Mit Codex (OpenAI) weitermachen, wenn Claudes Limit erreicht ist: Übergabe, Limit, Rückweg. Siehe codex.js.
-require('./codex')({ ipcMain, dataDir: DATA_DIR, wissen, version: app.getVersion() });
+require('./codex')({ ipcMain, dataDir: DATA_DIR, wissen, team, pluginDir: PLUGIN_DIR, version: app.getVersion() });
 // Blender verbinden (Menü „Bertfinity“): offizieller Connector von Blender Lab, freiwillig. Siehe blender.js.
 const blender = require('./blender')({
   dataDir: DATA_DIR,

@@ -34,7 +34,7 @@ async function zuCodex(tab) {
   };
   // Einmal klar sagen, dass Daten zu einem anderen Anbieter gehen.
   if (localStorage.getItem('bf.codexOk') === '1') { start(); return; }
-  confirmBox('Mit Codex weitermachen? Bertfinity gibt Codex den letzten Teil dieses Gesprächs, den Projektstand, das Agentur-Handbuch und die Marke des gewählten Kunden mit. Diese Daten und alle Dateien, die Codex öffnet (auch Kundenunterlagen und Notizen der Agenten), gehen an OpenAI. Bei Kundenprojekten bitte vorher überlegen, ob das in Ordnung ist. Diese Frage kommt nur beim ersten Mal.', 'Mit Codex weiter', () => {
+  confirmBox('Mit Codex weitermachen? Bertfinity gibt Codex den letzten Teil dieses Gesprächs, den Projektstand, das Agentur-Handbuch, die Liste deiner Agenten und die Marke des gewählten Kunden mit. Diese Daten und alle Dateien, die Codex öffnet (auch Kundenunterlagen und Notizen der Agenten), gehen an OpenAI. Bei Kundenprojekten bitte vorher überlegen, ob das in Ordnung ist. Diese Frage kommt nur beim ersten Mal.', 'Mit Codex weiter', () => {
     try { localStorage.setItem('bf.codexOk', '1'); } catch { /* egal */ }
     start();
   });

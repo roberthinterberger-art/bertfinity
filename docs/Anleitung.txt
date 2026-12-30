@@ -186,7 +186,10 @@ Gut zu wissen:
 - „Mit Codex weiter“ (unten links, und im Hinweis, wenn Claudes Limit
   erreicht ist): Codex von OpenAI macht in einem neuen Tab an derselben
   Stelle weiter. Bertfinity gibt ihm den letzten Teil des Gesprächs, den
-  Projektstand, das Handbuch und den Kunden mit. Das alles und die
+  Projektstand, das Handbuch und den Kunden mit. Codex übernimmt je nach
+  Aufgabe die Rollen deiner Agenten und liest deren Anweisung und
+  Notizen (die Figuren leuchten nur bei Claude). Schreiben kannst du im
+  Eingabefeld, die Antworten stehen im Terminal. Das alles und die
   Dateien, die Codex liest, gehen an OpenAI. „Zurück zu Claude“ im
   Codex-Tab gibt Claude einen Bericht. Rechts stehen dann auch die
   Balken für das Limit von Codex. Braucht Codex (im Terminal:
