@@ -98,7 +98,7 @@ function parse(line) {
     const out = [];
     for (const b of content) {
       if (b.type === 'text' && b.text.trim()) out.push({ k: 'text', text: b.text, id: d.uuid });
-      if (b.type === 'tool_use') out.push({ k: 'tool', name: b.name, detail: toolDetail(b.name, b.input), file: toolFile(b.name, b.input), id: b.id });
+      if (b.type === 'tool_use') out.push({ k: 'tool', name: b.name, detail: toolDetail(b.name, b.input), roh: b.name === 'Bash' && !b.input?.description, file: toolFile(b.name, b.input), id: b.id });
     }
     return out;
   }

@@ -83,6 +83,10 @@
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>
         Am iPhone
       </button>
+      <button class="memory-btn small-btn" id="codexBtn">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>
+        <span id="codexLabel">Mit Codex weiter</span>
+      </button>
     </aside>
 
     <section class="terminal-wrap">
@@ -97,6 +101,7 @@
       </div>
       <div class="tab-note" id="tabNote" role="status" hidden>
         <span class="tn-text" id="tabNoteText"></span>
+        <button class="tn-codex" id="tabNoteCodex" hidden>Mit Codex weitermachen</button>
         <button class="ghost" id="tabNoteClose">Ausblenden</button>
       </div>
       <div class="fortschritt" id="fortschritt" hidden>
@@ -130,6 +135,10 @@
         <div class="usage-row" id="usage5h"><span class="usage-label">Sitzung</span><span class="usage-bar"><i></i></span><span class="usage-reset"></span><span class="usage-pct"></span></div>
         <div class="usage-row" id="usage7d"><span class="usage-label">Woche</span><span class="usage-bar"><i></i></span><span class="usage-reset"></span><span class="usage-pct"></span></div>
       </div>
+      <div class="usage usage-codex" id="usageCodex" hidden>
+        <div class="usage-name">Codex</div>
+        <div id="usageCodexRows"></div>
+      </div>
       <div class="panel-head">Skills <span class="count" id="skillCount"></span></div>
       <input class="filter" id="skillFilter" placeholder="Filtern …" spellcheck="false">
       <div class="skills" id="skills"></div>
@@ -147,6 +156,7 @@
   <script src="composer.js"></script>
   <script src="chatview.js"></script>
   <script src="work.js"></script>
+  <script src="codex.js"></script>
   <script src="manage.js"></script>
   <script src="wissen.js"></script>
   <script src="hilfe.js"></script>

@@ -183,6 +183,14 @@ Gut zu wissen:
   viel von der aktuellen Sitzung (5 Stunden) und der Woche verbraucht
   ist. Mit der Maus darüber steht, wann es zurückgesetzt wird. Die Werte
   kommen, sobald Claude im Tab einmal geantwortet hat. Nur mit Claude-Abo.
+- „Mit Codex weiter“ (unten links, und im Hinweis, wenn Claudes Limit
+  erreicht ist): Codex von OpenAI macht in einem neuen Tab an derselben
+  Stelle weiter. Bertfinity gibt ihm den letzten Teil des Gesprächs, den
+  Projektstand, das Handbuch und den Kunden mit. Das alles und die
+  Dateien, die Codex liest, gehen an OpenAI. „Zurück zu Claude“ im
+  Codex-Tab gibt Claude einen Bericht. Rechts stehen dann auch die
+  Balken für das Limit von Codex. Braucht Codex (im Terminal:
+  brew install --cask codex) und ein ChatGPT-Konto.
 - „Auftrag geben“ (oben rechts): Für größere Aufgaben, bei denen mehrere
   Agenten helfen sollen. Claude plant als Projektleiter, zeigt dir den
   Plan, stellt dir am Anfang alle wichtigen Fragen auf einmal,

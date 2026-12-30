@@ -126,6 +126,13 @@ contextBridge.exposeInMainWorld('bf', {
     setProject: (project, id) => ipcRenderer.invoke('kunden:setProject', { project, id }),
     setTab: (tab, id) => ipcRenderer.invoke('kunden:setTab', { tab, id }),
   },
+  // Mit Codex weitermachen und zurück (main/codex.js). name = Dateiname der Übergabe.
+  codex: {
+    status: () => ipcRenderer.invoke('codex:status'),
+    uebergabe: (o) => ipcRenderer.invoke('codex:uebergabe', o),
+    weiter: (name) => ipcRenderer.invoke('codex:weiter', name),
+    zurueck: (name) => ipcRenderer.invoke('codex:zurueck', name),
+  },
   // Blender verbinden (main/blender.js): Connector einrichten und ausschalten.
   blender: {
     status: () => ipcRenderer.invoke('blender:status'),

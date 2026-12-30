@@ -43,13 +43,15 @@ bf.pty.onExit(({ id }) => {
   if (!tab || tab.ptyId !== id || tab.closed) return;
   tab.ptyId = null;
   tab.claudeRunning = false;
+  tab.codexRunning = false;
   resetAgents(tab);
   tab.term.write('\r\n\x1b[2m[Shell beendet – Taste drücken für neue Shell]\x1b[0m\r\n');
   const once = tab.term.onKey(() => { once.dispose(); startShell(tab, tab.project); });
 });
 
 // restore: { id, cwd, transcript } eines früheren Gesprächs, das in diesem Tab weiterlaufen soll.
-function createTab(project, restore) {
+// codex: { befehl, kunde, info } = in diesem Tab läuft Codex statt Claude (codex.js).
+function createTab(project, restore, codex) {
   const key = `t${++tabCounter}`;
   const host = document.createElement('div');
   host.className = 'term-host';
@@ -93,11 +95,31 @@ function createTab(project, restore) {
   tab.btn = btn;
 
   activateTab(tab);
-  if (restore) resumeIn(tab, project, restore);
+  if (codex) codexIn(tab, project, codex);
+  else if (restore) resumeIn(tab, project, restore);
   else if (project) openProjectIn(tab, project);
   else startShell(tab);
   return tab;
 }
+
+// Codex im Tab starten (wie resumeIn, nur mit fremdem Befehl aus main/codex.js).
+async function codexIn(tab, project, { befehl, kunde, info }) {
+  tab.codex = info;
+  tab.codexRunning = !!befehl;
+  tab.codexAt = Date.now();
+  tab.project = project || null;
+  tab.treeOpen = new Set();
+  tab.treeSel = null;
+  tab.kunde = kunde ?? null;
+  if (project) refreshAutoKunde(tab);
+  if (tab === active) { currentProject = tab.project; renderKunde(); renderProjectPanel(); loadSkills(); }
+  renderTabs();
+  await startShell(tab, project, befehl);
+  tab.codexAt = Date.now();
+  if (tab.project && tab.project === project) watchFiles(tab);
+}
+// Codex zeichnet beim Arbeiten ständig; Statusmeldungen wie von Claude gibt es nicht.
+const codexArbeitet = (tab) => !!tab.codexRunning && Date.now() - tab.lastOutput < 2500;
 
 // ---------- Frühere Gespräche (Sprechblase mit Kreispfeil im Tab) ----------
 // Zeigt die letzten Gespräche des Projektordners (Claude speichert sie ohnehin) und setzt
@@ -180,7 +202,7 @@ function resumeFromHistory(tab, h, open) {
   if (open) { activateTab(open); return; }
   const r = { id: h.id, cwd: h.cwd || tab.project, transcript: h.transcript };
   // Läuft im Tab schon ein Gespräch mit Inhalt (oder arbeitet Claude), nichts davon wegnehmen.
-  const inUse = tab.claudeState !== 'off' || tab.running.size > 0 || (tab.claudeRunning && tab.prompted);
+  const inUse = tab.codexRunning || tab.claudeState !== 'off' || tab.running.size > 0 || (tab.claudeRunning && tab.prompted);
   if (inUse) createTab(tab.project, r);
   else resumeIn(tab, tab.project, r);
 }
@@ -197,8 +219,9 @@ function saveTabs() {
   const list = [...tabs.values()].filter((t) => !t.game).map((t) => ({
     project: t.project || null,
     resume: t.resume || null,
+    codex: t.codex ? { ...t.codex, laeuft: !!t.codexRunning } : undefined,
     active: t === active || undefined,
-  })).filter((t) => t.project || t.resume);
+  })).filter((t) => t.project || t.resume || t.codex);
   try { localStorage.setItem('bf.tabs', JSON.stringify(list)); } catch { /* egal */ }
 }
 
@@ -207,12 +230,30 @@ async function restoreTabs() {
   try { list = JSON.parse(localStorage.getItem('bf.tabs') || '[]'); } catch { /* kaputt: neu anfangen */ }
   if (!Array.isArray(list)) list = [];
   let activeTab = null;
-  for (const t of list.slice(0, 12)) {
+  // Codex-Gespräche gleichzeitig nachschlagen, höchstens 8 s: Codex darf den Start nicht aufhalten.
+  const codexInfo = (c) => (c && typeof c.name === 'string' ? {
+    name: c.name, from: UUID.test(c.from || '') ? c.from : null,
+    transcript: typeof c.transcript === 'string' ? c.transcript : null, cwd: typeof c.cwd === 'string' ? c.cwd : null,
+  } : null);
+  const codexWeiter = list.map((t) => (codexInfo(t?.codex) && t.codex.laeuft !== false
+    ? Promise.race([bf.codex.weiter(t.codex.name).catch(() => ({ fehler: true })), sleep(8000).then(() => ({ fehler: true }))]) : null));
+  for (const [i, t] of list.slice(0, 12).entries()) {
     const project = typeof t?.project === 'string' && await bf.fs.isDir(t.project) ? t.project : null;
     let resume = null;
     const r = t?.resume;
     if (r && UUID.test(r.id || '') && typeof r.transcript === 'string'
         && (await bf.fs.existing([r.transcript])).length) resume = r;
+    // Codex-Tab: Gespräch mit Codex fortsetzen. War Codex beendet oder nicht zu fragen, bleibt der Tab mit der Shell
+    // offen, damit „Zurück zu Claude“ noch geht. Nur wenn es das Gespräch nicht mehr gibt, fällt er weg.
+    const info = codexInfo(t?.codex);
+    if (info) {
+      const w = await codexWeiter[i];
+      if (w && !w.befehl && !w.fehler) continue;
+      const tab = createTab(project, null, { befehl: w?.befehl, kunde: project ? await bf.kunden.forProject(project).catch(() => null) : null, info });
+      if (w?.fehler) setNote(tab, 'warn', 'Codex hat beim Start nicht geantwortet. Das Gespräch ist nicht verloren: „codex resume“ im Terminal setzt es fort.');
+      if (t.active) activeTab = tab;
+      continue;
+    }
     if (!project && !resume) continue;
     const tab = createTab(project, resume);
     if (t.active) activeTab = tab;
@@ -247,11 +288,13 @@ async function resumeIn(tab, project, r) {
 
 function tabLabel(tab) {
   if (tab.game) return '🥚 Easter Egg';
-  return tab.project ? tab.project.split('/').pop() : 'Terminal';
+  const name = tab.project ? tab.project.split('/').pop() : 'Terminal';
+  return tab.codex ? `${name} · Codex` : name;
 }
 
 function renderTabs() {
   renderHandoff();
+  if (typeof renderCodex === 'function') renderCodex(); // codex.js
   for (const tab of tabs.values()) {
     tab.btn.querySelector('.tab-name').textContent = tabLabel(tab);
     tab.btn.querySelector('.tab-hist').hidden = !(tab.project && tab.histCount > 0 && !tab.game);
@@ -291,9 +334,9 @@ function activateTab(tab) {
 
 function closeTab(tab, force) {
   if (!tab) return;
-  const busy = tab.claudeState !== 'off' || tab.running.size > 0;
+  const busy = tab.claudeState !== 'off' || tab.running.size > 0 || codexArbeitet(tab);
   if (busy && !force) {
-    confirmBox(`In „${tabLabel(tab)}“ arbeitet Claude gerade. Tab trotzdem schließen?`, 'Schließen', () => closeTab(tab, true));
+    confirmBox(`In „${tabLabel(tab)}“ arbeitet ${tab.codexRunning ? 'Codex' : 'Claude'} gerade. Tab trotzdem schließen?`, 'Schließen', () => closeTab(tab, true));
     return;
   }
   tab.closed = true;
@@ -343,9 +386,9 @@ bf.onMenu((cmd) => {
 });
 
 function requestQuit() {
-  const busy = [...tabs.values()].filter((t) => t.claudeState !== 'off' || t.running.size > 0);
+  const busy = [...tabs.values()].filter((t) => t.claudeState !== 'off' || t.running.size > 0 || codexArbeitet(t));
   if (!busy.length) { bf.quit(); return; }
-  confirmBox(`Claude arbeitet noch in ${busy.length === 1 ? `„${tabLabel(busy[0])}“` : `${busy.length} Tabs`}. Bertfinity trotzdem beenden?`, 'Beenden', () => bf.quit());
+  confirmBox(`${busy.every((t) => t.codexRunning) ? 'Codex' : 'Claude'} arbeitet noch in ${busy.length === 1 ? `„${tabLabel(busy[0])}“` : `${busy.length} Tabs`}. Bertfinity trotzdem beenden?`, 'Beenden', () => bf.quit());
 }
 
 // Starts laufen nacheinander: Ein zweiter Aufruf wartet, bis der erste fertig ist, sonst
@@ -403,6 +446,10 @@ function pathRef(p) {
 async function ensureClaude(tab) {
   if (tab.starting) await tab.starting.catch(() => {}); // Shell startet gerade noch
   if (tab.claudeRunning) return true;
+  if (tab.codexRunning) {
+    setNote(tab, 'quiet', 'In diesem Tab läuft Codex. Dieser Knopf ist für Claude. „Zurück zu Claude“ unten links gibt die Arbeit wieder an Claude.');
+    return false;
+  }
   // Ohne Statusmeldungen weiß Bertfinity nie, ob Claude läuft: nichts schreiben, nichts einfügen.
   if (hookDown) {
     setNote(tab, 'warn', `${HOOK_DOWN} Darum weiß Bertfinity nicht, ob Claude im Tab läuft, und hat nichts eingefügt.`);
@@ -460,7 +507,7 @@ async function pasteToClaude(text, direct) {
 let globalNote = null;
 let hookDown = false;
 const HOOK_DOWN = 'Bertfinity bekommt gerade keine Statusmeldungen von Claude. Das Terminal läuft normal, aber Lämpchen, Ausgabefeld und Mitteilungen bleiben still. Ein Neustart von Bertfinity hilft meistens.';
-// extra: { start: true } = Claude startete nicht; { composer: true } = Hinweis aus composer.js.
+// extra: { codex: true } = mit Knopf „Mit Codex weitermachen“; { start: true } = Claude startete nicht; { composer: true } = Hinweis aus composer.js.
 function setNote(tab, kind, text, extra) {
   if (!tab) return;
   tab.note = text ? { ...extra, kind, text } : null;
@@ -473,6 +520,7 @@ function renderNote() {
   if (!n) return;
   box.dataset.kind = n.kind;
   $('#tabNoteText').textContent = n.text;
+  $('#tabNoteCodex').hidden = !n.codex;
 }
 $('#tabNoteClose').onclick = () => {
   if (active?.note) setNote(active, null);
@@ -710,6 +758,8 @@ bf.onHook((ev) => {
   switch (ev.event) {
     case 'SessionStart':
       tab.claudeRunning = true; // Claude ist bereit, arbeitet aber noch nicht
+      tab.codex = null; // hier lief vorher Codex
+      tab.codexRunning = false;
       tab.claudeState = 'off';
       tab.composerSeen = false; // composer.js: Eingabezeile in diesem Gespräch schon erkannt?
       tab.lastStop = 0;
@@ -741,7 +791,7 @@ bf.onHook((ev) => {
       if (ev.event === 'StopFailure') {
         tab.failed = true;
         const err = typeof ev.error === 'string' && Object.hasOwn(FEHLER, ev.error) ? FEHLER[ev.error] : FEHLER_SONST;
-        setNote(tab, 'err', err);
+        setNote(tab, 'err', err, ev.error === 'rate_limit' ? { codex: true } : undefined);
         notifyTab(tab, 'fehler');
       } else {
         notifyTab(tab, 'fertig');
@@ -878,9 +928,9 @@ async function openProjectIn(tab, dir) {
 
 // Ordner öffnen: im aktuellen Tab, wenn dort noch kein Projekt läuft, sonst in einem neuen.
 function openProject(dir) {
-  const same = [...tabs.values()].find((t) => t.project === dir);
+  const same = [...tabs.values()].find((t) => t.project === dir && !t.codex);
   if (same) { activateTab(same); return; }
-  if (active && !active.project && !active.game) openProjectIn(active, dir);
+  if (active && !active.project && !active.game && !active.codex) openProjectIn(active, dir);
   else createTab(dir);
 }
 
@@ -897,6 +947,8 @@ function renderProjectPanel() {
 $('#projectClose').onclick = () => {
   const tab = active;
   tab.project = null;
+  tab.codex = null;
+  tab.codexRunning = false;
   watchFiles(tab);
   tab.resume = null; // Projekt bewusst geschlossen: das Gespräch nicht wiederherstellen
   tab.histCount = 0;
@@ -1540,6 +1592,7 @@ let sendingButton = false;
 // Schickt einen fertigen Text oder Befehl an Claude in diesem Tab. true, wenn abgesendet.
 async function sendToClaude(tab, text) {
   if (tab.handoff) { noticeBox('Das Gespräch wird gerade an Claude Desktop übergeben.'); return false; }
+  if (tab.codexRunning) return ensureClaude(tab); // zeigt den Hinweis, dass hier Codex läuft
   if (tab.composerSending) return false;
   let sent = false;
   if (tab.starting) await tab.starting.catch(() => {});

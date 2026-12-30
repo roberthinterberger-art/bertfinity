@@ -35,7 +35,7 @@
     recent: { x: 4, y: 76, w: 80, h: 13 },
     kunde: { x: 4, y: 89, w: 80, h: 13 },
     tree: { x: 4, y: 102, w: 80, h: 62 },
-    memory: { x: 4, y: 214, w: 80, h: 56 },
+    memory: { x: 4, y: 204, w: 80, h: 66 },
     tabs: { x: 88, y: 34, w: 206, h: 16 },
     toggles: { x: 296, y: 35, w: 82, h: 14 },
     term: { x: 90, y: 52, w: 288, h: 186 },
@@ -213,7 +213,7 @@
       ],
       focus: { x: 0, y: 140, w: 220, h: 130 },
       scene: () => [
-        cur(40, 225),
+        cur(40, 214),
         box(118, 168, 70, 48, 'card note', 'move2', 'Stand\nfertig: Logo\noffen: Farben\nweiter: Flyer', [-80, 50]),
         box(118, 150, 22, 15, 'folder', 'in1'),
         box(135, 147, 7, 7, 'tag', 'pop'),
@@ -235,10 +235,30 @@
       ],
       focus: { x: 0, y: 150, w: 240, h: 120 },
       scene: () => [
-        cur(40, 240),
-        ring({ x: 6, y: 236, w: 76, h: 9 }, 'glow'),
+        cur(40, 229),
+        ring({ x: 6, y: 225, w: 76, h: 9 }, 'glow'),
         box(112, 168, 110, 72, 'win', 'pop'),
         fig('claude', 'work', 150, 192, 34, 'pop'),
+      ],
+    },
+    {
+      id: 'codex', g: 'claude', t: 'Mit Codex weiter', map: ['memory'],
+      s: 'Claudes Limit ist erreicht? Codex von OpenAI macht an derselben Stelle weiter.',
+      steps: [
+        'Einmal einrichten: Codex installieren (im Terminal „brew install --cask codex“). Beim ersten Start meldest du dich mit deinem ChatGPT-Konto an.',
+        '„Mit Codex weiter“ unten links, oder der Knopf im roten Hinweis, wenn Claudes Limit erreicht ist: Ein neuer Tab öffnet sich, und Codex kennt den letzten Teil des Gesprächs, den Projektstand, das Agentur-Handbuch und den Kunden.',
+        'Codex arbeitet im reinen Terminal. Die Agenten, die Skills und die Lämpchen gehören zu Claude.',
+        '„Zurück zu Claude“ (derselbe Knopf im Codex-Tab): Claude bekommt einen Bericht, was mit Codex passiert ist.',
+        'Wichtig: Was Codex bekommt und liest, geht an OpenAI. Überleg das bei Kundenprojekten vorher.',
+      ],
+      k: 'codex openai chatgpt gpt limit erreicht umstellen wechseln andere ki weiterarbeiten zurück',
+      show: [{ sel: '#codexBtn', title: 'Mit Codex weiter', text: 'Öffnet Codex in einem neuen Tab. Dort heißt der Knopf „Zurück zu Claude“.' }],
+      focus: { x: 0, y: 150, w: 240, h: 120 },
+      scene: () => [
+        cur(40, 250),
+        ring({ x: 6, y: 258, w: 76, h: 9 }, 'glow'),
+        box(112, 168, 110, 72, 'win', 'pop'),
+        box(122, 182, 80, 40, 'card note', 'in4', 'Codex\nmacht weiter'),
       ],
     },
     {
@@ -248,6 +268,7 @@
         'Rechts über den Skills: „Sitzung“ für die aktuellen 5 Stunden, „Woche“ für die ganze Woche.',
         'Fährst du mit der Maus darüber, steht statt des Balkens, ab wann es wieder frei ist: bei der Sitzung die Uhrzeit, bei der Woche Tag, Datum und Uhrzeit.',
         'Die Balken erscheinen, sobald Claude im Tab einmal geantwortet hat. Nur mit Claude-Abo.',
+        'Hast du „Mit Codex weiter“ benutzt, stehen darunter die Balken von Codex.',
       ],
       k: 'limit nutzung kontingent verbrauch balken sitzung woche abo',
       show: [{ sel: '#usage', title: 'Nutzungslimit', text: 'Oben Sitzung, unten Woche. Rot wird es ab 90 Prozent.', missing: 'Die Balken erscheinen rechts über den Skills, sobald Claude einmal geantwortet hat (nur mit Claude-Abo).' }],
@@ -745,6 +766,7 @@
     { sel: '#composer, #terminal', title: 'Lightroom Classic', text: 'Claude kann auch in Lightroom arbeiten. Für Adobe® Lightroom® Classic richtest du im Menü „Bertfinity“ > „Lightroom Classic verbinden …“ die Fotobrücke ein. Dann sagst du einfach: „Mach das ausgewählte Foto heller“ oder „Exportier die Auswahl fürs Web“. Gelöscht wird dort nie etwas.' },
     { sel: '#memoryBtn', title: 'Stand merken', text: 'Bevor du Schluss machst: Claude schreibt den Stand auf. Später sagst du einfach „weiter“.' },
     { sel: '#browserBtn, #desktopBtn, #phoneBtn', title: 'Browser, Claude Desktop und iPhone', text: '„Browser öffnen“ gibt Claude ein Chrome-Fenster, das es selbst steuern kann. „Claude Desktop“ gibt das Gespräch an die Claude-App weiter. „Am iPhone“ führt das Gespräch unterwegs in der Claude-App weiter.' },
+    { sel: '#codexBtn', title: 'Mit Codex weiter', text: 'Ist Claudes Limit erreicht, macht Codex von OpenAI in einem neuen Tab weiter. Braucht Codex und ein ChatGPT-Konto. Zurück geht es mit demselben Knopf.' },
     { sel: '#brand', title: 'Über Bertfinity', text: 'Ein Klick aufs Logo zeigt Version, Updates und die Spendenwand. Bertfinity ist kostenlos.' },
     { sel: '#helpBtn', title: 'Hier findest du alles wieder', text: 'Hinter dem Fragezeichen steckt die Hilfe mit allen Themen, oder du drückst ⌘?. Viel Spaß!' },
   ];
@@ -777,10 +799,11 @@
       add('m-thumb' + (i === 1 ? ' img' : ''), 9, 113 + i * 8, 4, 4);
       add('m-ln', 16, 114 + i * 8, [42, 34, 50, 28, 38, 32][i], 2.5);
     }
-    add('m-btn big', 6, 217, 76, 16, 'Stand merken');
-    add('m-btn', 6, 236, 76, 9, 'Browser öffnen');
-    add('m-btn', 6, 247, 76, 9, 'Claude Desktop');
-    add('m-btn', 6, 258, 76, 9, 'Am iPhone');
+    add('m-btn big', 6, 206, 76, 16, 'Stand merken');
+    add('m-btn', 6, 225, 76, 9, 'Browser öffnen');
+    add('m-btn', 6, 236, 76, 9, 'Claude Desktop');
+    add('m-btn', 6, 247, 76, 9, 'Am iPhone');
+    add('m-btn', 6, 258, 76, 9, 'Mit Codex weiter');
     add('m-tabline', 88, 48.5, 292, 0.6);
     add('m-tab', 92, 37, 48, 11.5, 'Terminal');
     add('m-plus', 144, 37, 10, 10, '+');
